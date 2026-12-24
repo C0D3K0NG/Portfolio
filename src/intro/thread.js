@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { seeded } from './util.js';
+import { dye, DYE } from './look.js';
 
 export function createThread(low) {
   const rnd = seeded(5);
@@ -22,7 +23,7 @@ export function createThread(low) {
   for (const t of [1, 2]) strand(low ? 5 : 7, 1.0, t * Math.PI + 0.5, 0.42, 0, t);
 
   const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uWhip: { value: 0 }, uSag: { value: 0 }, uHum: { value: 0 }, uFade: { value: 1 }, uTaper: { value: 0 } },
+    uniforms: { ...dye, uTime: { value: 0 }, uWhip: { value: 0 }, uSag: { value: 0 }, uHum: { value: 0 }, uFade: { value: 1 }, uTaper: { value: 0 } },
     vertexShader: `
       attribute vec4 strand; attribute float tint; varying float vTint, vLoose, vFace, vY, vLen; uniform float uTime, uWhip, uSag, uHum, uTaper;
       void main(){
@@ -49,7 +50,7 @@ export function createThread(low) {
         gl_Position = projectionMatrix*v;
       }`,
     fragmentShader: `
-      varying float vTint, vLoose, vFace, vY, vLen; uniform float uTime, uFade;
+      varying float vTint, vLoose, vFace, vY, vLen; uniform float uTime, uFade; ${DYE}
       float h(float p){ return fract(sin(p*127.1)*43758.5453); }
       void main(){
         float grain = .75+.5*h(floor(vY*vLen*900.));
@@ -59,7 +60,7 @@ export function createThread(low) {
         c = mix(c, vec3(.42,.47,.55)*grain, vLoose);
         if(vTint > .5){
           // Coloured strands glow softly, with bright glints racing along them
-          vec3 dye = vTint < 1.5 ? vec3(1.,.035,.05) : vec3(.06,.17,1.);
+          vec3 dye = vTint < 1.5 ? mix(vec3(1.,.035,.05),uA,uDyed) : mix(vec3(.06,.17,1.),uB,uDyed);
           float run = pow(max(0.,sin(vY*vLen*2.1-uTime*11.+vTint*2.4)),24.);
           c = dye*(.45+.55*vFace)*grain+(dye*2.6+.25)*run;
         }
@@ -79,7 +80,7 @@ export function createThread(low) {
   const sparks = new THREE.Points(g, new THREE.ShaderMaterial({
     uniforms: material.uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `
-      attribute vec4 seed; uniform float uTime, uSag, uFade; varying vec3 vC;
+      attribute vec4 seed; uniform float uTime, uSag, uFade; ${DYE} varying vec3 vC;
       float h(float n){ return fract(sin(n*127.1)*43758.5453); }
       void main(){
         float len = length(modelMatrix[1].xyz), life = uTime*(1.1+seed.w)+seed.x*9., turn = floor(life), age = fract(life);
@@ -92,7 +93,7 @@ export function createThread(low) {
         p += vec3(cos(a),sin(a*1.7)*.6+.3,sin(a))*reach*sqrt(age)-vec3(0.,.22*age*age,0.);
         vec4 v = viewMatrix*vec4(p,1.);
         float fade = (1.-age)*(1.-age)*step(.03,age)*uFade*step(.05,len);
-        vC = (seed.y < .5 ? vec3(1.,.05,.06) : vec3(.08,.22,1.))*fade*3.2;
+        vC = (seed.y < .5 ? mix(vec3(1.,.05,.06),uA,uDyed) : mix(vec3(.08,.22,1.),uB,uDyed))*fade*3.2;
         gl_PointSize = clamp(${low ? '14.' : '24.'}/max(.4,-v.z)*(.6+.8*seed.z),1.6,9.);
         gl_Position = projectionMatrix*v;
       }`,
@@ -143,7 +144,16 @@ export function createSplat() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   g.setIndex(I);
-  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, }));
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  material.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, dye);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${DYE}`).replace('#include <color_fragment>', `#include <color_fragment>
+      if(uDyed > .5){
+        if(vColor.r > vColor.b*3.) diffuseColor.rgb = uA*vColor.r;
+        else if(vColor.b > vColor.r*3.) diffuseColor.rgb = uB*vColor.b;
+      }`);
+  };
+  const mesh = new THREE.Mesh(g, material);
   mesh.frustumCulled = false;
   mesh.visible = false;
   return mesh;

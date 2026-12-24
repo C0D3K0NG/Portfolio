@@ -18,6 +18,7 @@ export function createRain(low, uFlash) {
     uCam: { value: new THREE.Vector3() }, uShift: { value: new THREE.Vector3() }, uRel: { value: new THREE.Vector3(0, -9, 0) },
     uTime: { value: 0 }, uSlow: { value: 0 }, uPix: { value: 0.0015 }, uFlash,
   };
+  U.uSnow = { value: 0 };
   const make = (geo, vertexShader, fragmentShader, extra) => {
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: U, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...extra }));
     m.frustumCulled = false;
@@ -26,9 +27,10 @@ export function createRain(low, uFlash) {
     return m;
   };
   // Falling drops. Each streak points along the drop's speed relative to the camera.
-  make(
-    quad([['seed', 4]], low ? 1700 : 6500),
-    `attribute vec4 seed; uniform vec3 uCam, uShift, uRel; uniform float uSlow, uPix; varying vec2 vQ; varying float vA, vWarm, vDrop;
+  const DROPS = low ? 1700 : 6500;
+  const drops = make(
+    quad([['seed', 4]], DROPS),
+    `attribute vec4 seed; uniform vec3 uCam, uShift, uRel; uniform float uSlow, uPix, uSnow, uTime; varying vec2 vQ; varying float vA, vWarm, vDrop;
     void main(){
       float size = .55+seed.w*seed.w*.9;
       vec3 c = mod(seed.xyz*${BOX}.+uShift*(.86+.28*seed.w)-uCam, ${BOX}.)-${BOX / 2}.+uCam;
@@ -42,15 +44,22 @@ export function createRain(low, uFlash) {
       // In slow motion the streak shrinks into a hanging, trembling drop
       len = mix(len, .0085*size*(1.+.25*sin(seed.x*60.+uSlow*3.)), step(.5,uSlow));
       w = mix(w, max(.0036*size, uPix*dist*.6), step(.5,uSlow));
+      if(uSnow > .5){
+        c += vec3(sin(uTime*.9+seed.x*40.),0.,cos(uTime*.7+seed.y*40.))*.35;
+        real = .017*size; w = max(real, uPix*dist*1.1); len = max(w*2., speed*.011);
+      }
       vec3 p = c+side*position.x*w-dir*(position.y-.5)*len;
       vQ = vec2(position.x, position.y); vDrop = step(.5,uSlow);
       vA = min(1.,real*2.4/w)*smoothstep(${BOX / 2}.,${BOX / 2 - 5}.,dist)*smoothstep(.25,.9,dist);
       vA = mix(vA, min(1.,.0036*size/w)*smoothstep(9.,4.,dist)*smoothstep(.2,.6,dist), vDrop);
+      if(uSnow > .5) vA = min(1.,real*1.6/w)*smoothstep(13.,8.,dist)*smoothstep(.5,1.6,dist);
       vWarm = exp(-max(p.y,0.)/34.);
       gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
-    `varying vec2 vQ; varying float vA, vWarm, vDrop; uniform float uFlash;
+    `varying vec2 vQ; varying float vA, vWarm, vDrop; uniform float uFlash, uSnow;
     void main(){
+      if(uSnow > .5){ float f = smoothstep(1.,.15,length(vec2(vQ.x,vQ.y*2.-1.)))*vA*.95; gl_FragColor = vec4(mix(vec3(.72,.8,.9),vec3(1.,.8,.6),vWarm)*f, f*.8); }
+      else {
       vec3 sky = mix(vec3(.34,.44,.5), vec3(.85,.55,.3), vWarm)+uFlash*vec3(1.3,1.5,1.8);
       // Water bends light: bright rim, dark middle, soft tail
       float x = abs(vQ.x), line = (1.-x*x)*(.5+.7*smoothstep(.2,.75,x));
@@ -59,6 +68,7 @@ export function createRain(low, uFlash) {
       float ball = smoothstep(1.,.86,r)*(.16+.75*pow(r,4.)*smoothstep(.8,-.8,d.y)+1.9*smoothstep(.34,.08,length(d-vec2(-.32,-.42))));
       float a = mix(line*tail, ball, vDrop)*vA;
       gl_FragColor = vec4(sky*a, a*.25);
+      }
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -120,10 +130,19 @@ export function createRain(low, uFlash) {
     );
     sheets.renderOrder = 15;
   }
+  let kind = 'storm';
   const FALL = new THREE.Vector3(1.5, -9.2, -0.7), was = new THREE.Vector3(), vel = new THREE.Vector3(), step = new THREE.Vector3();
   let last = null, shot;
   return {
     group,
+    weather(k) {
+      kind = k;
+      drops.geometry.instanceCount = Math.round(DROPS * { storm: 1, drizzle: 0.3, clear: 0, snow: 0.8 }[k]);
+      drops.visible = k !== 'clear';
+      U.uSnow.value = k === 'snow' ? 1 : 0;
+      if (sheets) sheets.visible = k === 'storm';
+      if (k === 'snow') FALL.set(0.9, -1.7, -0.5); else FALL.set(1.5, -9.2, -0.7);
+    },
     // time runs slower during slow motion; clock is real seconds
     update(camera, time, clock, slow, roof) {
       const dt = last === null ? 0 : clock - last;
@@ -140,7 +159,7 @@ export function createRain(low, uFlash) {
       U.uSlow.value = slow ? 1 + clock : 0;
       U.uCam.value.copy(camera.position);
       U.uPix.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(400, innerHeight);
-      splash.visible = roof;
+      splash.visible = roof && (kind === 'storm' || kind === 'drizzle');
       if (sheets) sheets.position.copy(camera.position);
     },
   };

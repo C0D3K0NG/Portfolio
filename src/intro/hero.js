@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { REST, BONES } from './rig.js';
 import { Cloth } from './cloth.js';
 import { lerp } from './util.js';
+import { dye, DYE } from './look.js';
 
 // Joint targets in metres, facing +z. Missing right-side joints mirror the left.
 // point: 0 keeps the feet flat, 1 points the toes.
@@ -237,7 +238,7 @@ const RIM = `
 function suitMaterial(u) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u, { tN: { value: maps.normal }, tAO: { value: maps.ao } });
+    Object.assign(s.uniforms, dye, u, { tN: { value: maps.normal }, tAO: { value: maps.ao } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float region; flat varying float vReg; varying vec3 vR; varying vec2 vT; varying mat3 vB;')
       .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nvB = normalMatrix*mat3(skinMatrix);')
@@ -245,7 +246,7 @@ function suitMaterial(u) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         flat varying float vReg; varying vec3 vR; varying vec2 vT; varying mat3 vB;
-        uniform sampler2D tN, tAO; uniform float uGlow, uCivil; uniform vec3 uRim; ${NOISE} ${BUMP}
+        uniform sampler2D tN, tAO; uniform float uGlow, uCivil; uniform vec3 uRim; ${DYE} ${NOISE} ${BUMP}
         float groove(float d){ return -smoothstep(.0035,.0,abs(d)); }
         float stitch(float d, float along){ return smoothstep(.0016,.0006,abs(abs(d)-.006))*step(.35,fract(along*110.)); }`)
       .replace('#include <color_fragment>', `
@@ -279,16 +280,17 @@ function suitMaterial(u) {
           vec2 hx = dot(ga,ga) < dot(gb,gb) ? ga : gb; float cell = smoothstep(.36,.5,max(abs(hx.x),dot(abs(hx),vec2(.5,.866))));
           col = vec3(.6,.62,.65)*(1.-.25*cell*near); rough = .28; wetk = 0.; lit = .055*(1.-.35*cell*near); ao = max(ao,.8);
         } else if(id==7||id==12){ // gold, worn brighter on raised edges
-          col = mix(vec3(.5,.27,.075),vec3(.86,.55,.2),wear); rough = .24+.24*wear; metal = 1.; wetk = .15; bump = (fine*.12+wear*.15)*near;
-        } else if(id==8){ col = vec3(.02,.07,.42); rough = .08; lit = .12; wetk = 0.; }
+          col = mix(uMetalA,uMetalB,wear); rough = .24+.24*wear; metal = 1.; wetk = .15; bump = (fine*.12+wear*.15)*near;
+        } else if(id==8){ col = mix(vec3(.02,.07,.42),uB*.42,uDyed); rough = .08; lit = .12; wetk = 0.; }
         else if(id==9){ col = mix(vec3(.045,.021,.011),vec3(.1,.05,.025),wear); rough = .5+.2*wear; bump = fine*.4*near; wetk = .6; }
         else if(id==10){ col = vec3(.02,.02,.023); rough = .56+.15*wear; bump = fine*.15*near; wetk = .4; }
         else if(id==11){    // hood lining: red outside, blue inside
-          col = mix(vec3(.028,.032,.17),vec3(.23,.011,.018),smoothstep(-.004,.004,vR.z-.055-.25*(vR.y-1.66))); rough = .7;
+          col = mix(mix(vec3(.028,.032,.17),uB*.17,uDyed),mix(vec3(.23,.011,.018),uA*.23,uDyed),smoothstep(-.004,.004,vR.z-.055-.25*(vR.y-1.66))); rough = .7;
         } else if(id>=14){  // emblem: gold, black steel, blue and red enamel
-          col = id==14 ? mix(vec3(.55,.3,.08),vec3(.9,.58,.21),wear) : id==15 ? vec3(.022,.022,.026) : id==16 ? vec3(.015,.045,.5) : vec3(.5,.01,.015);
+          col = id==14 ? mix(uMetalA,uMetalB,wear)*1.06 : id==15 ? vec3(.022,.022,.026) : id==16 ? mix(vec3(.015,.045,.5),uB*.5,uDyed) : mix(vec3(.5,.01,.015),uA*.5,uDyed);
           metal = id==15 ? 0. : id==14 ? 1. : .55; rough = .24+.14*wear; wetk = .1; bump = fine*.1*near;
         } else { col = mix(vec3(.02,.016,.014),vec3(.045,.032,.025),wear); rough = .5; bump = fine*.4*near; wetk = .7; }
+        if(uCivil < .5 && (id<=5||id==10)) col *= uSuit;
         // Rain: darkened cloth, shining patches and beads
         float soaked = smoothstep(.35,.75,sn(vR*vec3(11.,5.,11.)+4.)), bead = smoothstep(.72,.83,sn(vR*230.))*near;
         rough = mix(rough,rough*.5,soaked*wetk); rough = mix(rough,.08,bead*.8); bump += bead*1.2;
@@ -302,7 +304,7 @@ function suitMaterial(u) {
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao*ao;')
       .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*ao')}
         outgoingLight = min(outgoingLight,vec3(2.2)); // no sparkle bright enough to flare in the glow
-        outgoingLight += (id==8 ? vec3(.08,.25,1.) : vec3(.86,.93,1.))*lit*uGlow;
+        outgoingLight += (id==8 ? mix(vec3(.08,.25,1.),uB,uDyed) : vec3(.86,.93,1.))*lit*uGlow;
         #include <opaque_fragment>`);
   };
   return m;
@@ -313,10 +315,10 @@ function clothMaterial(u, kind, count = 1) {
   const size = { cape: '.25,1.04', under: '.13,1.08', ribbon: '.02,.24' }[kind];
   m.customProgramCacheKey = () => kind + count;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
+    Object.assign(s.uniforms, dye, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = uv;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vT; uniform vec3 uRim; ${NOISE} ${BUMP}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vT; uniform vec3 uRim; ${DYE} ${NOISE} ${BUMP}`)
       .replace('#include <color_fragment>', `
         const vec2 S = vec2(${size});
         ${kind === 'ribbon'
@@ -327,16 +329,16 @@ function clothMaterial(u, kind, count = 1) {
         float near = 1.-smoothstep(.0008,.003,length(fwidth(m)));
         float weave = sin((m.x+m.y)*1250.)*sin((m.y-m.x)*1250.), wear = sn(vec3(m*13.,1.)), soak = smoothstep(.3,.7,sn(vec3(m*vec2(16.,6.),7.)));
         float edge = min(min(t.x,1.-t.x)*S.x, (tip-t.y)*S.y*.62);
-        vec3 red = vec3(.27,.012,.02), blue = vec3(.03,.036,.21), col; float metal = 0.;
+        vec3 red = mix(vec3(.27,.012,.02),uA*.27,uDyed), blue = mix(vec3(.03,.036,.21),uB*.21,uDyed), col; float metal = 0.;
         ${kind === 'cape' ? `
-          col = gl_FrontFacing ? vec3(.0165,.016,.0185) : (t.x < .42 ? blue : red);
+          col = gl_FrontFacing ? vec3(.0165,.016,.0185)*uSuit : (t.x < .42 ? blue : red);
           vec2 e = abs(m-vec2(.15,.66)); float d = e.x/.026+e.y/.048;
           float mark = gl_FrontFacing ? step(abs(d-1.),.11)+step(d,.38) : 0.;
           metal = clamp(smoothstep(.0115,.0095,edge)+mark,0.,1.);`
         : kind === 'under' ? `col = gl_FrontFacing ? blue : red; metal = smoothstep(.007,.0055,edge);`
         : `col = mod(id,2.) < .5 ? red : blue;`}
         col *= (.72+.5*wear)*(1.-.28*soak);
-        col = mix(col, mix(vec3(.5,.27,.075),vec3(.86,.55,.2),wear), metal);
+        col = mix(col, mix(uMetalA,uMetalB,wear), metal);
         float bump = weave*.4*near*(1.-metal)+metal*1.3+(sn(vec3(m*60.,3.))-.5)*.5;
         diffuseColor.rgb = col;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.88,.5,soak),.32,metal);')

@@ -5,7 +5,8 @@ const FILM = 0.8, AFTER = 0.3; // how loud the music is during the intro and aft
 
 // The music is a file; rain, thunder and webs are made in the browser. Off until the visitor turns it on.
 export function createAudio() {
-  let ctx, master, noise, rainGain, music;
+  const WET = { storm: 1, drizzle: 0.45, clear: 0, snow: 0 }; // how much rain is heard
+  let ctx, master, noise, rainGain, music, wet, sky = 'storm';
   let mode = null, zero = 0;
 
   function init() {
@@ -23,16 +24,19 @@ export function createAudio() {
     noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    rainGain = hiss('bandpass', 2400, 0.05, true).gain;
+    wet = ctx.createGain();
+    wet.gain.value = WET[sky];
+    wet.connect(master);
+    rainGain = hiss('bandpass', 2400, 0.05, true, undefined, wet).gain;
     hiss('lowpass', 110, 0.2, true); // city hum
     // Patter on stone close by, swelling with slow gusts
-    const patter = hiss('highpass', 5200, 0.011, true), gust = ctx.createOscillator(), depth = ctx.createGain();
+    const patter = hiss('highpass', 5200, 0.011, true, undefined, wet), gust = ctx.createOscillator(), depth = ctx.createGain();
     gust.frequency.value = 0.13;
     depth.gain.value = 0.007;
     gust.connect(depth).connect(patter.gain);
     gust.start();
   }
-  function hiss(type, freq, vol, loop, at = ctx.currentTime) {
+  function hiss(type, freq, vol, loop, at = ctx.currentTime, to = master) {
     const src = ctx.createBufferSource();
     src.buffer = noise;
     src.loop = loop;
@@ -41,7 +45,7 @@ export function createAudio() {
     filter.frequency.value = freq;
     const gain = ctx.createGain();
     gain.gain.value = vol;
-    src.connect(filter).connect(gain).connect(master);
+    src.connect(filter).connect(gain).connect(to);
     src.start(at);
     return { src, filter, gain: gain.gain };
   }
@@ -149,6 +153,10 @@ export function createAudio() {
   const fired = new Set();
   return {
     get on() { return on; },
+    weather(kind) {
+      sky = kind;
+      if (ctx) wet.gain.setTargetAtTime(WET[kind], ctx.currentTime, 0.3);
+    },
     toggle() {
       if (!ctx) init();
       ctx.resume();

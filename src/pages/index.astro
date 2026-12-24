@@ -2,8 +2,9 @@
 import '@fontsource-variable/archivo/wdth.css';
 import { content } from '../content.js';
 import { csp } from '../csp.js';
+import { SUITS, TRIMS, WEATHERS, TIMES, FIRST } from '../intro/look.js';
 const base = import.meta.env.BASE_URL;
-const here = new URL(base, Astro.site).href, card = new URL(`${base}share.jpg`, Astro.site).href;
+const site = Astro.site ?? Astro.url, here = new URL(base, site).href, card = new URL(`${base}share.jpg`, site).href;
 const { name, share, role, loadingText, resumeUrl, origin, skills, projects, game, contact } = content;
 // The made-up network in the lab demo: name, position in percent, and for weak ones the flaw and its fix
 const hosts = [
@@ -63,6 +64,7 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
     <div id="controls" role="group" aria-label="Sound and intro">
       <button id="sound" aria-label="Turn on sound"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5v6M6 2v12M10 4v8M14 6v4" /></svg><span>Turn on sound</span></button>
       <button class="play">Play</button>
+      <button class="dress">Customise</button>
       <button id="replay" aria-label="Replay intro"><span>Replay<span class="wide"> intro</span></span></button>
       {resumeUrl && <a href={resumeUrl}>Résumé</a>}
       <button id="skip">Skip intro</button>
@@ -82,6 +84,25 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
         <p class="tally"></p>
         <div class="row"><button class="go">Start</button><button class="quit">Back to the site</button></div>
       </div>
+    </div>
+
+    <div id="tune" role="dialog" aria-label="Customise the hero and the city" hidden>
+      <div class="pad"></div>
+      <form>
+        <h2>Make it yours</h2>
+        <div class="picks">
+        {[['suit', 'Suit', SUITS], ['trim', 'Trim', TRIMS], ['weather', 'Weather', WEATHERS], ['time', 'Time', TIMES]].map(([key, label, list], i) => <>
+          <fieldset><legend>{label}</legend>
+            {Object.entries(list).map(([id, [text, dot]]) => <label class="pick"><input type="radio" name={key} value={id} checked={FIRST[key] === id} />{dot && <i style={`background:${dot}`}></i>}<span>{text}</span></label>)}
+          </fieldset>
+          {i === 1 && <fieldset><legend>Web threads</legend>
+            <label class="pick tint"><input type="color" name="a" value={FIRST.a} /><span>First</span></label>
+            <label class="pick tint"><input type="color" name="b" value={FIRST.b} /><span>Second</span></label>
+          </fieldset>}
+        </>)}
+        </div>
+        <div class="row"><button class="go">Done</button><button type="button" class="lucky">Surprise me</button><button type="button" class="first">Original look</button></div>
+      </form>
     </div>
 
     <main>
@@ -253,6 +274,8 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
   main :is(section, .ride):focus { outline: none; }
   :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
   .ready #skip, .playing #replay { display: none; }
+  .ready .wide, .ready #sound span { display: none; }
+  .ready #sound svg { width: 1.3rem; height: 1.3rem; opacity: 1; }
 
   main { position: relative; }
   .ride { height: 440svh; }
@@ -349,8 +372,6 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
     #menu::after { bottom: calc(0.7rem + env(safe-area-inset-bottom)); }
     #menu .him { bottom: env(safe-area-inset-bottom); }
     #controls { top: 0.6rem; bottom: auto; }
-    .ready .wide, .ready #sound span { display: none; }
-    .ready #sound svg { width: 1.3rem; height: 1.3rem; opacity: 1; }
     .cue { top: calc(100svh - 12rem); }
     main section.contact { padding-bottom: 9rem; }
     .origin, .project { grid-template-columns: minmax(0, 1fr); }
@@ -399,18 +420,19 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
   .yours img { display: block; width: 100%; height: auto; border-radius: 14px; }
   .yours h2 { margin-top: 0; }
   @media (max-width: 820px) { main section.yours { grid-template-columns: minmax(0, 1fr); padding-bottom: 7rem; } }
-  .big, .card button { font: inherit; font-size: 1.15rem; font-weight: 700; min-height: 3.2rem; padding: 0.6rem 1.8rem; border: 0; border-radius: 6px; cursor: pointer; background: var(--amber); color: #14100a; transition: background 0.2s; }
+  .big, .card button, #tune button { font: inherit; font-size: 1.15rem; font-weight: 700; min-height: 3.2rem; padding: 0.6rem 1.8rem; border: 0; border-radius: 6px; cursor: pointer; background: var(--amber); color: #14100a; transition: background 0.2s; }
   .big { margin: 1.8rem 0 0.8rem; }
-  .big:hover, .card .go:hover { background: #ffbe66; }
-  .playing .play, .no-gl .yours { display: none; }
-  .gaming { overflow: hidden; }
-  .gaming :is(#title, #menu, .play, #replay, #skip) { visibility: hidden !important; }
-  .gaming #controls :not(#sound, #sound *) { display: none; }
+  .big:hover, :is(.card, #tune) .go:hover { background: #ffbe66; }
+  .playing #controls :is(.play, .dress), .no-gl .yours { display: none; }
+  .gaming, .tuning { overflow: hidden; }
+  :is(.gaming, .tuning) :is(#title, #menu, .play, .dress, #replay, #skip) { visibility: hidden !important; }
+  :is(.gaming, .tuning) #controls :not(#sound, #sound *) { display: none; }
   .gaming #controls { opacity: 1; visibility: visible; top: auto; bottom: clamp(0.75rem, 2vw, 1.5rem); }
-  .gaming main { visibility: hidden; }
-  #game { position: fixed; inset: 0; z-index: 8; }
-  #game[hidden], #game [hidden] { display: none; }
-  #game .pad { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .tuning #controls { opacity: 1; visibility: visible; right: auto; left: clamp(0.75rem, 2vw, 1.75rem); top: 0.6rem; bottom: auto; }
+  :is(.gaming, .tuning) main { visibility: hidden; }
+  #game, #tune { position: fixed; inset: 0; z-index: 8; }
+  :is(#game, #tune)[hidden], #game [hidden] { display: none; }
+  :is(#game, #tune) .pad { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .hud { position: absolute; top: 0; left: 0; right: 0; padding: clamp(0.8rem, 2vw, 1.5rem) clamp(1rem, 2.5vw, 2rem); display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.4rem); pointer-events: none; text-shadow: 0 0 12px #000, 0 1px 3px #000; opacity: 0; transition: opacity 0.3s; }
   .live .hud { opacity: 1; }
   .hud .score b { font-size: clamp(2rem, 5vw, 3.6rem); font-weight: 850; font-stretch: 118%; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
@@ -423,6 +445,25 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
   .card h2 { font-size: clamp(2.1rem, 6vw, 3.4rem); margin: 0 0 0.9rem; }
   .card p { font-size: 1.12rem; color: #c3cee0; } .card .tally { color: var(--amber); font-weight: 600; margin-top: 0.6rem; }
   .card .row { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.5rem; } .card .quit { background: #2c3c5c; color: var(--text); } .card .quit:hover { background: #3b4f77; }
+  /* The dressing room */
+  #tune .pad { cursor: grab; } #tune .pad:active { cursor: grabbing; }
+  #tune form { position: absolute; right: clamp(0.75rem, 2vw, 1.75rem); top: 50%; transform: translateY(-50%); width: min(29rem, calc(100vw - 1.5rem)); max-height: calc(100svh - 1.5rem); overflow: auto; padding: clamp(1rem, 2vw, 1.7rem); border-radius: 14px; background: rgb(8 14 28 / 0.92); }
+  #tune h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin: 0 0 0.6rem; }
+  #tune fieldset { border: 0; padding: 0; margin: 0 0 0.75rem; display: flex; flex-wrap: wrap; gap: 0.4rem; min-width: 0; }
+  #tune legend { padding: 0; margin-bottom: 0.35rem; font-weight: 600; color: #c3cee0; }
+  .pick { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; padding: 0.3rem 0.75rem; border-radius: 6px; background: #1a2743; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+  .pick:hover { background: #26375c; }
+  .pick input[type='radio'] { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .pick i { width: 1.1rem; height: 1.1rem; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35); }
+  .pick:has(:checked) { background: var(--amber); color: #14100a; } .pick:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
+  .pick input[type='color'] { width: 2.2rem; height: 1.7rem; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+  #tune .row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+  #tune button { font-size: 1rem; min-height: 44px; padding: 0.4rem clamp(0.75rem, 2.4vw, 1.1rem); } #tune button:not(.go) { background: #2c3c5c; color: var(--text); } #tune button:not(.go):hover { background: #3b4f77; }
+  @media (max-width: 820px) and (orientation: portrait) {
+    #tune form { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: 54svh; border-radius: 14px 14px 0 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    #tune .row { position: sticky; bottom: -1rem; padding: 0.6rem 0 0.4rem; background: #080e1c; }
+  }
+
   #game::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 22vmin rgb(226 50 63 / 0.95); }
   #game.hurt::after { animation: ouch 0.7s; } #game.gain::after { box-shadow: inset 0 0 18vmin rgb(255 166 48 / 0.7); animation: ouch 0.9s; }
   @keyframes ouch { from { opacity: 1; } }
