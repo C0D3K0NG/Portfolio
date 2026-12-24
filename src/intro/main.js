@@ -166,7 +166,7 @@ async function start() {
   /* ---------- One clock drives every shot ---------- */
   let frozen = false, t = 0, time = 0, playing = false, last = 0, scroll = 0, finished = false;
   const cues = [
-    [3.9, 'thunder'], [4.5, 'wind'], [8.5, 'rush'], [11.2, 'whip'],
+    [3.9, 'thunder'], [4.5, 'wind'], [8.5, 'rush'],
   ];
 
   // Where each shot focuses, how shallow it is, and what moves along with the camera
@@ -277,20 +277,28 @@ async function start() {
       const before = t;
       t += Math.min(raw, 0.12) / slow(t); // keeps to the music even if a frame comes late
       for (const [at, name] of cues) if (before < at && t >= at) audio.play(name);
+      if (before < 11.2 && t >= 11.2) audio.web('film');
       if (before < 9.95 && t >= 9.95) audio.hush(true);
       if (before < 11.3 && t >= 11.3) audio.hush(false);
       if (t >= END) finish();
     }
     if (finished) {
       const target = clamp(scrollY / (innerHeight * 3.4));
+      const from = scroll * city.flight.length;
       scroll = reduced ? 0 : scroll + (target - scroll) * (1 - Math.exp(-dt * 7));
+      // Swinging forward past the moment a line leaves his wrist, while he can be seen
+      const now = scroll * city.flight.length;
+      if (now > from && scrollY < innerHeight * 4.3) {
+        const i = city.flight.lines.findLastIndex((l) => l.fired > from && l.fired <= now);
+        if (i >= 0) audio.web('swing ' + i, -city.flight.lines[i].side); // the camera looks down the avenue, so sides are mirrored
+      }
       const here = scrollY > craftTop - innerHeight && scrollY < craftEnd;
       if (here) {
         // Scroll through the skills web; before 0 it is still sliding into view
         const p = reduced ? 1 : clamp((scrollY - craftTop) / craftRun, -1, 1), old = craft?.p;
         craft ??= { p, active: skills.active, nudge: skills.nudge };
         craft.p = reduced ? 1 : craft.p + (p - craft.p) * (1 - Math.exp(-dt * 7));
-        if (old < 0.1 && craft.p >= 0.1) audio.play('whip');
+        if (old < 0.1 && craft.p >= 0.1) audio.web('skills', 0.4);
         scroll = 1;
       } else craft = null;
       if (!here && scrollY > (reduced ? 1.2 : 4.6) * innerHeight) return; // stage is fully covered

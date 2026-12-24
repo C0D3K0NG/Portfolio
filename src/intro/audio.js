@@ -105,9 +105,45 @@ export function createAudio() {
     thunder: () => storm(1),
     wind: () => burst('bandpass', 350, 900, 0.5, 2, 0.4),
     rush: () => burst('bandpass', 300, 2600, 0.6, 1.3, 0.7),
-    whip: () => { burst('highpass', 1200, 7000, 0.7, 0.2, 0.08); tone('sawtooth', 1600, 120, 0.16, 0.2); },
   };
+  // A web leaving his wrist: a click, a tight rising hiss, then the line singing as it runs out.
+  // It comes from the side he fires to, and no two are quite the same.
+  function thwip(side) {
+    const at = ctx.currentTime + 0.01, vary = 0.92 + Math.random() * 0.16;
+    const out = ctx.createStereoPanner(), body = ctx.createGain();
+    out.pan.value = side * 0.45;
+    body.gain.value = 1.1;
+    body.connect(out).connect(master);
+    const air = (type, q, from, to, start, len, vol) => {
+      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noise;
+      f.type = type; f.Q.value = q;
+      f.frequency.setValueAtTime(from * vary, start);
+      f.frequency.exponentialRampToValueAtTime(to * vary, start + len);
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(vol, start + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + len);
+      src.connect(f).connect(g).connect(body);
+      src.start(start, Math.random() * 2);
+      src.stop(start + len);
+    };
+    air('highpass', 0.7, 3000, 3000, at, 0.03, 0.8);
+    air('bandpass', 2.2, 900, 5600, at + 0.012, 0.13, 2.2);
+    air('bandpass', 5, 5200, 1700, at + 0.09, 0.42, 0.9);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(420 * vary, at);
+    o.frequency.exponentialRampToValueAtTime(95, at + 0.11);
+    g.gain.setValueAtTime(0.5, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.13);
+    o.connect(g).connect(body);
+    o.start(at);
+    o.stop(at + 0.14);
+    setTimeout(() => out.disconnect(), 900);
+  }
+
   let on = false;
+  const fired = new Set();
   return {
     get on() { return on; },
     toggle() {
@@ -119,6 +155,13 @@ export function createAudio() {
     },
     play(name) {
       if (on) sounds[name]();
+    },
+    // Each web is heard once per visit: scrolling back or replaying the film stays quiet.
+    // With the sound off it does not count as heard.
+    web(id, side = 0) {
+      if (!on || ctx.state !== 'running' || fired.has(id)) return;
+      fired.add(id);
+      thwip(side);
     },
     // The skills web is strung like a harp: every thread has its own note
     pluck(k) {
