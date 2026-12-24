@@ -37,8 +37,10 @@ el.skip.onclick = () => {
 };
 el.sound.onclick = () => {
   const on = audio.toggle();
-  el.sound.setAttribute('aria-pressed', on);
-  el.sound.textContent = on ? 'Sound on' : 'Sound off';
+  el.sound.classList.toggle('on', on);
+  const says = on ? 'Mute' : 'Turn on sound';
+  el.sound.lastElementChild.textContent = says;
+  el.sound.setAttribute('aria-label', says);
 };
 addEventListener('keydown', (e) => e.key === 'Escape' && el.skip.click());
 

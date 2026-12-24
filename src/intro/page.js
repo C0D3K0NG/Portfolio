@@ -10,20 +10,95 @@ const seen = new IntersectionObserver((list) => {
 }, { threshold: 0.3 });
 document.querySelectorAll('.path li, .project').forEach((el) => seen.observe(el));
 
-const path = document.querySelector('.path');
+const root = document.documentElement, $ = (s) => document.querySelector(s);
+const path = $('.path'), menu = $('#menu'), links = [...menu.querySelectorAll('a')], cut = $('#cut');
+const parts = links.map((a) => $(a.hash));
+const topOf = (el) => el.getBoundingClientRect().top + scrollY;
+
+// Where each menu entry lands. Skills opens with the web already spun; the last one is the end of the page.
+function places() {
+  const end = root.scrollHeight - innerHeight;
+  return parts.map((el) => {
+    let y = topOf(el);
+    if (el.id === 'skills' && root.matches('.web-on:not(.no-gl)') && !still) y += (el.offsetHeight - innerHeight * 2) * 0.385;
+    return el.id === 'contact' ? end : Math.min(y, end);
+  });
+}
+
 let queued = false;
 const draw = () => {
   queued = false;
-  const r = path.getBoundingClientRect();
-  if (r.bottom < 0 || r.top > innerHeight) return;
-  path.style.setProperty('--drawn', still ? 1 : Math.min(1, Math.max(0, (innerHeight * 0.72 - r.top) / r.height)).toFixed(4));
+  const r = path.getBoundingClientRect(), y = scrollY, stops = places();
+  if (r.bottom > 0 && r.top < innerHeight) path.style.setProperty('--drawn', still ? 1 : Math.min(1, Math.max(0, (innerHeight * 0.72 - r.top) / r.height)).toFixed(4));
+  let i = stops.length - 2;
+  while (i > 0 && y < stops[i]) i--;
+  const along = Math.min(1, Math.max(0, (y - stops[i]) / Math.max(1, stops[i + 1] - stops[i])));
+  menu.style.setProperty('--at', ((i + along) / (stops.length - 1)).toFixed(4));
+  // The section filling the middle of the screen is the current one
+  let now = 0;
+  parts.forEach((el, k) => { if (el.getBoundingClientRect().top <= innerHeight * 0.5) now = k; });
+  links.forEach((a, k) => (k === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
+  let top = 0;
+  parts.forEach((el, k) => { if (el.getBoundingClientRect().top <= 56) top = k; });
+  root.classList.toggle('reading', !['top', 'skills'].includes(parts[top].id));
 };
-addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(draw); } }, { passive: true });
-addEventListener('resize', draw);
+const soon = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+addEventListener('scroll', soon, { passive: true });
+addEventListener('resize', soon);
+new ResizeObserver(soon).observe($('main'));
 draw();
 
-// Which section is behind the buttons
-const under = new IntersectionObserver((list) => {
-  for (const e of list) if (e.isIntersecting) document.documentElement.classList.toggle('reading', !e.target.matches('.ride, #skills'));
-}, { rootMargin: '-88% 0px -11% 0px' });
-document.querySelectorAll('.ride, main > section').forEach((el) => under.observe(el));
+// A jump is a film cut: a blink of black, then the new scene. No rushing past ten screens.
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+let jump = 0;
+async function go(i, quick) {
+  const id = ++jump;
+  cut.classList.add('on');
+  await pause(quick ? 0 : 210);
+  if (id !== jump) return;
+  scrollTo({ top: places()[i], behavior: 'instant' });
+  parts[i].focus({ preventScroll: true });
+  await pause(140);
+  if (id === jump) cut.classList.remove('on');
+}
+const find = (hash) => links.findIndex((a) => a.hash === hash);
+const bare = () => location.pathname + location.search;
+links.forEach((a, i) => a.addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  if (location.hash !== a.hash) history.pushState(null, '', i ? a.hash : bare());
+  go(i);
+}));
+addEventListener('popstate', () => { if (root.classList.contains('ready')) go(Math.max(0, find(location.hash))); });
+
+// A link such as /#projects goes straight there, without the film
+const asked = find(location.hash);
+if (asked > 0) {
+  const watch = new MutationObserver(() => {
+    if (!root.classList.contains('ready')) return;
+    watch.disconnect();
+    go(asked, true);
+  });
+  watch.observe(root, { attributeFilter: ['class'] });
+  setTimeout(() => $('#skip').click());
+}
+$('#replay').addEventListener('click', () => history.replaceState(null, '', bare()));
+
+// Trying to scroll during the film points to the way out
+const skip = $('#skip');
+const nudge = () => { if (root.classList.contains('playing')) skip.classList.add('nudge'); };
+addEventListener('wheel', nudge, { passive: true });
+addEventListener('touchmove', nudge, { passive: true });
+skip.addEventListener('animationend', () => skip.classList.remove('nudge'));
+
+const copy = $('#copy'), said = copy.firstElementChild, words = said.textContent;
+copy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('.mail').textContent);
+    said.textContent = 'Copied';
+  } catch {
+    getSelection().selectAllChildren($('.mail'));
+    said.textContent = 'Selected, now press copy';
+  }
+  setTimeout(() => (said.textContent = words), 2500);
+});

@@ -70,6 +70,7 @@ export const content = {
   },
   contact: {
     title: 'Get in touch',
+    menu: 'Contact',
     text: 'Have a role, a project or a question? Send me an email.',
     email: '1rajofficial0@gmail.com',
     links: [

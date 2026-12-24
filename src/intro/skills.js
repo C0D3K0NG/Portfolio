@@ -25,14 +25,13 @@ export function createSkills(root, web, camera, audio) {
     const W = root.clientWidth, H = innerHeight, v = web.fit(W / H), rnd = seeded(7), gap = 5;
     const px = web.nodes.map((n) => [(v.cx + n.x * v.rx + 1) * W / 2, (1 - v.cy - n.y * v.ry) * H / 2]);
     for (const i of items) { i.w = i.li.offsetWidth; i.h = i.li.offsetHeight; }
-    const nav = document.querySelector('nav').getBoundingClientRect();
+    const walls = ['#menu', '#controls'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]);
     const box = (i, n) => [px[n][0] - i.w / 2, px[n][1] - 6, px[n][0] + i.w / 2, px[n][1] + i.h];
     const clash = (p, q) => p[0] < q[2] + gap && q[0] < p[2] + gap && p[1] < q[3] + gap && q[1] < p[3] + gap;
-    const wall = [nav.left, nav.top, nav.right, nav.bottom];
     for (const i of items) {
       i.can = web.nodes.map((_, n) => n).filter((n) => {
         const b = box(i, n), node = web.nodes[n];
-        return node.r > 0.15 && b[0] > 6 && b[2] < W - 6 && b[3] < H - 6 && !clash(b, wall);
+        return node.r > 0.15 && b[0] > 6 && b[2] < W - 6 && b[3] < H - 6 && !walls.some((w) => clash(b, w));
       });
       i.own = i.can.filter((n) => apart(web.nodes[n].a, groups[i.g].mid) <= groups[i.g].half);
     }
