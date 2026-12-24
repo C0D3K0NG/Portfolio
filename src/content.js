@@ -52,18 +52,29 @@ export const content = {
       { when: '2009 to 2020', what: 'Secondary, 89%', more: 'Bishop Morrow School.' },
     ],
   },
-  // art: 'scan' or 'sync' picks the small animation. link is optional: { text, url }.
+  // demo: 'lab' or 'board' picks the working demo; leave it out for a project without one.
+  // link is optional: { text, url }.
   projects: {
     title: 'Projects',
     items: [
       {
-        name: 'Network Vulnerability Assessment Lab', art: 'scan',
-        text: 'A lab for finding weak spots before someone else does. I scanned local and virtual networks with open-source tools, traced Linux misconfigurations, and wrote up each finding with a way to fix it.',
+        name: 'Network Vulnerability Assessment Lab', demo: 'lab',
+        text: 'A lab for finding weak spots before someone else does.',
+        points: [
+          'Scanned local and virtual networks with open-source tools',
+          'Found Linux misconfigurations and other common weaknesses',
+          'Wrote up each finding with a way to fix it',
+        ],
         tools: ['Linux', 'Vulnerability scanning', 'Reporting'],
       },
       {
-        name: 'SyncBoard', art: 'sync',
-        text: 'A board that several people can work on at the same moment. It runs on WebSockets, with secure sessions and controls over who can do what, and I deployed and tested it on Linux with Docker.',
+        name: 'SyncBoard', demo: 'board',
+        text: 'A board that several people can work on at the same moment.',
+        points: [
+          'Changes reach everyone live over WebSockets',
+          'Secure sessions, with control over who can do what',
+          'Deployed and tested on Linux with Docker',
+        ],
         tools: ['WebSockets', 'Docker', 'Access control'],
       },
     ],

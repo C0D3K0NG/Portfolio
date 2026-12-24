@@ -1,14 +1,13 @@
-// The reading sections: a thread that follows the scroll, and small scenes that only run in view.
+// The reading sections: a thread that follows the scroll, the menu, and the small helpers around them.
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.documentElement.classList.add('js');
 
 const seen = new IntersectionObserver((list) => {
   for (const e of list) {
     if (e.isIntersecting) e.target.classList.add('seen');
-    e.target.classList.toggle('live', e.isIntersecting && !still);
   }
 }, { threshold: 0.3 });
-document.querySelectorAll('.path li, .project').forEach((el) => seen.observe(el));
+document.querySelectorAll('.path li').forEach((el) => seen.observe(el));
 
 const root = document.documentElement, $ = (s) => document.querySelector(s);
 const path = $('.path'), menu = $('#menu'), links = [...menu.querySelectorAll('a')], cut = $('#cut');
