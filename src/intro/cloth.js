@@ -60,6 +60,15 @@ export class Cloth {
     this.carry = Math.min(this.carry + Math.max(dt, 0), 0.5);
     const N = this.geometry.attributes.normal.array, { A, B, L, S } = this, first = pinned * cols;
     const eddy = Math.hypot(wind.x, wind.y, wind.z) * 0.38;
+    // How far each point may ever be from where its column hangs: cloth folds, it does not stretch
+    if (!this.reach) {
+      this.reach = new Float32Array(n);
+      for (let i = first; i < n; i++) {
+        const j = i * 3, h = j - cols * 3;
+        this.reach[i] = this.reach[i - cols] + Math.hypot(R[j] - R[h], R[j + 1] - R[h + 1], R[j + 2] - R[h + 2]) * 1.02;
+      }
+    }
+    const reach = this.reach;
     while (this.carry >= STEP) {
       this.carry -= STEP;
       const now = time - this.carry, hh = STEP * STEP;
@@ -89,8 +98,7 @@ export class Cloth {
           p[a] += x * f * wa; p[a + 1] += y * f * wa; p[a + 2] += z * f * wa;
           p[b] -= x * f * wb; p[b + 1] -= y * f * wb; p[b + 2] -= z * f * wb;
         }
-        if (l % 2 === 0) continue;
-        for (const { a, b, r } of colliders) {
+        if (l % 2) for (const { a, b, r } of colliders) {
           const bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, bb = bx * bx + by * by + bz * bz || 1e-6;
           for (let i = first; i < n; i++) {
             const j = i * 3, x = p[j] - a.x, y = p[j + 1] - a.y, z = p[j + 2] - a.z;
@@ -100,6 +108,14 @@ export class Cloth {
               const s = r / Math.sqrt(d2 || 1e-6) - 1;
               p[j] += cx * s; p[j + 1] += cy * s; p[j + 2] += cz * s;
             }
+          }
+        }
+        for (let i = first; i < n; i++) {
+          const j = i * 3, h = (first - cols + (i % cols)) * 3, x = p[j] - p[h], y = p[j + 1] - p[h + 1], z = p[j + 2] - p[h + 2];
+          const d2 = x * x + y * y + z * z;
+          if (d2 > reach[i] * reach[i]) {
+            const s = 1 - reach[i] / Math.sqrt(d2);
+            p[j] -= x * s; p[j + 1] -= y * s; p[j + 2] -= z * s;
           }
         }
       }

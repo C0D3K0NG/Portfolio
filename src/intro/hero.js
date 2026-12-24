@@ -29,7 +29,7 @@ export const POSES = {
   stand: pose({
     pelvis: [0.01, 0.93, -0.05], chest: [0, 1.21, -0.035], neck: [0, 1.47, 0.0], pitch: 0.2, point: 0,
     elL: [0.4, 1.16, -0.16], haL: [0.44, 0.92, -0.02], elR: [-0.38, 1.17, -0.17], haR: [-0.4, 0.92, -0.06],
-    knL: [0.17, 0.5, 0.2], ftL: [0.16, 0.085, 0.06], knR: [-0.16, 0.5, 0.1], ftR: [-0.17, 0.085, -0.2],
+    knL: [0.17, 0.5, 0.2], ftL: [0.16, 0.085, 0.06], knR: [-0.16, 0.5, 0.1], ftR: [-0.18, 0.085, -0.13],
   }),
   // One hand on the ledge, one arm across the knee
   perch: pose({
@@ -40,12 +40,18 @@ export const POSES = {
   // The leap: wind up on the ledge, spring open, tuck through the top
   load: pose({
     pelvis: [0, 0.6, -0.16], chest: [0, 0.83, 0.06], neck: [0, 1.02, 0.25], pitch: 0.05, point: 0,
-    elL: [0.38, 0.86, -0.26], haL: [0.46, 0.72, -0.48],
-    knL: [0.18, 0.5, 0.2], ftL: [0.15, 0.085, -0.05], knR: [-0.18, 0.5, 0.18], ftR: [-0.16, 0.085, -0.14],
+    elL: [0.48, 0.92, -0.18], haL: [0.46, 0.72, -0.4],
+    knL: [0.18, 0.5, 0.24], ftL: [0.16, 0.085, 0.06], knR: [-0.18, 0.5, 0.18], ftR: [-0.18, 0.085, -0.13],
+  }),
+  // Halfway through the push: the arms swing down past the hips on their way up
+  spring: pose({
+    pelvis: [0, 0.3, -0.08], chest: [0, 0.55, 0.08], neck: [0, 0.76, 0.22], pitch: 0, point: 0.5,
+    elL: [0.44, 0.54, 0.12], haL: [0.4, 0.4, 0.36],
+    knL: [0.16, 0.11, 0.26], ftL: [0.145, -0.27, 0.06], knR: [-0.15, 0.04, 0.06], ftR: [-0.155, -0.36, -0.17],
   }),
   launch: pose({
     pelvis: [0, 0, 0], chest: [0, 0.26, 0.1], neck: [0, 0.5, 0.2], pitch: -0.1, point: 1,
-    elL: [0.34, 0.6, 0.3], haL: [0.38, 0.8, 0.5], elR: [-0.44, 0.44, 0.1], haR: [-0.66, 0.6, 0.12],
+    elL: [0.34, 0.6, 0.3], haL: [0.38, 0.8, 0.5], elR: [-0.48, 0.46, 0.08], haR: [-0.66, 0.62, 0.16],
     knL: [0.14, -0.28, 0.28], ftL: [0.13, -0.62, 0.06], knR: [-0.12, -0.42, -0.06], ftR: [-0.13, -0.8, -0.22],
   }),
   leap: pose({
@@ -265,6 +271,7 @@ function suitMaterial(u) {
         normal = bumped(normal,-vViewPosition,bump*.0009);`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao*ao;')
       .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*ao')}
+        outgoingLight = min(outgoingLight,vec3(2.2)); // no sparkle bright enough to flare in the glow
         outgoingLight += (id==8 ? vec3(.08,.25,1.) : vec3(.86,.93,1.))*lit*uGlow;
         #include <opaque_fragment>`);
   };
@@ -305,7 +312,7 @@ function clothMaterial(u, kind, count = 1) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.88,.5,soak),.32,metal);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <normal_fragment_maps>', 'normal = bumped(normal,-vViewPosition,bump*.0011);')
-      .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*.22')}\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*.22')}\noutgoingLight = min(outgoingLight,vec3(2.2));\n#include <opaque_fragment>`);
   };
   return m;
 }

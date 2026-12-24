@@ -301,8 +301,11 @@ export function createCity(low, env) {
       up.subVectors(line.a, p).normalize();
       past = Math.atan2(p.z - line.a.z, line.a.y - p.y);
     }
-    const hold = line ? ramp(now, line.caught - 0.05, line.caught + 0.3) : f.last ? 1 - ramp(now, f.last.end, f.last.end + 0.35) : 0;
-    if (!line && f.last) up.subVectors(f.last.a, p).normalize();
+    const hold = line ? ramp(now, line.caught - 0.08, line.caught + 0.4) : f.last ? 1 - ramp(now, f.last.end, f.last.end + 0.45) : 0;
+    if (!line && f.last) {
+      up.subVectors(f.last.a, p).normalize();
+      past = Math.atan2(p.z - f.last.a.z, f.last.a.y - p.y); // hold the shape he let go in
+    }
     up.lerp(a.set(0, 1, 0), 1 - hold * 0.85).normalize();
     // Lean into the sideways pull, like a rider in a turn
     rt.crossVectors(up, fwd).normalize();
@@ -312,7 +315,7 @@ export function createCity(low, env) {
     // In the air: arch open while rising, tuck over the top, then reach for the next wall
     const air = f.last ? now - f.last.end : now + 0.4;
     mixPose(POSES.soar, POSES.tuck, ramp(air, 0.35, 0.7) * (1 - ramp(air, 0.95, 1.35)), P1);
-    const soon = f.next && !line ? 1 - ramp(f.next.fired - now, 0.02, 0.4) : 0;
+    const soon = f.next && !line ? 1 - ramp(f.next.fired - now, 0.02, 0.6) : 0;
     const casting = line ? 1 : soon;
     const castSide = line ? side : f.next?.side > 0 ? 'L' : '';
     mixPose(P1, POSES['cast' + castSide], casting, P1);
@@ -349,6 +352,8 @@ export function createCity(low, env) {
     const join = ramp(s, 0, 0.075);
     camera.position.lerpVectors(still[0], f.eye, join);
     look.lerpVectors(still[1], f.aim, join);
+    // A narrow screen sees less to the sides, so there the camera turns to keep him in frame
+    look.lerp(p, join * clamp((1.25 - camera.aspect) / 0.6) * 0.84);
     camera.position.y += Math.sin(time * 0.6) * 0.3 * (1 - join);
     camera.fov = 52 + join * (6 + clamp((v.length() - 16) / 16) * 12) + (camera.aspect < 1 ? 10 * join : 0);
     key.position.set(pos.x - 4, pos.y + 6, pos.z - 5);
@@ -384,7 +389,7 @@ export function createCity(low, env) {
 
       if (!riding) {
         // Wind up, spring, tuck over the top, tip into the dive
-        const load = ramp(t, 8.12, 8.4), push = ramp(t, 8.42, 8.58), air = Math.max(0, Math.min(t, 9.2) - LEAP);
+        const load = ramp(t, 8.08, 8.36), push = ramp(t, 8.38, 8.62), air = Math.max(0, Math.min(t, 9.2) - LEAP);
         const high = 3.5 * air - 7.4 * air * air, spin = t < 9.2 ? 1.35 * ramp(t, 8.68, 9.3) : 0;
         // Draw the fist to the ribs, then drive it out: shoulder, elbow, and last the wrist
         const draw = ramp(t, 10.2, 10.74), thrust = ramp(t, 10.76, 11.21), snap = ramp(t, 10.98, 11.23);
@@ -407,9 +412,15 @@ export function createCity(low, env) {
           hero.update(P1, P1, 0, flow);
         } else if (draw > 0) hero.update(POSES.dive, POSES.draw, draw, flow);
         else if (t >= 9.2) hero.update(POSES.dive, POSES.dive, 0, flow);
-        else if (push > 0) hero.update(mixPose(POSES.load, POSES.launch, push, P1), POSES.leap, ramp(t, 8.58, 8.86), flow);
+        else if (push > 0) hero.update(mixPose(mixPose(POSES.load, POSES.spring, push, P1), mixPose(POSES.spring, POSES.launch, push, P2), push, P1), POSES.leap, ramp(t, 8.6, 8.9), flow);
         else if (load > 0) hero.update(POSES.stand, POSES.load, load, flow);
-        else hero.update(POSES.perch, POSES.stand, rise, flow);
+        else {
+          // The back foot is lifted and set down at the edge; the other never leaves its spot
+          const step = ramp(t, 7.1, 7.55), A = POSES.perch.ftL, Z = POSES.stand.ftL;
+          mixPose(POSES.perch, POSES.stand, rise, P1);
+          P1.ftL = [lerp(A[0], Z[0], step), A[1] + 0.13 * Math.sin(Math.PI * step), lerp(A[2], Z[2], step)];
+          hero.update(P1, P1, 0, flow);
+        }
         hero.setGlow(2.6 + reach * 2);
 
         const tall = camera.aspect < 1; // phones: wider lens, hero centred
