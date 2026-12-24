@@ -79,6 +79,12 @@ export const content = {
       },
     ],
   },
+  game: {
+    name: 'Endless swing',
+    title: 'Your turn',
+    text: 'Take the web yourself. Swing down an avenue that never ends, dodge what is in the way and catch the stars.',
+    button: 'Play endless swing',
+  },
   contact: {
     title: 'Get in touch',
     menu: 'Contact',

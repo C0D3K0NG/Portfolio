@@ -5,6 +5,7 @@ import { loadHero } from './hero.js';
 import { createPost } from './post.js';
 import { createAudio } from './audio.js';
 import { createSkills } from './skills.js';
+import { createGame } from './game.js';
 import { ramp, clamp, lerp } from './util.js';
 import { slow } from './pace.js';
 
@@ -151,6 +152,7 @@ async function start() {
   root.classList.add('web-on');
   await document.fonts.ready;
   const craftEl = $('#skills'), skills = createSkills(craftEl, city.web, city.camera, audio);
+  const game = createGame(audio, reduced);
   let craft = null, craftTop = 0, craftEnd = 0, craftRun = 1;
 
   function resize() {
@@ -180,6 +182,7 @@ async function start() {
 
   // Where each shot focuses, how shallow it is, and what moves along with the camera
   function focusPull() {
+    if (game.on) return { focus: 6.6, aperture: 0, keep: 9 }; // all sharp, and only the far city streaks
     if (craft) return { focus: city.subject, aperture: 0.016, keep: 0 };
     if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.014, keep: 0 };
     if (t < CUT) return { focus: room.subject, aperture: lerp(0.014, 0.004, ramp(t, 4.95, 5.95)), keep: 0 };
@@ -193,7 +196,7 @@ async function start() {
     const inRoom = t < CUT;
     const shot = inRoom ? room : city;
     if (craft) { craft.dt = reduced ? 0 : dt; skills.aim(craft.p, craft.dt); }
-    shot.update(t, time, scroll, craft);
+    shot.update(t, time, scroll, craft, game.view);
     if (craft) skills.place(craft.dt, time);
     if (black === 1) return; // unseen frames would only pile up and then stall the picture
     // Lift exposure while the city is only visible through the letters
@@ -281,6 +284,15 @@ async function start() {
     if (document.hidden) return;
     const dt = Math.min(raw, 0.05);
     watch(raw);
+    if (game.on) {
+      time += game.frame(dt);
+      overlays();
+      frameKey = '';
+      audio.follow(t, true);
+      craft = null;
+      render(dt);
+      return;
+    }
     if (!reduced) time += dt;
     if (playing) {
       const before = t;
@@ -338,11 +350,13 @@ async function start() {
   progress = 0.85;
   for (const warm of [2, 4, 8, 11.4, 14, 14.8]) {
     t = warm;
+    if (warm === 14) root.classList.add('gaming'); else root.classList.remove('gaming'); // the game's scene once as well
     craft = warm === 14.8 ? { p: 0.5, active: skills.active, nudge: skills.nudge } : null;
     render();
     mark('warm-' + warm);
     await wait(16);
   }
+  root.classList.remove('gaming');
   craft = null;
   // Time the heaviest shots on this machine and start at a quality it can hold
   const probe = (s, n) => {
@@ -401,6 +415,7 @@ async function start() {
       seek(s) { frozen = true; playing = false; finished = false; t = s; time = s; root.classList.remove('ready'); root.classList.add('playing'); },
       play(s) { frozen = false; play(s); },
       cost: (s) => probe(s, 25), // real ms per frame, ignoring any refresh-rate cap
+      game,
       setLevel(n) { level = n; resize(); rest = 1e9; },
       get state() { return { t, level, low, scroll, finished, web: craft?.p, calls: renderer.info.render.calls }; },
     };

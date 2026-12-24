@@ -5,6 +5,7 @@ import { solveSwing } from './swing.js';
 import { createRain, createBolts, storm } from './weather.js';
 import { createThread, createSplat } from './thread.js';
 import { createWeb, createWebShot } from './web.js';
+import { createRunway } from './runway.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
 import { paced } from './pace.js';
 
@@ -167,6 +168,8 @@ export function createCity(low, env) {
   geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => (b.plain ? -1 : rnd()))), 1));
   city.frustumCulled = false;
   scene.add(city);
+  const runway = createRunway(low, u, cityMat, FOG);
+  scene.add(runway.group);
 
   // Wet street with traffic smeared into reflections
   const street = new THREE.Mesh(
@@ -295,8 +298,9 @@ export function createCity(low, env) {
   const webShot = createWebShot(web, { camera, hero, thread, loose, key, pos, look, lightHero });
 
   // Third person flight: body, line and camera all read from the solved motion
-  function ride(s, time) {
-    const f = flight.at(s * flight.length), { p, v, line } = f, now = f.time;
+  // live: the same picture, steered by the visitor in the endless swing
+  function ride(s, time, live) {
+    const f = live ?? flight.at(s * flight.length), { p, v, line } = f, now = f.time;
     pos.copy(p);
     hero.group.position.copy(p);
     fwd.copy(v).setY(0).normalize();
@@ -357,16 +361,17 @@ export function createCity(low, env) {
       loose.visible = true;
     }
     // Ease from the title view into the chase
-    const join = ramp(s, 0, 0.075);
+    const join = live ? 1 : ramp(s, 0, 0.075);
     camera.position.lerpVectors(still[0], f.eye, join);
     look.lerpVectors(still[1], f.aim, join);
     // A narrow screen sees less to the sides, so there the camera turns to keep him in frame
-    look.lerp(p, join * clamp((1.25 - camera.aspect) / 0.6) * 0.84);
+    look.lerp(p, join * clamp((1.25 - camera.aspect) / 0.6) * (live ? 0.3 : 0.84));
     camera.position.y += Math.sin(time * 0.6) * 0.3 * (1 - join);
-    camera.fov = 52 + join * (6 + clamp((v.length() - 16) / 16) * 12) + (camera.aspect < 1 ? 10 * join : 0);
+    if (live) camera.fov = 60 + (live.calm ? 0 : clamp((v.length() - 22) / 22) * 9) + (camera.aspect < 1 ? 12 : 0);
+    else camera.fov = 52 + join * (6 + clamp((v.length() - 16) / 16) * 12) + (camera.aspect < 1 ? 10 * join : 0);
     key.position.set(pos.x - 4, pos.y + 6, pos.z - 5);
     lightHero();
-    return clamp(-f.bank * 0.035, -0.16, 0.16) * join;
+    return live?.calm ? 0 : clamp(-f.bank * 0.035, -0.16, 0.16) * join * (live ? 0.6 : 1);
   }
 
   return {
@@ -374,7 +379,12 @@ export function createCity(low, env) {
     onStrike: null,
     subject: 3, // distance from lens to hero, for focus
     // craft: { p, dt, active, nudge } while the skills web is on screen
-    update(t, time, scroll, craft) {
+    // game: { flight, run } while the endless swing is open
+    update(t, time, scroll, craft, game) {
+      city.visible = !game;
+      runway.group.visible = !!game;
+      if (game) runway.update(game.run, time);
+      street.position.z = game ? game.run.b.z + 450 : 250;
       const strike = storm(t, time), flash = strike.power * (strike.id === 104 ? 0.55 : 1);
       u.uTime.value = time;
       u.uFlash.value = flash;
@@ -383,7 +393,7 @@ export function createCity(low, env) {
       beacon.visible = Math.sin(time * 3) > -0.2;
       const riding = t >= 11.75;
       if (riding) camera.userData.shot = 5;
-      hero.group.visible = !riding || scroll > 0.004;
+      hero.group.visible = game ? !game.flight.blink : !riding || scroll > 0.004;
       hero.group.quaternion.identity();
       thread.visible = loose.visible = false;
       thread.material.uniforms.uSag.value = thread.material.uniforms.uHum.value = 0;
@@ -492,7 +502,8 @@ export function createCity(low, env) {
         }
         lightHero();
         this.subject = camera.position.distanceTo(pos);
-      } else if (craft) this.subject = webShot(craft.p, craft.dt, time, craft);
+      } else if (game) roll = ride(1, time, game.flight);
+      else if (craft) this.subject = webShot(craft.p, craft.dt, time, craft);
       else roll = ride(clamp(scroll), time);
       camera.lookAt(look);
       if (roll) camera.rotateZ(roll);

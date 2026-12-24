@@ -104,6 +104,9 @@ export function createAudio() {
     snap: () => { burst('highpass', 5000, 1200, 0.5, 0.12); tone('triangle', 900, 90, 0.3, 0.25); },
     thunder: () => storm(1),
     wind: () => burst('bandpass', 350, 900, 0.5, 2, 0.4),
+    star: () => { tone('sine', 1174, 1180, 0.16, 0.35, 0.004); tone('sine', 1760, 1765, 0.1, 0.4, 0.004, 0.05); },
+    life: () => [587, 784, 1174].forEach((f, i) => tone('triangle', f, f, 0.16, 0.45, 0.005, i * 0.09)),
+    hit: () => { burst('lowpass', 900, 70, 1.1, 0.35, 0.003); tone('triangle', 170, 45, 0.6, 0.3); },
     rush: () => burst('bandpass', 300, 2600, 0.6, 1.3, 0.7),
   };
   // A web leaving his wrist: a click, a tight rising hiss, then the line singing as it runs out.
