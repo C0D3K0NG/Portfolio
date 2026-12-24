@@ -1,6 +1,12 @@
 // Everything personal lives here. Edit this file; the animation code never needs to change.
 export const content = {
   name: 'RAJDEEP',
+  // The browser tab, search results and the preview when the link is shared (picture: public/share.jpg)
+  share: {
+    title: 'Rajdeep Saha',
+    text: 'Computer science student looking for opportunities in cybersecurity. Swing through the city to see my work.',
+    picture: 'A hooded hero in black and gold dives past lit windows at night, above the name RAJDEEP',
+  },
   role: '',
   loadingText: ['with great power', 'comes great responsibility'],
   // What is on the monitor in the opening shot. {name} becomes the name above.

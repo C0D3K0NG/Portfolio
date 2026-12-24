@@ -2,6 +2,8 @@
 
 <p align="center">A portfolio that opens like a film. It stars a hooded hero I designed myself.</p>
 
+<p align="center"><b><a href="https://c0d3k0ng.github.io/Portfolio/">Open the live site</a></b></p>
+
 <p align="center"><img src=".github/media/film.webp" width="100%" alt="The hero leaps from a rooftop in the rain, fires a web at the camera, and the name RAJDEEP appears over the city as he swings away" /></p>
 
 <p align="center"><img src=".github/media/thread.svg" width="100%" alt="" /></p>
