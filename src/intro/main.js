@@ -127,6 +127,15 @@ async function start() {
   progress = 0.25;
   await loadHero(import.meta.env.BASE_URL);
   const env = nightLight(renderer);
+  // If the graphics driver resets, the text stays readable and the scene returns once it is back
+  let gone = 0;
+  el.canvas.addEventListener('webglcontextlost', () => { gone = setTimeout(() => { if (finished) root.classList.add('no-gl'); else skipNow?.(); }, 1200); });
+  el.canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(gone);
+    root.classList.remove('no-gl');
+    room.scene.environment = city.scene.environment = nightLight(renderer);
+    resize();
+  });
   const room = createRoom(low, env);
   mark('room');
   progress = 0.45;

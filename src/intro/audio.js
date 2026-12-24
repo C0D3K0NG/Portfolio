@@ -150,7 +150,7 @@ export function createAudio() {
       if (!ctx) init();
       ctx.resume();
       on = !on;
-      master.gain.linearRampToValueAtTime(on ? 0.6 : 0, ctx.currentTime + 0.15);
+      master.gain.setTargetAtTime(on ? 0.6 : 0, ctx.currentTime, 0.05); // a short fade, so it never clicks
       return on;
     },
     play(name) {
@@ -197,7 +197,7 @@ export function createAudio() {
     },
     hush(quiet) {
       if (!ctx) return;
-      rainGain.linearRampToValueAtTime(quiet ? 0.006 : 0.05, ctx.currentTime + 0.15);
+      rainGain.setTargetAtTime(quiet ? 0.006 : 0.05, ctx.currentTime, 0.05);
       music.dull(quiet);
     },
   };
