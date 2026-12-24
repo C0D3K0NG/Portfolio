@@ -1,6 +1,7 @@
 ---
 import '@fontsource-variable/archivo/wdth.css';
 import { content } from '../content.js';
+import { csp } from '../csp.js';
 const { name, role, loadingText, resumeUrl, origin, skills, projects, contact } = content;
 // The made-up network in the lab demo: name, position in percent, and for weak ones the flaw and its fix
 const hosts = [
@@ -14,6 +15,8 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
 <html lang="en" class="playing">
   <head>
     <meta charset="utf-8" />
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
     <meta name="description" content={origin.story[0]} />
