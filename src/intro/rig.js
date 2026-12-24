@@ -1,7 +1,7 @@
-// Threadline's resting skeleton in metres (relaxed arms, facing +z).
-// Shared by the page and by scripts/build-hero.mjs.
+// The hero's resting skeleton in metres (relaxed arms, facing +z).
+// Shared by the page and by scripts/sculpt.mjs.
 const left = {
-  shL: [0.178, 1.44, -0.012], elL: [0.372, 1.228, -0.022], haL: [0.548, 1.048, 0.01],
+  shL: [0.188, 1.45, -0.012], elL: [0.385, 1.232, -0.022], haL: [0.562, 1.046, 0.01],
   hipL: [0.095, 0.93, 0], knL: [0.115, 0.5, 0.014], ftL: [0.125, 0.085, -0.024], toL: [0.142, 0.045, 0.125],
 };
 export const REST = { pelvis: [0, 0.96, 0], chest: [0, 1.24, 0], neck: [0, 1.5, 0], head: [0, 1.64, 0.005], ...left };

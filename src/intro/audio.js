@@ -21,7 +21,13 @@ export function createAudio() {
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     rainGain = hiss('bandpass', 2400, 0.05, true).gain;
-    hiss('lowpass', 110, 0.22, true); // city hum
+    hiss('lowpass', 110, 0.2, true); // city hum
+    // Patter on stone close by, swelling with slow gusts
+    const patter = hiss('highpass', 5200, 0.011, true), gust = ctx.createOscillator(), depth = ctx.createGain();
+    gust.frequency.value = 0.13;
+    depth.gain.value = 0.007;
+    gust.connect(depth).connect(patter.gain);
+    gust.start();
   }
   function hiss(type, freq, vol, loop, at = ctx.currentTime) {
     const src = ctx.createBufferSource();
@@ -57,9 +63,43 @@ export function createAudio() {
     o.start(now);
     o.stop(now + len);
   }
+  // Thunder in three parts: a torn crack, the boom, then rumble rolling off the buildings.
+  // Distant strikes lose the crack and arrive late, as sound does.
+  function storm(near) {
+    const at = ctx.currentTime + (1 - near) * 2.2 + 0.04, out = ctx.createGain();
+    out.gain.value = 0.35 + 0.65 * near;
+    const dull = ctx.createBiquadFilter();
+    dull.type = 'lowpass';
+    dull.frequency.value = 260 + 9000 * near ** 3;
+    out.connect(dull).connect(master);
+    const roar = (type, freq, start, len, points, vol) => {
+      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noise; src.loop = true;
+      f.type = type; f.frequency.value = freq;
+      g.gain.setValueAtTime(0, start);
+      points.forEach(([t, v]) => g.gain.linearRampToValueAtTime(v * vol, start + t * len));
+      src.connect(f).connect(g).connect(out);
+      src.start(start, Math.random() * 2);
+      src.stop(start + len + 0.05);
+    };
+    if (near > 0.5) {
+      let t = at;
+      for (let i = 0; i < 9; i++) {
+        roar('highpass', 700 + Math.random() * 2600, t, 0.05 + Math.random() * 0.09, [[0.05, 1], [1, 0]], (0.95 - i * 0.07) * near);
+        t += 0.012 + Math.random() * 0.045;
+      }
+    }
+    roar('lowpass', 190, at + 0.06, 1.5, [[0.03, 1], [0.3, 0.45], [1, 0]], 1.9);
+    const roll = [[0.04, 0.8]];
+    for (let i = 1; i < 14; i++) roll.push([0.04 + i * 0.068, (0.25 + 0.75 * Math.random()) * (1 - i / 14) ** 1.3]);
+    roll.push([1, 0]);
+    roar('lowpass', 95, at + 0.15, 5.5 + 2 * (1 - near), roll, 2.6);
+    roar('bandpass', 170, at + 0.3, 4.2, [...roll].map(([t, v], i) => [t, v * (i % 2 ? 1 : 0.4)]), 0.7);
+    setTimeout(() => dull.disconnect(), 12000);
+  }
   const sounds = {
     snap: () => { burst('highpass', 5000, 1200, 0.5, 0.12); tone('triangle', 900, 90, 0.3, 0.25); },
-    thunder: () => { burst('lowpass', 900, 50, 1.6, 2.6, 0.02); tone('sine', 70, 28, 0.7, 2); },
+    thunder: () => storm(1),
     wind: () => burst('bandpass', 350, 900, 0.5, 2, 0.4),
     drone: () => tone('sine', 55, 82, 0.2, 2.4, 1.8),
     rush: () => burst('bandpass', 300, 2600, 0.6, 1.3, 0.7),
@@ -79,6 +119,9 @@ export function createAudio() {
     },
     play(name) {
       if (on) sounds[name]();
+    },
+    thunder(near) {
+      if (on) storm(near);
     },
     // Called every frame: keeps the score locked to the film, then drifts once it ends
     follow(t, ended) {

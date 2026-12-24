@@ -108,7 +108,7 @@ async function start() {
 
   mark('start');
   progress = 0.25;
-  await loadHero(`${import.meta.env.BASE_URL}hero.bin`);
+  await loadHero(import.meta.env.BASE_URL);
   const env = nightLight(renderer);
   const room = createRoom(low, env);
   mark('room');
@@ -116,6 +116,7 @@ async function start() {
   await wait(30);
   const city = createCity(low, env);
   renderer.shadowMap.enabled = !low;
+  city.onStrike = (near) => audio.thunder(near);
   mark('city');
   progress = 0.6;
 
@@ -189,9 +190,10 @@ async function start() {
   function focusPull() {
     if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.032, keep: 0 };
     if (t < CUT) return { focus: 3, aperture: 0.032, keep: 0 };
-    if (t < 9.2) return { focus: lerp(2.7, 3.9, ramp(t, 5.9, 8.8)), aperture: 0.021, keep: 0 };
+    if (t < 9.2) return { focus: lerp(2.25, 4.6, ramp(t, 5.9, 8.8)), aperture: 0.021, keep: 0 };
     if (t < TITLE) return { focus: 2.8, aperture: 0.024, keep: 3.9 };
-    return { focus: 90, aperture: 0.03, keep: 7 };
+    // Ease from the skyline onto him as the ride begins
+    return { focus: lerp(90, 6.2, ramp(scroll, 0.01, 0.08)), aperture: lerp(0.03, 0.017, ramp(scroll, 0.01, 0.08)), keep: 7.6 };
   }
 
   function render(dt = 0) {

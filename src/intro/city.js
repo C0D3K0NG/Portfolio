@@ -1,13 +1,14 @@
 // The rooftop, the fall and the avenue the visitor swings through when scrolling.
 import * as THREE from 'three';
-import { createHero, stretch, POSES } from './hero.js';
+import { createHero, stretch, mixPose, POSES } from './hero.js';
+import { solveSwing } from './swing.js';
+import { createRain, createBolts, storm } from './weather.js';
 import { createThread } from './thread.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
-import { lightning } from './room.js';
 
 const TOP = 120;
 const FALL = [[8.45, 0], [9.2, 32], [9.95, 48], [10.15, 3], [11.3, 3], [11.55, 30]];
-const RAIN = [[0, 1], [9.95, 1], [10.15, 0.03], [11.3, 0.03], [11.6, 1], [9999, 1]];
+const RAIN = [[0, 1], [9.95, 1], [10.1, 0.035], [11.3, 0.035], [11.6, 1], [99, 1]];
 
 const FOG = `
   vec3 haze(vec3 c, float d, float y){
@@ -23,7 +24,7 @@ export function createCity(low, env) {
   scene.environment = env;
   scene.environmentIntensity = 0.55;
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 900);
-  const u = { uTime: { value: 0 }, uFlash: { value: 0 } };
+  const u = { uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector3(0, 0.3, 1) } };
 
   // Sky
   const sky = new THREE.Mesh(
@@ -32,16 +33,22 @@ export function createCity(low, env) {
       side: THREE.BackSide, depthWrite: false, uniforms: u,
       vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: `
-        varying vec3 vP; uniform float uTime, uFlash;
+        varying vec3 vP; uniform float uTime, uFlash; uniform vec3 uBolt;
         float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
           return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
         void main(){
           vec2 q = vP.xz/(abs(vP.y)+.18)*1.6 + uTime*.015;
-          float c = n(q)*.55 + n(q*2.3)*.3 + n(q*5.)*.15;
+          // Low storm cloud, folded over itself so it boils instead of sliding
+          vec2 fold = vec2(n(q*.8+uTime*.02), n(q*.8+7.-uTime*.017));
+          vec2 k = q+fold*1.7;
+          float c = n(k)*.46 + n(k*2.1+fold)*.27 + n(k*4.3)*.15 + n(k*9.)*.08 + n(k*18.)*.04;
           vec3 col = mix(vec3(.036,.06,.074), vec3(.007,.014,.024), smoothstep(-.02,.5,vP.y));
           col += mix(vec3(.075,.05,.036), vec3(.02,.035,.045), smoothstep(-.05,.35,vP.y))*smoothstep(.35,.85,c);
-          col += uFlash*vec3(.3,.42,.7)*smoothstep(.35,.85,c);
+          // Lightning lives inside the cloud: brightest at the strike, spilling outward
+          float toward = max(0.,dot(vP,uBolt));
+          float inside = pow(toward,18.)*1.5+pow(toward,3.)*.35+.07;
+          col += uFlash*inside*mix(vec3(.2,.27,.5), vec3(.85,.93,1.1), smoothstep(.3,.75,c))*smoothstep(.12,.7,c);
           gl_FragColor = vec4(col,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -61,6 +68,8 @@ export function createCity(low, env) {
       const w = 17 + rnd() * 8, d = 18 + rnd() * 8;
       let h = 34 + rnd() * 62 + Math.min(Math.abs(gx), 5) * 6;
       if (rnd() > 0.86) h += 60;
+      // Towers on the avenue are tall enough to swing from
+      if (Math.abs(gx) === 1 && gz > 1) h = Math.max(h, 102 + ((gz * 7 + gx * 3) % 5) * 5);
       boxes.push({ x: gx * 29 + (rnd() - 0.5) * 2, z: gz * 29, w, d, h });
       if (h > 80) boxes.push({ x: gx * 29, z: gz * 29, w: w * 0.6, d: d * 0.6, h: h + 9 + rnd() * 12 });
     }
@@ -70,6 +79,8 @@ export function createCity(low, env) {
   boxes.sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z));
   // Rooftop clutter, cornices and setbacks. A seed of -1 means "no windows".
   const towers = boxes.length;
+  const walls = boxes.filter((b) => b.w >= 17 && Math.abs(b.x) > 20 && Math.abs(b.x) < 35)
+    .map((b) => ({ side: Math.sign(b.x), face: b.x - Math.sign(b.x) * b.w / 2, z: b.z, d: b.d, h: b.h }));
   for (const b of boxes.slice(1, low ? 90 : 300)) {
     boxes.push({ x: b.x, z: b.z, w: b.w + 1, d: b.d + 1, h: 1.1, y: b.h - 0.4, plain: true });
     if (b.w < 14) continue;
@@ -92,7 +103,7 @@ export function createCity(low, env) {
         gl_Position = projectionMatrix*viewMatrix*w;
       }`,
     fragmentShader: `
-      varying vec3 vL, vN, vW; flat varying float vS; uniform float uTime, uFlash;
+      varying vec3 vL, vN, vW; flat varying float vS; uniform float uTime, uFlash; uniform vec3 uBolt;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       ${FOG}
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -102,7 +113,7 @@ export function createCity(low, env) {
         float street = exp(-max(vW.y,0.)/26.);
         // Teal sky light from above, warm bounce from the street below
         vec3 light = vec3(.016,.034,.042)*(.55+.45*vN.y+.3*vN.x) + vec3(.13,.055,.02)*street;
-        light += uFlash*vec3(.1,.14,.19)*(.4+max(0.,vN.y)+abs(vN.x)*.5);
+        light += uFlash*(vec3(.035,.045,.06)+vec3(.3,.37,.48)*max(0.,dot(vN,uBolt)+.12));
         vec2 p = abs(vN.y)>.5 ? vL.xz : vec2(abs(vN.x)>.5 ? vL.z : vL.x, vL.y);
         float px = length(fwidth(p));
         float close = 1.-smoothstep(.05,.4,px);
@@ -230,40 +241,13 @@ export function createCity(low, env) {
   beacon.position.set(-5, TOP + 8.5, -12);
   scene.add(beacon);
 
-  // Rain wraps around the camera, so a small number of streaks fills any view
-  const count = low ? 900 : 2600;
-  const rp = new Float32Array(count * 6), rs = new Float32Array(count * 2);
-  for (let i = 0; i < count; i++) {
-    const a = [rnd() * 44, rnd() * 44, rnd() * 44];
-    rp.set([...a, ...a], i * 6);
-    rs[i * 2 + 1] = 1;
-  }
-  const rg = new THREE.BufferGeometry();
-  rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
-  rg.setAttribute('end', new THREE.BufferAttribute(rs, 1));
-  const ru = { uDrop: { value: 0 }, uLen: { value: 0.7 }, uCam: { value: new THREE.Vector3() }, uFlash: u.uFlash };
-  const rain = new THREE.LineSegments(
-    rg,
-    new THREE.ShaderMaterial({
-      uniforms: ru, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `
-        attribute float end; uniform float uDrop, uLen; uniform vec3 uCam; varying float vA;
-        void main(){
-          vec3 p = position; p.y -= uDrop; p.x += uDrop*.06;
-          p = mod(p-uCam, 44.)-22.+uCam;
-          p.y += end*uLen; p.x -= end*uLen*.06;
-          vec4 v = viewMatrix*vec4(p,1.);
-          vA = smoothstep(22.,8.,-v.z)*smoothstep(.4,2.,-v.z);
-          gl_Position = projectionMatrix*v;
-        }`,
-      fragmentShader: `varying float vA; uniform float uFlash; void main(){ gl_FragColor = vec4(vec3(.5,.66,.7)*(.34+uFlash), vA*.5); }`,
-    })
-  );
-  rain.frustumCulled = false;
-  scene.add(rain);
+  const rain = createRain(low, u.uFlash);
+  const bolts = createBolts();
+  scene.add(rain.group, bolts.mesh);
 
   // Hero and light
-  const hero = createHero({ shadows: !low });
+  const hero = createHero({ shadows: !low, low });
+  hero.setRim('#7fa3b4', 0.95);
   scene.add(hero.group);
   const ambient = new THREE.AmbientLight('#2f5058', 0.55);
   const key = new THREE.DirectionalLight('#cfe0e6', 2);
@@ -272,7 +256,7 @@ export function createCity(low, env) {
   if (!low) {
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
-    Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.6, near: 1, far: 22 });
+    Object.assign(key.shadow.camera, { left: -2.1, right: 2.1, top: 2.4, bottom: -1.8, near: 1, far: 22 });
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 0.012;
     key.shadow.radius = 4;
@@ -282,58 +266,139 @@ export function createCity(low, env) {
   scene.add(ambient, key, key.target, warm, warm.target, edge, edge.target);
 
   // The thread: first fired at the camera, later the line the visitor swings on
-  const thread = createThread(low);
-  scene.add(thread);
+  const thread = createThread(low), loose = createThread(true);
+  scene.add(thread, loose);
 
-  // Scroll path: three swings down the avenue
-  const path = new THREE.CatmullRomCurve3(
-    [[0, 74, 24], [-3, 44, 75], [-6, 68, 128], [0, 38, 185], [6, 64, 240], [1, 36, 292], [0, 58, 340]].map((p) => new THREE.Vector3(...p))
-  );
-  const anchors = [[-17, 96, 80], [17, 92, 190], [-17, 92, 295]].map((p) => new THREE.Vector3(...p));
+  const flight = solveSwing(walls, low ? 330 : 400);
+  const still = [new THREE.Vector3(0, 74, 24), new THREE.Vector3(0, 69, 84)]; // the title view
+  const pos = new THREE.Vector3(), wind = new THREE.Vector3(), look = new THREE.Vector3(), pull = new THREE.Vector3();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), rt = new THREE.Vector3();
+  const lean = new THREE.Quaternion(), basis = new THREE.Matrix4(), P1 = {}, P2 = {};
+  let struck = 0;
 
-  const pos = new THREE.Vector3(), wind = new THREE.Vector3(), look = new THREE.Vector3();
-  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  function lightHero() {
+    key.target.position.copy(pos);
+    warm.position.set(pos.x + 5, pos.y - 3.5, pos.z - 2);
+    warm.target.position.copy(pos);
+    edge.position.subVectors(pos, camera.position).normalize().multiplyScalar(5).add(pos);
+    edge.position.y += 4.5;
+    edge.target.position.copy(pos);
+    for (const l of [key, warm, edge]) l.target.updateMatrixWorld();
+  }
+
+  // Third person flight: body, line and camera all read from the solved motion
+  function ride(s, time) {
+    const f = flight.at(s * flight.length), { p, v, line } = f, now = f.time;
+    pos.copy(p);
+    hero.group.position.copy(p);
+    fwd.copy(v).setY(0).normalize();
+    const on = line && now >= line.caught;
+    let past = 0;
+    up.set(0, 1, 0);
+    if (line) {
+      up.subVectors(line.a, p).normalize();
+      past = Math.atan2(p.z - line.a.z, line.a.y - p.y);
+    }
+    const hold = line ? ramp(now, line.caught - 0.05, line.caught + 0.3) : f.last ? 1 - ramp(now, f.last.end, f.last.end + 0.35) : 0;
+    if (!line && f.last) up.subVectors(f.last.a, p).normalize();
+    up.lerp(a.set(0, 1, 0), 1 - hold * 0.85).normalize();
+    // Lean into the sideways pull, like a rider in a turn
+    rt.crossVectors(up, fwd).normalize();
+    fwd.crossVectors(rt, up);
+    hero.group.quaternion.setFromRotationMatrix(basis.makeBasis(rt, up, fwd));
+    const side = (line || f.last)?.side > 0 ? 'L' : '';
+    // In the air: arch open while rising, tuck over the top, then reach for the next wall
+    const air = f.last ? now - f.last.end : now + 0.4;
+    mixPose(POSES.soar, POSES.tuck, ramp(air, 0.35, 0.7) * (1 - ramp(air, 0.95, 1.35)), P1);
+    const soon = f.next && !line ? 1 - ramp(f.next.fired - now, 0.02, 0.4) : 0;
+    const casting = line ? 1 : soon;
+    const castSide = line ? side : f.next?.side > 0 ? 'L' : '';
+    mixPose(P1, POSES['cast' + castSide], casting, P1);
+    mixPose(POSES['hang' + side], POSES['drive' + side], ramp(past, -0.35, 0.35), P2);
+    mixPose(P1, P2, hold, P1);
+    // Wind is simply his own speed, felt from his own point of view
+    lean.copy(hero.group.quaternion).invert();
+    wind.copy(v).multiplyScalar(-0.42).add(a.set(1, 0, 0)).clampLength(0, 11).applyQuaternion(lean);
+    pull.set(0, -9.81, 0).applyQuaternion(lean).multiplyScalar(on ? Math.min(f.load, 2.2) : 0.5);
+    hero.update(P1, P1, 0, { wind, gravity: pull, time });
+    hero.setGlow(2.4 + (line ? 1.6 : 0));
+
+    if (line) {
+      a.copy(hero.joints[line.side > 0 ? 'haL' : 'haR']).applyQuaternion(hero.group.quaternion).add(p);
+      const out = clamp((now - line.fired) / (line.caught - line.fired)), since = now - line.caught;
+      b.lerpVectors(a, line.a, 1 - (1 - out) ** 2);
+      stretch(thread, a, b, 0.012);
+      Object.assign(thread.material.uniforms.uWhip, { value: (1 - out) * 1.2 });
+      thread.material.uniforms.uSag.value = out < 1 ? 1.4 * out : 1.4 * Math.exp(-since * 14);
+      thread.material.uniforms.uHum.value = since > 0 ? 0.35 * Math.exp(-since * 4.5) : 0;
+      thread.visible = true;
+    }
+    if (f.loose) {
+      // Let go: the line swings back to the wall under its own weight and burns out
+      const age = now - f.loose.end, L = f.loose.off.distanceTo(f.loose.a), drop = ramp(age, 0, 1.3);
+      a.subVectors(f.loose.off, f.loose.a).normalize().lerp(b.set(0, -1, 0), drop).normalize().multiplyScalar(L * (1 - 0.15 * drop)).add(f.loose.a);
+      stretch(loose, f.loose.a, a, 0.011);
+      loose.material.uniforms.uSag.value = 3.2 * Math.sin(drop * Math.PI * 0.8);
+      loose.material.uniforms.uWhip.value = 0.35 * (1 - drop);
+      loose.material.uniforms.uFade.value = 1 - ramp(age, 0.25, 1.05);
+      loose.visible = true;
+    }
+    // Ease from the title view into the chase
+    const join = ramp(s, 0, 0.075);
+    camera.position.lerpVectors(still[0], f.eye, join);
+    look.lerpVectors(still[1], f.aim, join);
+    camera.position.y += Math.sin(time * 0.6) * 0.3 * (1 - join);
+    camera.fov = 52 + join * (6 + clamp((v.length() - 16) / 16) * 12) + (camera.aspect < 1 ? 10 * join : 0);
+    key.position.set(pos.x - 4, pos.y + 6, pos.z - 5);
+    lightHero();
+    return clamp(-f.bank * 0.035, -0.16, 0.16) * join;
+  }
 
   return {
-    scene, camera,
+    scene, camera, flight,
+    onStrike: null,
     update(t, time, scroll) {
-      const flash = t < 7 ? lightning(t) : Math.max(0, Math.sin(time * 0.37) - 0.985) * 25;
+      const strike = storm(t, time), flash = strike.power;
       u.uTime.value = time;
       u.uFlash.value = flash;
       ambient.intensity = 0.55 + flash * 1.5;
       key.intensity = 2 + flash * 5;
       beacon.visible = Math.sin(time * 3) > -0.2;
       const riding = t >= 11.75;
-      hero.group.visible = !riding;
-      if (!low) key.castShadow = !riding;
-      thread.visible = false;
+      hero.group.visible = !riding || scroll > 0.004;
+      hero.group.quaternion.identity();
+      thread.visible = loose.visible = false;
+      thread.material.uniforms.uSag.value = thread.material.uniforms.uHum.value = 0;
+      loose.material.uniforms.uTime.value = time;
+      let roll = 0;
       thread.material.uniforms.uTime.value = time;
       thread.material.uniforms.uWhip.value = 0;
 
       const fall = integrate(FALL, t);
-      const slowTime = integrate(RAIN, Math.max(t, 0));
+      const slowTime = riding ? time : integrate(RAIN, Math.max(t, 0));
 
       if (!riding) {
         const go = ramp(t, 8.3, 9.05);
         const reach = ramp(t, 10.5, 11.25);
-        pos.set(0, TOP - fall, go * 1.5 + ramp(t, 8.9, 11) * 2.4);
+        const rise = ramp(t, 7.15, 8.15); // he waits crouched on the ledge, then stands to leap
+        pos.set(0, TOP - fall + go * 0.55, go * 1.5 + ramp(t, 8.9, 11) * 2.4);
         hero.group.position.copy(pos);
         // Wind from behind on the roof, straight up once falling
-        wind.set(lerp(0.85, 0.12, go), lerp(0.12, 1.75, go), lerp(-1.15, -0.25, go));
-        if (reach > 0) hero.update(POSES.dive, POSES.reach, reach, wind, slowTime, 0.7);
-        else hero.update(POSES.crouch, POSES.dive, go, wind, slowTime * 0.8, 0.8);
+        wind.set(lerp(3.4, 0.6, go), lerp(0.5, 9, go), lerp(-3.2, -1.2, go));
+        const air = { wind, time: slowTime };
+        if (reach > 0) hero.update(POSES.dive, POSES.reach, reach, air);
+        else hero.update(rise < 1 ? POSES.perch : POSES.stand, rise < 1 ? POSES.stand : POSES.dive, rise < 1 ? rise : go, air);
         hero.setGlow(2.6 + reach * 2);
 
         if (t < 9.2) {
           // Circle from three-quarter front to behind, then peer over the edge
           const k = ramp(t, 5.9, 8.8);
-          const ang = lerp(0.62, 2.72, k), r = lerp(2.7, 3.7, k);
-          camera.position.set(Math.sin(ang) * r, TOP + lerp(0.62, 1.75, k), Math.cos(ang) * r);
+          const ang = lerp(0.42, 2.72, k), r = lerp(2.3, 4.3, k);
+          camera.position.set(Math.sin(ang) * r, TOP + lerp(0.42, 2.35, k), Math.cos(ang) * r);
           const tall = camera.aspect < 1; // phones: wider lens, hero centred
-          look.set(0, TOP + lerp(0.68, 0.45, k), lerp(0.1, tall ? 0.4 : 1.2, k));
+          look.set(0, TOP + lerp(0.6, 0.85, k), lerp(0, tall ? 0.3 : 0.9, k));
           look.y -= Math.min(fall, 9) * 0.8;
           key.position.set(-5, TOP + 7, 6);
-          key.target.position.set(0, TOP, 0);
           camera.fov = tall ? 62 : 42;
         } else {
           // Below and in front, falling with the hero
@@ -347,7 +412,6 @@ export function createCity(low, env) {
           );
           look.set(pos.x, pos.y - 0.05, pos.z + 0.1);
           key.position.set(-5, pos.y + 1.5, pos.z + 6);
-          key.target.position.copy(pos);
           camera.fov = lerp(66, 50, ramp(t, 9.9, 10.3));
           const shot = clamp((t - 11.28) / 0.3);
           if (shot > 0) {
@@ -355,45 +419,22 @@ export function createCity(low, env) {
             // Aim just past the lens so it streaks across the frame
             camera.lookAt(look);
             b.set(0.42, 0.16, -0.35).applyQuaternion(camera.quaternion).add(camera.position);
-            stretch(thread, a, b.lerpVectors(a, b.clone(), shot * shot), 0.0085);
+            stretch(thread, a, b.lerpVectors(a, b.clone(), shot * shot), 0.006);
             thread.material.uniforms.uWhip.value = 1 - shot;
             thread.visible = true;
           }
         }
-        key.target.updateMatrixWorld();
-        warm.position.set(pos.x + 5, pos.y - 3.5, pos.z - (t < 9.2 ? 3 : -1));
-        warm.target.position.copy(pos);
-        warm.target.updateMatrixWorld();
-        edge.position.subVectors(pos, camera.position).normalize().multiplyScalar(5).add(pos);
-        edge.position.y += 4.5;
-        edge.target.position.copy(pos);
-        edge.target.updateMatrixWorld();
-      } else {
-        const s = clamp(scroll);
-        path.getPoint(s * 0.98, camera.position);
-        camera.position.y += Math.sin(time * 0.6) * 0.35;
-        path.getPoint(Math.min(1, s * 0.98 + 0.02), a).sub(camera.position).normalize();
-        const drift = 1 - ramp(s, 0, 0.12);
-        look.copy(camera.position).add(b.set(a.x * 26, lerp(a.y * 16 - 3, -5, drift), 60));
-        camera.fov = 52 + ramp(s, 0, 0.1) * 10;
-        // Swing line: a light thread tied to the nearest tower
-        const swing = s * 3, i = Math.min(2, Math.floor(swing)), f = swing - i;
-        const show = ramp(f, 0.08, 0.2) * (1 - ramp(f, 0.82, 0.95));
-        if (show > 0.01 && s < 0.985) {
-          b.copy(camera.position);
-          b.x += Math.sign(anchors[i].x) * 1.6; b.y -= 3.2; b.z += 6;
-          a.lerpVectors(b, anchors[i], show);
-          stretch(thread, b, a, 0.034);
-          thread.visible = true;
-        }
-      }
+        lightHero();
+      } else roll = ride(clamp(scroll), time);
       camera.lookAt(look);
-      if (riding) camera.rotateZ(Math.sin(clamp(scroll) * Math.PI * 6) * 0.07 * ramp(scroll, 0, 0.05));
+      if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();
 
-      ru.uDrop.value = slowTime * 26;
-      ru.uLen.value = t > 9.95 && t < 11.45 ? 0.05 : 0.75;
-      ru.uCam.value.copy(camera.position);
+      rain.update(camera, slowTime, time, t > 10.02 && t < 11.42, t < 9.4);
+      bolts.update(camera, strike);
+      u.uBolt.value.copy(bolts.dir);
+      if (strike.id && strike.id !== struck) this.onStrike?.(strike.near);
+      struck = strike.id;
       sky.position.copy(camera.position);
     },
   };

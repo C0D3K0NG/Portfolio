@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createHero, POSES } from './hero.js';
+import { strikeAt } from './weather.js';
 import { ramp, lerp, clamp } from './util.js';
 
 const GLASS_Z = -1.5;
@@ -142,7 +143,6 @@ export function createRoom(low, env) {
   }
 
   // The developer, facing the window, and both versions of the reflection
-  const still = new THREE.Vector3(0, -0.4, -0.1);
   const dev = createHero({ masked: false, shadows: !low });
   dev.group.rotation.y = Math.PI;
   const plain = createHero({ masked: false });
@@ -194,10 +194,10 @@ export function createRoom(low, env) {
       plain.group.visible = !gone && !showMask;
       // Typing stops when the thunder hits
       const type = t < 4 ? Math.sin(time * 21) * 0.008 : 0;
-      dev.update(POSES.seated, POSES.seated, 0, still, 0);
+      dev.update(POSES.seated, POSES.seated, 0);
       dev.group.position.y = type * 0.35;
-      plain.update(POSES.seated, POSES.seated, 0, still, 0);
-      masked.update(POSES.seated, POSES.seated, 0, still, 0, 0.1);
+      plain.update(POSES.seated, POSES.seated, 0);
+      if (showMask) masked.update(POSES.seated, POSES.seated, 0, { time });
 
       // Chair keeps spinning, slowing down
       chair.rotation.y = gone ? 2.2 + 5.2 * (1 - Math.exp(-(t - 4.5) * 1.1)) : 0;
@@ -226,8 +226,7 @@ export function createRoom(low, env) {
 
 // Two quick strikes, the second one longer
 export function lightning(t) {
-  const strike = (at, len) => (t < at ? 0 : Math.exp(-(t - at) / len));
-  return Math.min(1.2, (t < 3.98 ? strike(3.85, 0.05) * 0.7 : strike(3.98, 0.2)) + strike(6.55, 0.16) * 0.8);
+  return Math.min(1.2, strikeAt(t - 3.93, 7));
 }
 
 function codeTexture() {
