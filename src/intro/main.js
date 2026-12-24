@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { createRoom } from './room.js';
 import { createCity } from './city.js';
+import { loadHero } from './hero.js';
+import { createLens } from './lens.js';
 import { createAudio } from './audio.js';
 import { ramp, clamp, lerp } from './util.js';
 
@@ -58,6 +59,30 @@ function drawLoader(now) {
   requestAnimationFrame(drawLoader);
 }
 
+/* ---------- Image-based light: a dark sky over a glowing city ---------- */
+function nightLight(renderer) {
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec3 vP;
+      float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+      void main(){
+        vec3 c = mix(vec3(.5,.2,.07), vec3(.05,.13,.16), smoothstep(-.5,.12,vP.y));
+        c = mix(c, vec3(.03,.075,.1), smoothstep(.1,.9,vP.y));
+        c += vec3(.75,1.1,1.2)*smoothstep(.75,.98,dot(vP,normalize(vec3(-.6,.65,.5))));
+        vec2 g = vec2(atan(vP.x,vP.z)*7., vP.y*13.);
+        float win = step(.7,h(floor(g)))*step(abs(vP.y),.42);
+        c += win*mix(vec3(2.2,1.1,.42), vec3(.7,1.3,1.4), step(.7,h(floor(g)+3.)));
+        gl_FragColor = vec4(c,1.);
+      }`,
+  })));
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const map = pmrem.fromScene(scene, 0.03).texture;
+  pmrem.dispose();
+  return map;
+}
+
 /* ---------- Renderer ---------- */
 let renderer;
 try {
@@ -66,49 +91,82 @@ try {
   // No WebGL: go straight to a readable title over a plain night gradient
   root.classList.add('no-gl', 'ready');
 }
-if (renderer) start();
+if (renderer) start().catch((e) => {
+  // Never leave a visitor stuck on the loader
+  console.error(e);
+  loaderDone = true;
+  root.classList.add('no-gl', 'ready');
+  root.classList.remove('playing');
+});
 
 async function start() {
   requestAnimationFrame(drawLoader);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  let dpr = Math.min(devicePixelRatio, low ? 1.25 : 1.6);
+  // Quality steps: pixels per frame, edge smoothing samples, glow, lens blur samples
+  const LEVELS = [[2.3e6, 4, true, 24], [1.5e6, 2, true, 14], [0.95e6, 0, true, 8], [0.6e6, 0, false, 0]];
+  let level = low ? 2 : 0;
 
   mark('start');
   progress = 0.25;
-  await wait(30);
-  const room = createRoom();
+  await loadHero(`${import.meta.env.BASE_URL}hero.bin`);
+  const env = nightLight(renderer);
+  const room = createRoom(low, env);
   mark('room');
   progress = 0.45;
   await wait(30);
-  const city = createCity(low);
+  const city = createCity(low, env);
+  renderer.shadowMap.enabled = !low;
   mark('city');
   progress = 0.6;
 
-  let composer, renderPass, grade;
+  let composer, renderPass, grade, bloom, lens;
   if (!low) {
-    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 }));
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+    for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
     renderPass = new RenderPass(room.scene, room.camera);
     grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSplit: { value: 0 } },
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSplit: { value: 0 }, uExposure: { value: 1 } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }`,
       fragmentShader: `
-        varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime, uSplit;
+        varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime, uSplit, uExposure;
         void main(){
           vec2 d = vUv-.5; float r = dot(d,d);
           vec3 c = vec3(texture2D(tDiffuse,vUv-d*r*uSplit).r, texture2D(tDiffuse,vUv).g, texture2D(tDiffuse,vUv+d*r*uSplit).b);
+          c *= uExposure*(1.-r*.75);
+          c = clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14), 0., 1.);
+          c = pow(c, vec3(1./2.2));
+          // Film grade: teal shadows, amber highlights, gentle contrast, richer midtones
+          float l = dot(c, vec3(.2126,.7152,.0722));
+          c += (1.-smoothstep(0.,.45,l))*vec3(-.012,.008,.014)*smoothstep(0.,.08,l);
+          c *= mix(vec3(1.), vec3(1.06,1.,.9), smoothstep(.35,.95,l));
+          c = mix(c, c*c*(3.-2.*c), .3);
+          c = mix(vec3(dot(c, vec3(.2126,.7152,.0722))), c, .9);
           float n = fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5;
-          c = c*(1.-r*.9) + n*.035;
+          c += n*.028;
           gl_FragColor = vec4(c,1.);
         }`,
     });
     composer.addPass(renderPass);
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0.72));
-    composer.addPass(new OutputPass());
+    lens = createLens();
+    composer.addPass(lens);
+    // Glow is soft by nature, so half resolution looks the same at a quarter of the cost
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.6, 0.85);
+    const size = bloom.setSize.bind(bloom);
+    bloom.setSize = (w, h) => size(w / 2, h / 2);
+    composer.addPass(bloom);
     composer.addPass(grade);
   }
 
   function resize() {
     const w = innerWidth, h = innerHeight;
+    const [budget, samples, glow, taps] = LEVELS[level];
+    const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(budget / (w * h)));
+    if (composer) {
+      bloom.enabled = glow;
+      lens.enabled = taps > 0;
+      lens.uniforms.uTaps.value = taps;
+      for (const rt of [composer.renderTarget1, composer.renderTarget2]) if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); }
+    }
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     composer?.setPixelRatio(dpr);
@@ -121,23 +179,34 @@ async function start() {
   resize();
 
   /* ---------- One clock drives every shot ---------- */
-  let t = 0, time = 0, playing = false, last = 0, scroll = 0, finished = false;
+  let frozen = false, t = 0, time = 0, playing = false, last = 0, scroll = 0, finished = false;
   const cues = [
     [3.9, 'thunder'], [4.5, 'wind'], [6.5, 'drone'], [8.5, 'rush'], [10.2, 'heart'], [10.8, 'heart'],
     [11.28, 'whip'], [12.05, 'hit'],
   ];
 
-  function render() {
+  // Where each shot focuses, how shallow it is, and what moves along with the camera
+  function focusPull() {
+    if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.032, keep: 0 };
+    if (t < CUT) return { focus: 3, aperture: 0.032, keep: 0 };
+    if (t < 9.2) return { focus: lerp(2.7, 3.9, ramp(t, 5.9, 8.8)), aperture: 0.021, keep: 0 };
+    if (t < TITLE) return { focus: 2.8, aperture: 0.024, keep: 3.9 };
+    return { focus: 90, aperture: 0.03, keep: 7 };
+  }
+
+  function render(dt = 0) {
     const inRoom = t < CUT;
     const shot = inRoom ? room : city;
     shot.update(t, time, scroll);
     // Lift exposure while the city is only visible through the letters
     renderer.toneMappingExposure = inRoom ? 1.25 : t < TITLE ? 1.25 : lerp(4.2, 1.3, ramp(t, 13.1, 14.3));
     if (composer) {
+      lens.aim(shot.camera, dt, focusPull());
       renderPass.scene = shot.scene;
       renderPass.camera = shot.camera;
       grade.uniforms.uTime.value = time;
-      grade.uniforms.uSplit.value = t > 9.1 && t < 10 ? 0.07 : 0.012;
+      grade.uniforms.uExposure.value = renderer.toneMappingExposure;
+      grade.uniforms.uSplit.value = t > 9.1 && t < 10 ? 0.026 : 0.01;
       composer.render();
     } else renderer.render(shot.scene, shot.camera);
   }
@@ -183,24 +252,27 @@ async function start() {
     root.classList.add('playing');
   }
 
-  // Lower the resolution if a device cannot hold a smooth rate
-  // If that brings no gain, the rate is capped elsewhere, so the sharpness is restored.
-  let sum = 0, frames = 0, tried = null, settled = false;
+  // Step quality down if a device cannot hold a smooth rate. If a step brings no gain,
+  // the rate is capped elsewhere, so go back up and look again later.
+  let sum = 0, frames = 0, tried = 0, rest = 0;
   function watch(dt) {
-    if (settled || dt > 0.1) return;
+    if (dt > 0.25) return;
+    if ((rest -= dt) > 0) return;
     sum += dt;
-    if (++frames < 45) return;
+    if (++frames < 30) return;
     const avg = sum / frames;
     sum = frames = 0;
-    if (tried && avg > tried.avg * 0.9) {
-      dpr = tried.dpr;
-      settled = true;
+    if (tried && avg > tried * 0.92) {
+      level--;
+      tried = 0;
+      rest = 12;
       resize();
-    } else if (avg > 1 / 45 && dpr > 0.75) {
-      tried = { avg, dpr };
-      dpr = Math.max(0.75, dpr * 0.75);
+    } else if (avg > 1 / 50 && level < LEVELS.length - 1) {
+      tried = avg;
+      level++;
+      rest = 0.2;
       resize();
-    } else tried = null;
+    } else tried = 0;
   }
 
   function frame(now) {
@@ -227,7 +299,13 @@ async function start() {
     overlays();
     if (reduced && finished && frame.drawn === innerWidth + innerHeight * 1e5) return;
     frame.drawn = finished ? innerWidth + innerHeight * 1e5 : 0;
-    render();
+    audio.follow(t, finished);
+    if (frozen) {
+      // Dev only: replay the instant before, so a frozen frame still shows its motion blur
+      (t < CUT ? room : city).update(t - 0.016, time - 0.016, scroll);
+      lens?.remember((t < CUT ? room : city).camera);
+    }
+    render(frozen ? 0.016 : dt);
   }
 
   // Compile and draw every shot once behind the loader, so no cut stutters
@@ -244,6 +322,31 @@ async function start() {
     mark('warm-' + warm);
     await wait(16);
   }
+  // Time the heaviest shots on this machine and start at a quality it can hold
+  const probe = (s, n) => {
+    const gl = renderer.getContext(), px = new Uint8Array(4), keep = t;
+    t = s;
+    render();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    // Best frame, not the average: the first few run cold and would mislead
+    let best = Infinity;
+    for (let i = 0; i < n; i++) {
+      const t0 = performance.now();
+      time += 0.016;
+      render(0.016);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      best = Math.min(best, performance.now() - t0);
+    }
+    t = keep;
+    return +best.toFixed(2);
+  };
+  while (level < LEVELS.length - 1 && Math.max(probe(3, 6), probe(7.5, 6)) > 9) {
+    level++;
+    resize();
+    await wait(16);
+  }
+  time = 0;
+  mark('probed');
   t = 0;
   progress = 1;
 
@@ -278,18 +381,11 @@ async function start() {
   if (import.meta.env.DEV) {
     // Freeze on any moment while tuning shots: __intro.seek(8.2)
     window.__intro = {
-      seek(s) { playing = false; finished = false; t = s; time = s; root.classList.remove('ready'); root.classList.add('playing'); },
-      play,
-      // Real cost of one frame in ms, independent of any refresh-rate cap
-      cost(s, n = 40) {
-        const gl = renderer.getContext(), px = new Uint8Array(4), keep = t;
-        t = s;
-        const t0 = performance.now();
-        for (let i = 0; i < n; i++) { time += 0.016; render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
-        t = keep;
-        return +((performance.now() - t0) / n).toFixed(2);
-      },
-      get state() { return { t, dpr, low, scroll, finished, calls: renderer.info.render.calls }; },
+      seek(s) { frozen = true; playing = false; finished = false; t = s; time = s; root.classList.remove('ready'); root.classList.add('playing'); },
+      play(s) { frozen = false; play(s); },
+      cost: (s) => probe(s, 25), // real ms per frame, ignoring any refresh-rate cap
+      setLevel(n) { level = n; resize(); rest = 1e9; },
+      get state() { return { t, level, low, scroll, finished, calls: renderer.info.render.calls }; },
     };
   }
 }

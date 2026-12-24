@@ -10,8 +10,9 @@ const { name, role, loadingText, resumeUrl, nextChapter } = content;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <meta name="description" content={`${name}, ${role}`} />
+    <meta name="description" content={[name, role].filter(Boolean).join(', ')} />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2314171d'/><path d='M6 22 26 13' stroke='%23ffa630' stroke-width='3'/></svg>" />
+    <link rel="preload" href={`${import.meta.env.BASE_URL}hero.bin`} as="fetch" crossorigin="anonymous" />
     <title>{name}</title>
     <noscript><style>#loader, #black { display: none !important; } #title { opacity: 1 !important; visibility: visible !important; } html { overflow: auto !important; }</style></noscript>
   </head>
@@ -20,7 +21,7 @@ const { name, role, loadingText, resumeUrl, nextChapter } = content;
     <div id="knock" aria-hidden="true"><span class="name">{name}</span></div>
     <header id="title">
       <h1 class="name">{name}</h1>
-      <p>{role}</p>
+      {role && <p>{role}</p>}
     </header>
     <div id="black"></div>
     <div class="bar top"></div>

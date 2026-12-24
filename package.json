@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "hero": "node scripts/build-hero.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",

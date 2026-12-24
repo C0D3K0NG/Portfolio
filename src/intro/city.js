@@ -1,6 +1,7 @@
 // The rooftop, the fall and the avenue the visitor swings through when scrolling.
 import * as THREE from 'three';
-import { createHero, stretch, POSES, AMBER } from './hero.js';
+import { createHero, stretch, POSES } from './hero.js';
+import { createThread } from './thread.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
 import { lightning } from './room.js';
 
@@ -10,13 +11,17 @@ const RAIN = [[0, 1], [9.95, 1], [10.15, 0.03], [11.3, 0.03], [11.6, 1], [9999, 
 
 const FOG = `
   vec3 haze(vec3 c, float d, float y){
-    vec3 f = mix(vec3(.05,.085,.15), vec3(.012,.02,.042), smoothstep(0.,170.,y));
+    // Sodium glow rising off the streets into deep teal air
+    vec3 f = mix(vec3(.105,.07,.048), vec3(.034,.058,.072), smoothstep(-8.,70.,y));
+    f = mix(f, vec3(.009,.018,.029), smoothstep(45.,190.,y));
     f += uFlash*vec3(.12,.17,.28);
     return mix(f, c, exp(-d*.0062));
   }`;
 
-export function createCity(low) {
+export function createCity(low, env) {
   const scene = new THREE.Scene();
+  scene.environment = env;
+  scene.environmentIntensity = 0.55;
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 900);
   const u = { uTime: { value: 0 }, uFlash: { value: 0 } };
 
@@ -34,8 +39,8 @@ export function createCity(low) {
         void main(){
           vec2 q = vP.xz/(abs(vP.y)+.18)*1.6 + uTime*.015;
           float c = n(q)*.55 + n(q*2.3)*.3 + n(q*5.)*.15;
-          vec3 col = mix(vec3(.05,.085,.15), vec3(.008,.014,.032), smoothstep(-.02,.55,vP.y));
-          col += vec3(.035,.05,.085)*smoothstep(.42,.8,c);
+          vec3 col = mix(vec3(.036,.06,.074), vec3(.007,.014,.024), smoothstep(-.02,.5,vP.y));
+          col += mix(vec3(.075,.05,.036), vec3(.02,.035,.045), smoothstep(-.05,.35,vP.y))*smoothstep(.35,.85,c);
           col += uFlash*vec3(.3,.42,.7)*smoothstep(.35,.85,c);
           gl_FragColor = vec4(col,1.);
           #include <tonemapping_fragment>
@@ -43,6 +48,7 @@ export function createCity(low) {
         }`,
     })
   );
+  sky.renderOrder = 10; // drawn last, so hidden sky costs nothing
   scene.add(sky);
 
   // Buildings: one instanced draw call, windows drawn in the shader
@@ -60,6 +66,20 @@ export function createCity(low) {
     }
   }
   boxes.push({ x: 0, z: low ? 400 : 540, w: 44, d: 30, h: 210 }); // tower closing the avenue
+  // Nearest first, so the graphics chip can skip whatever is hidden behind
+  boxes.sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z));
+  // Rooftop clutter, cornices and setbacks. A seed of -1 means "no windows".
+  const towers = boxes.length;
+  for (const b of boxes.slice(1, low ? 90 : 300)) {
+    boxes.push({ x: b.x, z: b.z, w: b.w + 1, d: b.d + 1, h: 1.1, y: b.h - 0.4, plain: true });
+    if (b.w < 14) continue;
+    boxes.push({ x: b.x, z: b.z, w: b.w + 0.7, d: b.d + 0.7, h: 0.6, y: 9 + rnd() * 5, plain: true });
+    for (let i = 0; i < 3; i++) {
+      const w = 1.5 + rnd() * 3.5;
+      boxes.push({ x: b.x + (rnd() - 0.5) * b.w * 0.7, z: b.z + (rnd() - 0.5) * b.d * 0.7, w, d: 1.5 + rnd() * 3, h: 1.2 + rnd() * 2.6, y: b.h + 0.7, plain: true });
+    }
+    if (rnd() > 0.55) boxes.push({ x: b.x + b.w * 0.2, z: b.z, w: 0.18, d: 0.18, h: 7 + rnd() * 9, y: b.h, plain: true });
+  }
   const geo = new THREE.BoxGeometry(1, 1, 1);
   const cityMat = new THREE.ShaderMaterial({
     uniforms: u,
@@ -75,23 +95,48 @@ export function createCity(low) {
       varying vec3 vL, vN, vW; flat varying float vS; uniform float uTime, uFlash;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       ${FOG}
+      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
       void main(){
-        vec3 base = vec3(.011,.015,.025)*(1.+.6*vN.x) + uFlash*vec3(.05,.07,.12)*(.4+max(0.,vN.y)+abs(vN.x)*.5);
-        vec3 c = base;
-        if(abs(vN.y)<.5){
-          vec2 p = vec2(abs(vN.x)>.5 ? vL.z : vL.x, vL.y);
-          vec2 g = p/vec2(mix(1.7,2.7,fract(vS*7.)), 3.4);
-          vec2 id = floor(g), f = fract(g), aa = fwidth(g);
-          vec2 e = smoothstep(vec2(.16,.24)-aa, vec2(.16,.24)+aa, f)*(1.-smoothstep(vec2(.84,.8)-aa, vec2(.84,.8)+aa, f));
+        vec3 V = normalize(cameraPosition-vW);
+        float street = exp(-max(vW.y,0.)/26.);
+        // Teal sky light from above, warm bounce from the street below
+        vec3 light = vec3(.016,.034,.042)*(.55+.45*vN.y+.3*vN.x) + vec3(.13,.055,.02)*street;
+        light += uFlash*vec3(.1,.14,.19)*(.4+max(0.,vN.y)+abs(vN.x)*.5);
+        vec2 p = abs(vN.y)>.5 ? vL.xz : vec2(abs(vN.x)>.5 ? vL.z : vL.x, vL.y);
+        float px = length(fwidth(p));
+        float close = 1.-smoothstep(.05,.4,px);
+        float stain = .72+.4*n(p*vec2(.5,.09)+vS*30.) + (n(p*5.)-.5)*.3*close;
+        vec3 tint = mix(vec3(1.,.93,.86), vec3(.8,.96,1.05), fract(vS*5.3));
+        vec3 c = light*stain*tint;
+        if(vS>=0. && abs(vN.y)<.5){
+          vec2 cell = vec2(mix(1.7,2.7,fract(vS*7.)), 3.4);
+          vec2 g = p/cell, id = floor(g), f = fract(g), aa = fwidth(g);
+          vec2 lo = vec2(.15,.22), hi = vec2(.85,.8);
+          vec2 e = smoothstep(lo-aa,lo+aa,f)*(1.-smoothstep(hi-aa,hi+aa,f));
           float mask = mix(e.x*e.y, .4, clamp(max(aa.x,aa.y)*1.4-.3,0.,1.));
+          // Piers between windows, a lip above each and a shadow line under the slab
+          float pier = smoothstep(.12,.03,min(f.x,1.-f.x)), lip = smoothstep(.06,.0,abs(f.y-.84));
+          c *= 1.+close*(pier*.45+lip*.8-smoothstep(.1,.0,abs(f.y-.77))*.7);
           float r = h(id+vS*91.);
-          float floorOn = step(.72, h(vec2(id.y, vS*13.)))*.25;
-          float lit = step(.74-floorOn, r);
-          vec3 w = mix(vec3(.32,.46,.7), vec3(.85,.88,.92), h(id*1.7+vS));
-          if(r > .985) w = vec3(1.9,.88,.2);
-          float bright = .25+.75*h(id+4.);
-          c += mask*(lit*w*bright*.8 + .012*vec3(.5,.7,1.));
-          c *= .75+.25*smoothstep(0.,30.,vW.y);
+          float lit = step(.77-step(.76,h(vec2(id.y,vS*13.)))*.22, r);
+          vec3 w = mix(vec3(1.,.66,.36), vec3(1.,.86,.66), h(id*1.7+vS));
+          if(h(id+9.1) > .78) w = vec3(.5,.82,.9);
+          // A little room behind the glass: ceiling light, blinds, someone's furniture
+          vec2 q = (f-lo)/(hi-lo);
+          vec3 T = abs(vN.x)>.5 ? vec3(V.z,V.y,abs(V.x)) : vec3(V.x,V.y,abs(V.z));
+          vec2 back = q-T.xy/max(T.z,.25)*.32;
+          float room = .45+.55*smoothstep(-.1,1.,back.y);
+          room *= .55+.45*step(0.,back.x)*step(back.x,1.);
+          room *= 1.-.6*step(back.y,.3*h(id+3.))*step(.5,h(id*2.+floor(back.x*3.)));
+          room *= 1.-.72*step(1.-h(id+6.)*.75,q.y)*(.8+.2*sin(q.y*90.)*close);
+          room = mix(.62, room, close);
+          float bright = (.2+.8*h(id+4.))*.95;
+          float fres = pow(1.-abs(dot(V,vN)),4.);
+          vec3 glass = vec3(.008,.02,.026)+fres*vec3(.05,.12,.14)+street*vec3(.05,.022,.01);
+          float mull = 1.-.75*close*smoothstep(.03,.015,abs(q.x-.5));
+          // Distant windows burn hotter, so they open into discs of light when out of focus
+          c = mix(c, (lit*w*bright*room*(1.+1.6*smoothstep(35.,190.,distance(cameraPosition,vW)))+glass)*mull, mask);
         }
         c = haze(c, distance(cameraPosition,vW), vW.y);
         gl_FragColor = vec4(c,1.);
@@ -102,10 +147,10 @@ export function createCity(low) {
   const city = new THREE.InstancedMesh(geo, cityMat, boxes.length);
   const m4 = new THREE.Matrix4();
   boxes.forEach((b, i) => {
-    m4.makeScale(b.w, b.h, b.d).setPosition(b.x, b.h / 2, b.z);
+    m4.makeScale(b.w, b.h, b.d).setPosition(b.x, (b.y || 0) + b.h / 2, b.z);
     city.setMatrixAt(i, m4);
   });
-  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map(() => rnd())), 1));
+  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => (b.plain ? -1 : rnd()))), 1));
   city.frustumCulled = false;
   scene.add(city);
 
@@ -120,15 +165,15 @@ export function createCity(low) {
         float h(float p){ return fract(sin(p*91.7)*43758.5453); }
         ${FOG}
         void main(){
-          vec3 c = vec3(.012,.018,.03);
+          vec3 c = vec3(.03,.022,.018);
           float lane = floor(vW.x/3.), side = sign(vW.x);
           if(abs(vW.x)<12.){
             float z = vW.z/16. + side*uTime*(.7+.3*h(lane)) + h(lane)*9.;
             float on = step(.45,h(floor(z)+lane*7.));
             float f = fract(z), x = abs(fract(vW.x/3.)-.5);
             float car = smoothstep(.34,.0,x)*smoothstep(.0,.04,f)*exp(-f*7.);
-            c += on*car*(side>0. ? vec3(1.6,.22,.08) : vec3(1.2,1.15,1.));
-            c += vec3(.05,.06,.08)*(.5+.5*sin(vW.z*.22));
+            c += on*car*(side>0. ? vec3(1.9,.2,.07) : vec3(1.5,1.2,.85));
+            c += vec3(.2,.095,.035)*pow(.5+.5*sin(vW.z*.22),3.)*(.4+.6*smoothstep(12.,7.,abs(vW.x)));
           }
           gl_FragColor = vec4(haze(c, distance(cameraPosition,vW), 0.),1.);
           #include <tonemapping_fragment>
@@ -141,10 +186,33 @@ export function createCity(low) {
   scene.add(street);
 
   // Rooftop: parapet and a few silhouettes behind the hero
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#1b212b', roughness: 0.45 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#2a2c2e', roughness: 1 });
+  roofMat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vWp;
+      float rh(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+      float rn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(mix(rh(i),rh(i+vec3(1,0,0)),f.x),mix(rh(i+vec3(0,1,0)),rh(i+vec3(1,1,0)),f.x),f.y),
+                   mix(mix(rh(i+vec3(0,0,1)),rh(i+vec3(1,0,1)),f.x),mix(rh(i+vec3(0,1,1)),rh(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // Weathered concrete: stains, pitting, joints and rain pooling in the low spots
+        float big = rn(vWp*1.3)*.6+rn(vWp*4.)*.4, fine = rn(vWp*38.);
+        float wet = smoothstep(.42,.62,big);
+        float joint = smoothstep(.014,.004,abs(fract(vWp.x/1.6)-.5)*1.6);
+        diffuseColor.rgb *= (.55+.7*big)*(.85+.3*fine)*(1.-.45*wet)*(1.-.7*joint);
+        float cb = (fine*.5+rn(vWp*95.)*.35)*(1.-wet*.92)-joint*1.6;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.88,.5,wet);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { float hg = cb*.0035; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition);
+          vec3 r1=cross(sy,normal), r2=cross(normal,sx); float det=dot(sx,r1);
+          normal = normalize(max(abs(det),1e-9)*normal-sign(det)*(dFdx(hg)*r1+dFdy(hg)*r2)); }`);
+  };
   const add = (g, x, y, z) => {
     const m = new THREE.Mesh(g, roofMat);
     m.position.set(x, y, z);
+    m.receiveShadow = !low;
     scene.add(m);
     return m;
   };
@@ -188,23 +256,33 @@ export function createCity(low) {
           vA = smoothstep(22.,8.,-v.z)*smoothstep(.4,2.,-v.z);
           gl_Position = projectionMatrix*v;
         }`,
-      fragmentShader: `varying float vA; uniform float uFlash; void main(){ gl_FragColor = vec4(vec3(.42,.56,.8)*(.38+uFlash), vA*.5); }`,
+      fragmentShader: `varying float vA; uniform float uFlash; void main(){ gl_FragColor = vec4(vec3(.5,.66,.7)*(.34+uFlash), vA*.5); }`,
     })
   );
   rain.frustumCulled = false;
   scene.add(rain);
 
   // Hero and light
-  const hero = createHero();
+  const hero = createHero({ shadows: !low });
   scene.add(hero.group);
-  const ambient = new THREE.AmbientLight('#565b64', 1.1);
-  const key = new THREE.DirectionalLight('#cdd5e0', 1.8);
-  scene.add(ambient, key, key.target);
+  const ambient = new THREE.AmbientLight('#2f5058', 0.55);
+  const key = new THREE.DirectionalLight('#cfe0e6', 2);
+  // Warm city glow from below and behind separates the figure from the night
+  const warm = new THREE.DirectionalLight('#ffa566', 1.25);
+  if (!low) {
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.6, near: 1, far: 22 });
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.012;
+    key.shadow.radius = 4;
+  }
+  // Edge light: always opposite the camera, so the hero is cut out against the dark
+  const edge = new THREE.DirectionalLight('#a9e2f2', 3.2);
+  scene.add(ambient, key, key.target, warm, warm.target, edge, edge.target);
 
   // The thread: first fired at the camera, later the line the visitor swings on
-  const threadMat = new THREE.MeshBasicMaterial({ color: AMBER.clone().multiplyScalar(3) });
-  const thread = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8), threadMat);
-  thread.frustumCulled = false;
+  const thread = createThread(low);
   scene.add(thread);
 
   // Scroll path: three swings down the avenue
@@ -222,12 +300,15 @@ export function createCity(low) {
       const flash = t < 7 ? lightning(t) : Math.max(0, Math.sin(time * 0.37) - 0.985) * 25;
       u.uTime.value = time;
       u.uFlash.value = flash;
-      ambient.intensity = 1.1 + flash * 1.5;
-      key.intensity = 1.6 + flash * 4;
+      ambient.intensity = 0.55 + flash * 1.5;
+      key.intensity = 2 + flash * 5;
       beacon.visible = Math.sin(time * 3) > -0.2;
       const riding = t >= 11.75;
       hero.group.visible = !riding;
+      if (!low) key.castShadow = !riding;
       thread.visible = false;
+      thread.material.uniforms.uTime.value = time;
+      thread.material.uniforms.uWhip.value = 0;
 
       const fall = integrate(FALL, t);
       const slowTime = integrate(RAIN, Math.max(t, 0));
@@ -241,7 +322,7 @@ export function createCity(low) {
         wind.set(lerp(0.85, 0.12, go), lerp(0.12, 1.75, go), lerp(-1.15, -0.25, go));
         if (reach > 0) hero.update(POSES.dive, POSES.reach, reach, wind, slowTime, 0.7);
         else hero.update(POSES.crouch, POSES.dive, go, wind, slowTime * 0.8, 0.8);
-        hero.setGlow(2.2 + reach * 2.4);
+        hero.setGlow(2.6 + reach * 2);
 
         if (t < 9.2) {
           // Circle from three-quarter front to behind, then peer over the edge
@@ -251,7 +332,7 @@ export function createCity(low) {
           const tall = camera.aspect < 1; // phones: wider lens, hero centred
           look.set(0, TOP + lerp(0.68, 0.45, k), lerp(0.1, tall ? 0.4 : 1.2, k));
           look.y -= Math.min(fall, 9) * 0.8;
-          key.position.set(-6, TOP + 6, 8);
+          key.position.set(-5, TOP + 7, 6);
           key.target.position.set(0, TOP, 0);
           camera.fov = tall ? 62 : 42;
         } else {
@@ -265,7 +346,7 @@ export function createCity(low) {
             pos.z + lerp(1.9, 1.7, k)
           );
           look.set(pos.x, pos.y - 0.05, pos.z + 0.1);
-          key.position.set(-4, pos.y - 1, pos.z + 6);
+          key.position.set(-5, pos.y + 1.5, pos.z + 6);
           key.target.position.copy(pos);
           camera.fov = lerp(66, 50, ramp(t, 9.9, 10.3));
           const shot = clamp((t - 11.28) / 0.3);
@@ -274,11 +355,19 @@ export function createCity(low) {
             // Aim just past the lens so it streaks across the frame
             camera.lookAt(look);
             b.set(0.42, 0.16, -0.35).applyQuaternion(camera.quaternion).add(camera.position);
-            stretch(thread, a, b.lerpVectors(a, b.clone(), shot * shot), 0.007);
+            stretch(thread, a, b.lerpVectors(a, b.clone(), shot * shot), 0.0085);
+            thread.material.uniforms.uWhip.value = 1 - shot;
             thread.visible = true;
           }
         }
         key.target.updateMatrixWorld();
+        warm.position.set(pos.x + 5, pos.y - 3.5, pos.z - (t < 9.2 ? 3 : -1));
+        warm.target.position.copy(pos);
+        warm.target.updateMatrixWorld();
+        edge.position.subVectors(pos, camera.position).normalize().multiplyScalar(5).add(pos);
+        edge.position.y += 4.5;
+        edge.target.position.copy(pos);
+        edge.target.updateMatrixWorld();
       } else {
         const s = clamp(scroll);
         path.getPoint(s * 0.98, camera.position);
@@ -294,7 +383,7 @@ export function createCity(low) {
           b.copy(camera.position);
           b.x += Math.sign(anchors[i].x) * 1.6; b.y -= 3.2; b.z += 6;
           a.lerpVectors(b, anchors[i], show);
-          stretch(thread, b, a, 0.018);
+          stretch(thread, b, a, 0.034);
           thread.visible = true;
         }
       }

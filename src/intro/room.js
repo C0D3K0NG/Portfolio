@@ -1,6 +1,7 @@
 // Opening shot: a desk by a rainy window. The glass shows a true mirror position,
 // so the masked reflection shifts naturally as the camera moves.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createHero, POSES } from './hero.js';
 import { ramp, lerp, clamp } from './util.js';
 
@@ -24,7 +25,7 @@ const windowShader = {
       vec2 g = uv*n, id = floor(g), f = fract(g)-.5;
       float r = h(id+seed);
       float d = smoothstep(.3,.14,length(f-(vec2(h(id+seed+7.),h(id+seed+9.))-.5)*.3));
-      vec3 c = r > .9 ? vec3(1.,.52,.14) : mix(vec3(.25,.42,.7), vec3(.75,.82,.95), h(id+2.));
+      vec3 c = r > .74 ? mix(vec3(1.,.42,.1),vec3(1.,.68,.36),h(id+2.)) : mix(vec3(.12,.42,.48), vec3(.6,.82,.84), h(id+2.));
       float skyline = smoothstep(.72,.42, uv.y/1.0 + (h(vec2(floor(uv.x*7.),seed))-.5)*.35);
       return c*d*step(.62,r)*skyline;
     }
@@ -32,7 +33,7 @@ const windowShader = {
       vec2 uv = vUv*vec2(1.8,1.);
       vec2 off = (drops(uv,13.,.5)+drops(uv+3.7,24.,.28)*.6)*(1.-uOpen);
       vec2 q = uv + off*.9;
-      vec3 c = mix(vec3(.006,.011,.022), vec3(.028,.042,.07), smoothstep(1.,.1,vUv.y));
+      vec3 c = mix(vec3(.004,.013,.018), vec3(.07,.052,.04), smoothstep(1.,.1,vUv.y));
       c += bokeh(q,17.,1.)*.42 + bokeh(q+.4,29.,5.)*.3;
       c += length(off)*vec3(.3,.38,.5);
       float bolt = abs(uv.x-1.32+sin(uv.y*17.)*.025+sin(uv.y*43.)*.012);
@@ -43,14 +44,17 @@ const windowShader = {
     }`,
 };
 
-export function createRoom() {
+export function createRoom(low, env) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#010204');
+  scene.environment = env;
+  scene.environmentIntensity = 0.22;
   const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 30);
   const mat = (color, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, roughness });
   const box = (w, h, d, m, x, y, z, parent = scene) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    const b = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.22), m);
     b.position.set(x, y, z);
+    b.castShadow = b.receiveShadow = !low;
     parent.add(b);
     return b;
   };
@@ -62,12 +66,12 @@ export function createRoom() {
   scene.add(view);
 
   // Wall around a 3.2 x 1.9 window whose sill sits at 0.95
-  const wall = mat('#12161d');
+  const wall = mat('#2b3436');
   box(6, 6, 0.16, wall, -4.6, 2, GLASS_Z);
   box(6, 6, 0.16, wall, 4.6, 2, GLASS_Z);
   box(3.2, 0.95, 0.16, wall, 0, 0.475, GLASS_Z);
   box(3.2, 2, 0.16, wall, 0, 3.85, GLASS_Z);
-  box(12, 0.1, 9, mat('#0d0f13', 0.35), 0, -0.05, 2);
+  box(12, 0.1, 9, mat('#2a1c13', 0.38), 0, -0.05, 2);
   const frame = mat('#07090c', 0.5);
   box(3.4, 0.07, 0.3, frame, 0, 0.95, GLASS_Z + 0.06);
   box(3.3, 0.06, 0.2, frame, 0, 2.86, GLASS_Z);
@@ -83,7 +87,7 @@ export function createRoom() {
   });
 
   // Curtains
-  const curtainMat = new THREE.MeshStandardMaterial({ color: '#39424f', roughness: 1, side: THREE.DoubleSide });
+  const curtainMat = new THREE.MeshStandardMaterial({ color: '#5a4a3c', roughness: 1, side: THREE.DoubleSide });
   const curtains = [-1, 1].map((s) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 2.5, 22, 14), curtainMat);
     m.position.set(s * 1.72, 1.75, GLASS_Z + 0.2);
@@ -93,7 +97,7 @@ export function createRoom() {
   });
 
   // Desk, monitor, lamp-free clutter
-  const desk = mat('#231b16', 0.6);
+  const desk = mat('#4a2f1c', 0.5);
   box(1.9, 0.05, 0.75, desk, 0, 0.74, -0.72);
   for (const x of [-0.88, 0.88]) box(0.05, 0.74, 0.65, desk, x, 0.37, -0.72);
   const screenTex = codeTexture();
@@ -111,6 +115,20 @@ export function createRoom() {
   mug.position.set(0.52, 0.815, -0.62);
   scene.add(mug);
 
+  // Desk lamp, books and a shelf
+  const metal = mat('#1b1c1e', 0.35);
+  box(0.16, 0.02, 0.12, metal, 0.72, 0.775, -0.86);
+  const arm = box(0.018, 0.42, 0.018, metal, 0.68, 0.97, -0.86);
+  arm.rotation.z = 0.22;
+  const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.085, 0.11, 40, 1, true), new THREE.MeshStandardMaterial({ color: '#8a5a1c', roughness: 0.4, side: THREE.DoubleSide, emissive: '#ff9a3c', emissiveIntensity: 0.5 }));
+  shade.position.set(0.6, 1.16, -0.86);
+  shade.rotation.z = -0.35;
+  scene.add(shade);
+  const covers = ['#7a3a22', '#2f4d50', '#8c7448', '#3a3f44', '#5d2b28', '#4d5a3c'];
+  covers.forEach((c, i) => (box(0.2 - (i % 3) * 0.015, 0.028, 0.14, mat(c), -0.76, 0.782 + i * 0.03, -0.7).rotation.y = Math.sin(i * 2.3) * 0.16));
+  box(0.95, 0.03, 0.2, desk, 2.3, 1.72, GLASS_Z + 0.2);
+  for (let i = 0; i < 13; i++) box(0.036 + (i % 3) * 0.009, 0.2 + ((i * 5) % 4) * 0.018, 0.14, mat(covers[(i * 5) % 6]), 1.93 + i * 0.055, 1.85, GLASS_Z + 0.2);
+
   // Chair
   const chair = new THREE.Group();
   scene.add(chair);
@@ -125,21 +143,34 @@ export function createRoom() {
 
   // The developer, facing the window, and both versions of the reflection
   const still = new THREE.Vector3(0, -0.4, -0.1);
-  const dev = createHero({ masked: false, scarf: false });
+  const dev = createHero({ masked: false, shadows: !low });
   dev.group.rotation.y = Math.PI;
-  const plain = createHero({ masked: false, scarf: false });
+  const plain = createHero({ masked: false });
   const masked = createHero({ masked: true });
   for (const r of [plain, masked]) r.group.position.z = GLASS_Z * 2;
-  plain.setRim('#2a3340', 0.6);
-  masked.setRim('#aab4c4', 0.9);
+  dev.setRim('#7fb6bd', 0.35);
+  plain.setRim('#2c4a50', 0.4);
+  masked.setRim('#b8d4d8', 0.7);
   scene.add(dev.group, plain.group, masked.group);
 
-  const ambient = new THREE.AmbientLight('#39414e', 1.1);
-  const glow = new THREE.PointLight('#86b4ff', 1.6, 5, 1.8);
+  const ambient = new THREE.AmbientLight('#2b4a50', 0.7);
+  const glow = new THREE.PointLight('#8fd0d8', 1.1, 5, 1.8);
   glow.position.set(-0.2, 1.15, -0.55);
-  const sky = new THREE.DirectionalLight('#a9c6ff', 0.5);
+  const sky = new THREE.DirectionalLight('#b4dfe6', 0.5);
   sky.position.set(1.2, 3, -5);
-  scene.add(ambient, glow, sky);
+  const lamp = new THREE.SpotLight('#ff9c48', 9, 5, 1.05, 0.7, 1.7);
+  lamp.position.set(0.6, 1.17, -0.86);
+  lamp.target.position.set(0.42, 0.7, -0.6);
+  if (!low) {
+    lamp.castShadow = true;
+    lamp.shadow.mapSize.set(512, 512);
+    lamp.shadow.camera.near = 0.08;
+    lamp.shadow.bias = -0.002;
+    lamp.shadow.radius = 5;
+  }
+  const spill = new THREE.PointLight('#ff8f3c', 0.7, 3.5, 1.8);
+  spill.position.set(0.62, 1.1, -0.7);
+  scene.add(ambient, glow, sky, lamp, lamp.target, spill);
 
   return {
     scene, camera,
@@ -153,9 +184,9 @@ export function createRoom() {
       uniforms.uTime.value = time;
       uniforms.uFlash.value = flash;
       uniforms.uOpen.value = gone ? 1 : 0;
-      ambient.intensity = 1.1 + flash * 2;
+      ambient.intensity = 0.7 + flash * 2;
       sky.intensity = 0.5 + flash * 7;
-      glow.intensity = 1.6 + Math.sin(time * 13) * 0.05;
+      glow.intensity = 1.1 + Math.sin(time * 13) * 0.05;
 
       dev.group.visible = !gone;
       const showMask = flash > 0.12 && !gone;
