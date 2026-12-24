@@ -183,15 +183,15 @@ async function start() {
   let frozen = false, t = 0, time = 0, playing = false, last = 0, scroll = 0, finished = false;
   const cues = [
     [3.9, 'thunder'], [4.5, 'wind'], [6.5, 'drone'], [8.5, 'rush'], [10.2, 'heart'], [10.8, 'heart'],
-    [11.28, 'whip'], [12.05, 'hit'],
+    [11.2, 'whip'], [12.05, 'hit'],
   ];
 
   // Where each shot focuses, how shallow it is, and what moves along with the camera
   function focusPull() {
     if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.032, keep: 0 };
     if (t < CUT) return { focus: 3, aperture: 0.032, keep: 0 };
-    if (t < 9.2) return { focus: lerp(2.25, 4.6, ramp(t, 5.9, 8.8)), aperture: 0.021, keep: 0 };
-    if (t < TITLE) return { focus: 2.8, aperture: 0.024, keep: 3.9 };
+    // In the air, stay on him: the city streaks past while he holds still
+    if (t < TITLE) return { focus: city.subject, aperture: 0.021 * (1 - ramp(t, 11.18, 11.3)), keep: city.camera.userData.shot > 1 ? city.subject + 1.3 : 0 };
     // Ease from the skyline onto him as the ride begins
     return { focus: lerp(90, 6.2, ramp(scroll, 0.01, 0.08)), aperture: lerp(0.03, 0.017, ramp(scroll, 0.01, 0.08)), keep: 7.6 };
   }

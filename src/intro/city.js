@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { createHero, stretch, mixPose, POSES } from './hero.js';
 import { solveSwing } from './swing.js';
 import { createRain, createBolts, storm } from './weather.js';
-import { createThread } from './thread.js';
+import { createThread, createSplat } from './thread.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
 
 const TOP = 120;
-const FALL = [[8.45, 0], [9.2, 32], [9.95, 48], [10.15, 3], [11.3, 3], [11.55, 30]];
+const LEAP = 8.5; // his feet leave the ledge
+const FALL = [[9.2, 0], [9.201, 26], [9.95, 46], [10.15, 3], [11.3, 3], [11.55, 30]];
 const RAIN = [[0, 1], [9.95, 1], [10.1, 0.035], [11.3, 0.035], [11.6, 1], [99, 1]];
 
 const FOG = `
@@ -267,7 +268,8 @@ export function createCity(low, env) {
 
   // The thread: first fired at the camera, later the line the visitor swings on
   const thread = createThread(low), loose = createThread(true);
-  scene.add(thread, loose);
+  const splat = createSplat(), hub = new THREE.Vector3();
+  scene.add(thread, loose, splat);
 
   const flight = solveSwing(walls, low ? 330 : 400);
   const still = [new THREE.Vector3(0, 74, 24), new THREE.Vector3(0, 69, 84)]; // the title view
@@ -327,7 +329,7 @@ export function createCity(low, env) {
       a.copy(hero.joints[line.side > 0 ? 'haL' : 'haR']).applyQuaternion(hero.group.quaternion).add(p);
       const out = clamp((now - line.fired) / (line.caught - line.fired)), since = now - line.caught;
       b.lerpVectors(a, line.a, 1 - (1 - out) ** 2);
-      stretch(thread, a, b, 0.012);
+      stretch(thread, a, b, 0.014);
       Object.assign(thread.material.uniforms.uWhip, { value: (1 - out) * 1.2 });
       thread.material.uniforms.uSag.value = out < 1 ? 1.4 * out : 1.4 * Math.exp(-since * 14);
       thread.material.uniforms.uHum.value = since > 0 ? 0.35 * Math.exp(-since * 4.5) : 0;
@@ -357,14 +359,16 @@ export function createCity(low, env) {
   return {
     scene, camera, flight,
     onStrike: null,
+    subject: 3, // distance from lens to hero, for focus
     update(t, time, scroll) {
-      const strike = storm(t, time), flash = strike.power;
+      const strike = storm(t, time), flash = strike.power * (strike.id === 104 ? 0.55 : 1);
       u.uTime.value = time;
       u.uFlash.value = flash;
       ambient.intensity = 0.55 + flash * 1.5;
       key.intensity = 2 + flash * 5;
       beacon.visible = Math.sin(time * 3) > -0.2;
       const riding = t >= 11.75;
+      if (riding) camera.userData.shot = 5;
       hero.group.visible = !riding || scroll > 0.004;
       hero.group.quaternion.identity();
       thread.visible = loose.visible = false;
@@ -373,62 +377,103 @@ export function createCity(low, env) {
       let roll = 0;
       thread.material.uniforms.uTime.value = time;
       thread.material.uniforms.uWhip.value = 0;
+      thread.material.uniforms.uTaper.value = riding ? 0 : 0.78;
 
       const fall = integrate(FALL, t);
       const slowTime = riding ? time : integrate(RAIN, Math.max(t, 0));
 
       if (!riding) {
-        const go = ramp(t, 8.3, 9.05);
-        const reach = ramp(t, 10.5, 11.25);
-        const rise = ramp(t, 7.15, 8.15); // he waits crouched on the ledge, then stands to leap
-        pos.set(0, TOP - fall + go * 0.55, go * 1.5 + ramp(t, 8.9, 11) * 2.4);
+        // Wind up, spring, tuck over the top, tip into the dive
+        const load = ramp(t, 8.12, 8.4), push = ramp(t, 8.42, 8.58), air = Math.max(0, Math.min(t, 9.2) - LEAP);
+        const high = 3.5 * air - 7.4 * air * air, spin = t < 9.2 ? 1.35 * ramp(t, 8.68, 9.3) : 0;        const reach = ramp(t, 10.5, 11.25);
+        const rise = ramp(t, 7.05, 7.95); // he waits crouched on the ledge, then stands to leap
+        pos.set(0, TOP - fall + push * 0.93 + high, air * 4.1 + ramp(t, 9.2, 11.2) * 1.3);
         hero.group.position.copy(pos);
-        // Wind from behind on the roof, straight up once falling
-        wind.set(lerp(3.4, 0.6, go), lerp(0.5, 9, go), lerp(-3.2, -1.2, go));
-        const air = { wind, time: slowTime };
-        if (reach > 0) hero.update(POSES.dive, POSES.reach, reach, air);
-        else hero.update(rise < 1 ? POSES.perch : POSES.stand, rise < 1 ? POSES.stand : POSES.dive, rise < 1 ? rise : go, air);
+        hero.group.quaternion.setFromAxisAngle(b.set(1, 0, 0), spin);
+        lean.copy(hero.group.quaternion).invert();
+        // Gusting from behind on the roof, past him in the leap, straight up in the fall
+        if (t < LEAP) wind.set(3.4, 0.5, -3.2);
+        else if (t < 9.2) wind.set(1.2, 1 + air * 5, -5.5);
+        else wind.set(0.7, 9, -1.4);
+        const flow = { wind: wind.applyQuaternion(lean), gravity: pull.set(0, -9.81, 0).applyQuaternion(lean), time: slowTime };
+        if (reach > 0) hero.update(POSES.dive, POSES.reach, reach, flow);
+        else if (t >= 9.2) hero.update(POSES.dive, POSES.dive, 0, flow);
+        else if (push > 0) hero.update(mixPose(POSES.load, POSES.launch, push, P1), POSES.leap, ramp(t, 8.58, 8.86), flow);
+        else if (load > 0) hero.update(POSES.stand, POSES.load, load, flow);
+        else hero.update(POSES.perch, POSES.stand, rise, flow);
         hero.setGlow(2.6 + reach * 2);
 
-        if (t < 9.2) {
+        const tall = camera.aspect < 1; // phones: wider lens, hero centred
+        const shot = t < 8.46 ? 1 : t < 9.2 ? 2 : t < 9.66 ? 3 : 4;
+        camera.userData.shot = shot;
+        camera.userData.speed = shot > 2 ? -40 : 0;
+        if (shot === 1) {
           // Circle from three-quarter front to behind, then peer over the edge
           const k = ramp(t, 5.9, 8.8);
           const ang = lerp(0.42, 2.72, k), r = lerp(2.3, 4.3, k);
           camera.position.set(Math.sin(ang) * r, TOP + lerp(0.42, 2.35, k), Math.cos(ang) * r);
-          const tall = camera.aspect < 1; // phones: wider lens, hero centred
           look.set(0, TOP + lerp(0.6, 0.85, k), lerp(0, tall ? 0.3 : 0.9, k));
-          look.y -= Math.min(fall, 9) * 0.8;
           key.position.set(-5, TOP + 7, 6);
           camera.fov = tall ? 62 : 42;
+        } else if (shot === 2) {
+          // Out over the street, looking back up: he clears the ledge and passes overhead
+          const k = (t - 8.46) / 0.74;
+          camera.position.set(lerp(1.25, 1.6, k), TOP + lerp(-0.55, -1.15, k), lerp(4.3, 5.7, k));
+          look.set(pos.x, pos.y + lerp(0.1, 0.02, k), pos.z);
+          key.position.set(pos.x + 4, pos.y + 2, pos.z + 6);
+          camera.fov = tall ? 68 : 50;
+        } else if (shot === 3) {
+          // Straight down after him, the whole drop beneath
+          const k = (t - 9.2) / 0.46;
+          camera.position.set(0.5 + Math.sin(time * 41) * 0.03, pos.y + lerp(2.5, 3.5, k), pos.z - lerp(0.75, 0.95, k) + Math.sin(time * 53) * 0.03);
+          look.set(pos.x + 0.12, pos.y - 4, pos.z + 1.5);
+          key.position.set(-4, pos.y + 6, pos.z - 2);
+          camera.fov = tall ? 78 : 64;
+          roll = lerp(0.1, -0.12, k);
         } else {
           // Below and in front, falling with the hero
-          const k = ramp(t, 9.2, 11.3);
+          const k = ramp(t, 9.66, 11.25);
           const shake = t < 10 ? 0.045 : 0.004;
-          const side = lerp(2.2, 1.35, k);
+          const side = lerp(1.5, 0.16, k); // drifts round until he is falling straight at the lens
           camera.position.set(
             side + Math.sin(time * 41) * shake,
-            pos.y + lerp(-2.1, -1.35, k) + Math.sin(time * 53) * shake,
-            pos.z + lerp(1.9, 1.7, k)
+            pos.y + lerp(-1.75, -1.42, k) + Math.sin(time * 53) * shake,
+            pos.z + lerp(1.5, 1.62, k)
           );
-          look.set(pos.x, pos.y - 0.05, pos.z + 0.1);
+          look.set(pos.x, pos.y - lerp(0.05, 0.2, k), pos.z + 0.1);
           key.position.set(-5, pos.y + 1.5, pos.z + 6);
-          camera.fov = lerp(66, 50, ramp(t, 9.9, 10.3));
-          const shot = clamp((t - 11.28) / 0.3);
-          if (shot > 0) {
+          camera.fov = lerp(66, 52, ramp(t, 9.9, 10.3)) + (tall ? 12 : 0);
+          const out = clamp((t - 11.22) / 0.13);
+          if (out > 0) {
             a.copy(hero.joints.haR).add(pos);
-            // Aim just past the lens so it streaks across the frame
+            // Straight down the barrel: it grows from his hand until it strikes the lens
             camera.lookAt(look);
-            b.set(0.42, 0.16, -0.35).applyQuaternion(camera.quaternion).add(camera.position);
-            stretch(thread, a, b.lerpVectors(a, b.clone(), shot * shot), 0.006);
-            thread.material.uniforms.uWhip.value = 1 - shot;
+            // The strike point sits by his hand on screen, so the line comes at us and leaves his face clear
+            camera.updateMatrixWorld();
+            hub.copy(a).applyMatrix4(camera.matrixWorldInverse);
+            hub.multiplyScalar(-0.5 / hub.z);
+            hub.x += 0.03; hub.y -= 0.045;
+            b.copy(hub).applyQuaternion(camera.quaternion).add(camera.position);
+            stretch(thread, a, b.lerpVectors(a, b.clone(), out ** 0.7), 0.011);
+            thread.material.uniforms.uWhip.value = 0.5 * (1 - out);
             thread.visible = true;
           }
         }
         lightHero();
+        this.subject = camera.position.distanceTo(pos);
       } else roll = ride(clamp(scroll), time);
       camera.lookAt(look);
       if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();
+      const hit = riding ? 0 : clamp((t - 11.34) / 0.12);
+      splat.visible = hit > 0;
+      if (hit > 0) {
+        // Snaps open with a little overshoot, then keeps creeping outward
+        const open = 1 - (1 - hit) ** 3 + 0.12 * Math.sin(hit * Math.PI) + (t - 11.34) * 0.25;
+        splat.quaternion.copy(camera.quaternion);
+        splat.position.copy(hub).applyQuaternion(camera.quaternion).add(camera.position);
+        splat.scale.setScalar(Math.max(0.02, open) * Math.tan((camera.fov * Math.PI) / 360) * 2.05);
+      }
 
       rain.update(camera, slowTime, time, t > 10.02 && t < 11.42, t < 9.4);
       bolts.update(camera, strike);

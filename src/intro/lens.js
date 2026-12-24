@@ -50,17 +50,17 @@ export function createLens() {
   });
   const u = pass.uniforms;
   const now = new THREE.Matrix4(), last = new THREE.Matrix4(), at = new THREE.Vector3(), was = new THREE.Vector3();
-  let camera = null;
+  let camera = null, shot;
   const matrixOf = (cam, out) => {
     cam.updateMatrixWorld();
     return out.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   };
-  pass.remember = (cam) => { matrixOf(cam, last); was.setFromMatrixPosition(cam.matrixWorld); camera = cam; };
+  pass.remember = (cam) => { shot = cam.userData.shot; matrixOf(cam, last); was.setFromMatrixPosition(cam.matrixWorld); camera = cam; };
   pass.aim = (cam, dt, { focus, aperture, keep }) => {
     matrixOf(cam, now);
     at.setFromMatrixPosition(cam.matrixWorld);
     // A cut is not a movement
-    const cut = cam !== camera || at.distanceTo(was) > 9 || !(dt > 0);
+    const cut = cam !== camera || cam.userData.shot !== shot || at.distanceTo(was) > 9 || !(dt > 0);
     u.uPrev.value.copy(cut ? now : last);
     u.uInv.value.copy(now).invert();
     u.uNear.value = cam.near; u.uFar.value = cam.far; u.uAspect.value = cam.aspect;

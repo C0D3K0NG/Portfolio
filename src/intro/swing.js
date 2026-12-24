@@ -30,7 +30,8 @@ export function solveSwing(walls, endZ) {
     if (!line && v.y < -2 && p.y < 77) {
       side = -side;
       // Pick a point on the wall ahead, high enough that the arc clears the traffic
-      grab(walls, side, p.y + 27, p.z + 21 + v.z * 0.35, anchor);
+      // The first line goes out ahead of him; later ones alternate from wall to wall
+      grab(walls, side, p.y + 27, p.z + (lines.length ? 21 : 31) + v.z * 0.35, anchor);
       line = { a: anchor.clone(), side, fired: t, caught: t + FIRE, end: Infinity };
       lines.push(line);
     }

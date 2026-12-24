@@ -120,7 +120,7 @@ export function createRain(low, uFlash) {
     sheets.renderOrder = 15;
   }
   const FALL = new THREE.Vector3(1.5, -9.2, -0.7), was = new THREE.Vector3(), vel = new THREE.Vector3(), step = new THREE.Vector3();
-  let last = null;
+  let last = null, shot;
   return {
     group,
     // time runs slower during slow motion; clock is real seconds
@@ -132,8 +132,9 @@ export function createRain(low, uFlash) {
       U.uShift.value.x += Math.sin(time * 0.7) * 0.8;
       step.subVectors(camera.position, was);
       was.copy(camera.position);
-      if (dt > 0.001 && step.length() < 6) vel.lerp(step.divideScalar(dt), 0.5);
-      else if (step.length() >= 6) vel.set(0, 0, 0);
+      if (camera.userData.shot !== shot || step.length() >= 6) vel.set(0, camera.userData.speed ?? 0, 0);
+      else if (dt > 0.001) vel.lerp(step.divideScalar(dt), 0.5);
+      shot = camera.userData.shot;
       U.uRel.value.copy(FALL).sub(vel);
       U.uSlow.value = slow ? 1 + clock : 0;
       U.uCam.value.copy(camera.position);
@@ -157,7 +158,7 @@ export function strikeAt(age, id) {
   }
   return Math.min(1.25, sum);
 }
-const FILM = [[6.5, 101], [8.28, 104]];
+const FILM = [[6.5, 101], [8.52, 104]];
 // Which strike is happening now: scripted ones in the film, then the storm rolls on by itself
 export function storm(t, clock) {
   if (t < 11.75) {
@@ -225,7 +226,7 @@ export function createBolts() {
         mesh.geometry = shapes[s.id % shapes.length];
         // Film strikes have fixed places, in the gap beside the tower and past the ledge;
         // later ones land over the avenue
-        const yaw = s.id === 101 ? 3.46 : s.id === 104 ? 6.0 : (hash(s.id + 5) < 0.5 ? -1 : 1) * (0.03 + 0.09 * hash(s.id + 9));
+        const yaw = s.id === 101 ? 3.46 : s.id === 104 ? 3.28 : (hash(s.id + 5) < 0.5 ? -1 : 1) * (0.03 + 0.09 * hash(s.id + 9));
         dir.set(Math.sin(yaw), 0.22, Math.cos(yaw)).normalize();
       }
       mesh.visible = s.power > 0.02;
