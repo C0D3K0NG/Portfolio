@@ -30,6 +30,20 @@ const TITLE = 11.6; // cut to black before the name
 const END = 14.8;
 const audio = createAudio();
 
+// The buttons are on screen from the first moment, so they must work while loading too
+let skipped = false, skipNow = null;
+el.skip.onclick = () => {
+  skipped = true;
+  if (skipNow) skipNow();
+  else el.skip.textContent = 'Skipping…';
+};
+el.sound.onclick = () => {
+  const on = audio.toggle();
+  el.sound.setAttribute('aria-pressed', on);
+  el.sound.textContent = on ? 'Sound on' : 'Sound off';
+};
+addEventListener('keydown', (e) => e.key === 'Escape' && el.skip.click());
+
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 /* ---------- Loader: the thread is the progress bar ---------- */
@@ -248,8 +262,9 @@ async function start() {
     scrollTo(0, 0);
     scroll = 0;
     t = from;
-    finished = false;
+    finished = frozen = false;
     playing = true;
+    el.skip.textContent = 'Skip intro';
     root.classList.remove('ready');
     root.classList.add('playing');
   }
@@ -352,17 +367,6 @@ async function start() {
   t = 0;
   progress = 1;
 
-  let skipped = false;
-  el.skip.onclick = () => {
-    skipped = true;
-    if (playing) finish();
-  };
-  addEventListener('keydown', (e) => e.key === 'Escape' && el.skip.click());
-  el.sound.onclick = () => {
-    const on = audio.toggle();
-    el.sound.setAttribute('aria-pressed', on);
-    el.sound.textContent = on ? 'Sound on' : 'Sound off';
-  };
   el.replay.onclick = () => play(0);
 
   while (shown < 1 && !skipped) await wait(30);
@@ -376,6 +380,7 @@ async function start() {
   el.loader.remove();
 
   last = performance.now();
+  skipNow = () => { frozen = false; finish(); };
   if (skipped || reduced) finish();
   else play(store.get() ? TITLE : 0);
   requestAnimationFrame(frame);

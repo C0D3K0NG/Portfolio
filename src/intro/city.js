@@ -385,7 +385,11 @@ export function createCity(low, env) {
       if (!riding) {
         // Wind up, spring, tuck over the top, tip into the dive
         const load = ramp(t, 8.12, 8.4), push = ramp(t, 8.42, 8.58), air = Math.max(0, Math.min(t, 9.2) - LEAP);
-        const high = 3.5 * air - 7.4 * air * air, spin = t < 9.2 ? 1.35 * ramp(t, 8.68, 9.3) : 0;        const reach = ramp(t, 10.5, 11.25);
+        const high = 3.5 * air - 7.4 * air * air, spin = t < 9.2 ? 1.35 * ramp(t, 8.68, 9.3) : 0;
+        // Draw the fist to the ribs, then drive it out: shoulder, elbow, and last the wrist
+        const draw = ramp(t, 10.2, 10.74), thrust = ramp(t, 10.76, 11.21), snap = ramp(t, 10.98, 11.23);
+        const kick = t > 11.22 ? Math.exp(-(t - 11.22) * 9) * Math.sin(Math.min(1, (t - 11.22) / 0.06) * Math.PI * 0.5) : 0;
+        const reach = ramp(t, 10.5, 11.25);
         const rise = ramp(t, 7.05, 7.95); // he waits crouched on the ledge, then stands to leap
         pos.set(0, TOP - fall + push * 0.93 + high, air * 4.1 + ramp(t, 9.2, 11.2) * 1.3);
         hero.group.position.copy(pos);
@@ -396,7 +400,12 @@ export function createCity(low, env) {
         else if (t < 9.2) wind.set(1.2, 1 + air * 5, -5.5);
         else wind.set(0.7, 9, -1.4);
         const flow = { wind: wind.applyQuaternion(lean), gravity: pull.set(0, -9.81, 0).applyQuaternion(lean), time: slowTime };
-        if (reach > 0) hero.update(POSES.dive, POSES.reach, reach, flow);
+        if (thrust > 0) {
+          mixPose(POSES.draw, POSES.reach, thrust * (1 - 0.09 * kick), P1);
+          P1.exR = lerp(POSES.draw.exR, POSES.reach.exR, snap) + 0.12 * kick;
+          P1.cuR = lerp(POSES.draw.cuR, POSES.reach.cuR, snap);
+          hero.update(P1, P1, 0, flow);
+        } else if (draw > 0) hero.update(POSES.dive, POSES.draw, draw, flow);
         else if (t >= 9.2) hero.update(POSES.dive, POSES.dive, 0, flow);
         else if (push > 0) hero.update(mixPose(POSES.load, POSES.launch, push, P1), POSES.leap, ramp(t, 8.58, 8.86), flow);
         else if (load > 0) hero.update(POSES.stand, POSES.load, load, flow);
@@ -437,15 +446,15 @@ export function createCity(low, env) {
           const side = lerp(1.5, 0.16, k); // drifts round until he is falling straight at the lens
           camera.position.set(
             side + Math.sin(time * 41) * shake,
-            pos.y + lerp(-1.75, -1.42, k) + Math.sin(time * 53) * shake,
-            pos.z + lerp(1.5, 1.62, k)
+            pos.y + lerp(-1.75, -1.55, k) + Math.sin(time * 53) * shake,
+            pos.z + lerp(1.5, 1.8, k)
           );
-          look.set(pos.x, pos.y - lerp(0.05, 0.2, k), pos.z + 0.1);
-          key.position.set(-5, pos.y + 1.5, pos.z + 6);
-          camera.fov = lerp(66, 52, ramp(t, 9.9, 10.3)) + (tall ? 12 : 0);
+          look.set(pos.x, pos.y - lerp(0.05, 0.27, k), pos.z + lerp(0.1, 0.22, k));
+          key.position.set(-5, pos.y + lerp(1.5, -2.2, k), pos.z + 6); // drops low to light his open hand
+          camera.fov = lerp(66, 52, ramp(t, 9.9, 10.3)) + (tall ? lerp(12, 28, k) : 0);
           const out = clamp((t - 11.22) / 0.13);
           if (out > 0) {
-            a.copy(hero.joints.haR).add(pos);
+            a.copy(hero.joints.web).add(pos);
             // Straight down the barrel: it grows from his hand until it strikes the lens
             camera.lookAt(look);
             // The strike point sits by his hand on screen, so the line comes at us and leaves his face clear

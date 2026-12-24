@@ -8,13 +8,17 @@ import { lerp } from './util.js';
 
 // Joint targets in metres, facing +z. Missing right-side joints mirror the left.
 // point: 0 keeps the feet flat, 1 points the toes.
+// ro: forearm roll (+ turns the palm up), ex: wrist bent back, cu: middle two fingers folded in.
+const HANDS = ['roL', 'roR', 'exL', 'exR', 'cuL', 'cuR'];
 const pose = (p) => {
   for (const j of ['el', 'ha', 'kn', 'ft']) p[j + 'R'] ??= [-p[j + 'L'][0], p[j + 'L'][1], p[j + 'L'][2]];
+  for (const h of HANDS) p[h] ??= 0;
   return p;
 };
 const flip = (p) => {
   const o = { ...p };
   for (const j of ['el', 'ha', 'kn', 'ft']) for (const [a, b] of ['LR', 'RL']) o[j + a] = [-p[j + b][0], p[j + b][1], p[j + b][2]];
+  for (const h of ['ro', 'ex', 'cu']) for (const [a, b] of ['LR', 'RL']) o[h + a] = p[h + b];
   return o;
 };
 export const POSES = {
@@ -50,14 +54,22 @@ export const POSES = {
     knL: [0.18, -0.3, 0.3], ftL: [0.12, -0.6, -0.04], knR: [-0.26, 0.02, 0.4], ftR: [-0.15, -0.3, 0.18],
   }),
   dive: pose({
-    pelvis: [0, 0, 0], chest: [0, -0.26, 0.09], neck: [0, -0.48, 0.21], pitch: 1.2, point: 1,
-    elL: [0.46, -0.32, -0.08], haL: [0.62, -0.06, -0.16],
-    knL: [0.15, 0.4, 0.08], ftL: [0.15, 0.8, -0.04], knR: [-0.14, 0.3, 0.26], ftR: [-0.15, 0.64, 0.02],
+    pelvis: [0, 0, 0], chest: [0, -0.26, 0.09], neck: [0, -0.48, 0.21], pitch: 1.42, point: 1,
+    elL: [0.5, -0.22, 0.12], haL: [0.62, -0.06, -0.12],
+    knL: [0.15, 0.42, -0.1], ftL: [0.15, 0.82, -0.2], knR: [-0.14, 0.34, -0.24], ftR: [-0.15, 0.7, -0.08],
+  }),
+  // Fist drawn back to the ribs, elbow behind, before the arm fires
+  draw: pose({
+    pelvis: [0, 0, 0], chest: [0, -0.22, 0.15], neck: [0, -0.37, 0.32], pitch: 1.1, point: 1,
+    elL: [0.46, -0.14, 0.24], haL: [0.68, -0.16, -0.02], elR: [-0.38, -0.12, 0.0], haR: [-0.36, -0.46, 0.13],
+    knL: [0.16, 0.37, -0.16], ftL: [0.17, 0.74, -0.26], knR: [-0.15, 0.28, -0.32], ftR: [-0.17, 0.62, -0.18],
+    roR: 0.9, exR: 0.1, cuR: 0.7, exL: 0.2,
   }),
   reach: pose({
-    pelvis: [0, 0, 0], chest: [0, -0.26, 0.1], neck: [0, -0.47, 0.24], pitch: 1.0, point: 1,
-    elL: [0.5, -0.36, -0.04], haL: [0.72, -0.2, -0.02], elR: [-0.38, -0.5, 0.34], haR: [-0.3, -0.68, 0.62],
-    knL: [0.17, 0.38, 0.12], ftL: [0.18, 0.76, -0.04], knR: [-0.15, 0.22, 0.32], ftR: [-0.17, 0.54, 0.08],
+    pelvis: [0, 0, 0], chest: [0, -0.2, 0.17], neck: [0, -0.32, 0.37], pitch: 1.0, point: 1,
+    elL: [0.46, -0.1, 0.26], haL: [0.72, -0.18, 0.04], elR: [-0.29, -0.68, 0.3], haR: [-0.28, -0.79, 0.72],
+    knL: [0.17, 0.33, -0.22], ftL: [0.18, 0.66, -0.36], knR: [-0.15, 0.22, -0.38], ftR: [-0.17, 0.54, -0.26],
+    roR: 1.3, exR: 0.75, cuR: 1, exL: 0.35,
   }),
   // In the swing the body hangs below the line; +y runs up the rope
   hang: pose({
@@ -72,7 +84,7 @@ export const POSES = {
   }),
   soar: pose({
     pelvis: [0, 0, 0], chest: [0, 0.2, 0.18], neck: [0, 0.38, 0.36], pitch: 0.15, point: 1,
-    elL: [0.44, 0.38, 0.1], haL: [0.7, 0.34, 0.0], knL: [0.14, -0.3, -0.24], ftL: [0.17, -0.5, -0.6],
+    elL: [0.44, 0.32, -0.02], haL: [0.7, 0.34, 0.0], knL: [0.14, -0.3, -0.24], ftL: [0.17, -0.5, -0.6],
     knR: [-0.14, -0.18, -0.02], ftR: [-0.15, -0.42, -0.36],
   }),
   tuck: pose({
@@ -92,8 +104,30 @@ export function mixPose(a, b, k, out) {
   for (const j of JOINTS) out[j] = [0, 1, 2].map((i) => lerp(a[j][i], b[j][i], k));
   out.pitch = lerp(a.pitch, b.pitch, k);
   out.point = lerp(a.point, b.point, k);
+  for (const h of HANDS) out[h] = lerp(a[h], b[h], k);
   return out;
 }
+
+/* ---------- Joints beyond the sculpt's skeleton ---------- */
+// Upper arm and forearm are split, so roll spreads along the limb as it does in a real arm
+// instead of wringing the skin at one joint. The middle two fingers fold at two knuckles.
+const V = () => new THREE.Vector3();
+const Q = () => new THREE.Quaternion();
+const restV = Object.fromEntries(Object.entries(REST).map(([k, v]) => [k, new THREE.Vector3(...v)]));
+const HAND = {};
+for (const s of ['L', 'R']) {
+  const u = V().subVectors(restV['ha' + s], restV['el' + s]).normalize(), m = s === 'L' ? 1 : -1;
+  const back = new THREE.Vector3(-u.y * m, u.x * m, 0); // back of the hand; the thumb points to +z
+  HAND[s] = { u, back, m };
+  restV['k1' + s] = restV['ha' + s].clone().addScaledVector(u, 0.083);
+  restV['k2' + s] = restV['ha' + s].clone().addScaledVector(u, 0.121).addScaledVector(back, -0.004);
+}
+const SKIN = BONES.flatMap((b) => {
+  const split = { upper: 'arm', fore: 'wrist' }[b.name.slice(0, -1)];
+  if (!split) return [b];
+  const mid = b.a.map((v, i) => (v + b.b[i]) / 2);
+  return [{ ...b, b: mid }, { ...b, name: split + b.side, a: mid }];
+}).concat(['L', 'R'].flatMap((s) => [{ name: 'k1' + s, from: 'k1' + s, side: s }, { name: 'k2' + s, from: 'k2' + s, side: s }]));
 
 /* ---------- Loading and skinning ---------- */
 // Order set by scripts/hero.py
@@ -107,8 +141,8 @@ export async function loadHero(base) {
   const [n, count] = new Uint32Array(buf, 0, 2);
   const P = new Int16Array(buf, 8, n * 4), UV = new Uint16Array(buf, 8 + n * 8, n * 2), N = new Int8Array(buf, 8 + n * 12, n * 4);
   const pos = new Float32Array(n * 3), region = new Uint8Array(n), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4);
-  const index = Object.fromEntries(BONES.map((b, i) => [b.name, i]));
-  const w = new Float32Array(BONES.length);
+  const index = Object.fromEntries(SKIN.map((b, i) => [b.name, i]));
+  const w = new Float32Array(SKIN.length), smooth = THREE.MathUtils.smoothstep;
   for (let i = 0; i < n; i++) {
     const x = (P[i * 4] / 32767) * 2, y = (P[i * 4 + 1] / 32767) * 2, z = (P[i * 4 + 2] / 32767) * 2, r = N[i * 4 + 3];
     pos.set([x, y, z], i * 3);
@@ -118,8 +152,17 @@ export async function loadHero(base) {
       : r === TRINKETS || r === GEM ? (y > 1.2 ? 'chest' : 'pelvis')
       : r === POUCHES ? (y < 0.87 ? 'thighR' : 'pelvis') : null;
     if (rigid) { si[i * 4] = index[rigid]; sw[i * 4] = 255; continue; }
-    BONES.forEach((b, k) => {
-      if ((b.side === 'L' && x < -0.01) || (b.side === 'R' && x > 0.01)) { w[k] = 0; return; }
+    // Middle and ring fingers: a gap either side separates them from the others
+    const s = x > 0 ? 'L' : 'R', h = HAND[s], wr = restV['ha' + s];
+    const o = (x - wr.x) * h.u.x + (y - wr.y) * h.u.y;
+    if (o > 0.07 && o < 0.2 && Math.abs(z - wr.z) < 0.0232 && Math.abs((x - wr.x) * h.back.x + (y - wr.y) * h.back.y) < 0.045) {
+      const a = Math.round(255 * smooth(o, 0.072, 0.092)), c = Math.round(a * smooth(o, 0.113, 0.129));
+      si.set([index['hand' + s], index['k1' + s], index['k2' + s], 0], i * 4);
+      sw.set([255 - a, a - c, c, 0], i * 4);
+      continue;
+    }
+    SKIN.forEach((b, k) => {
+      if (!b.a || (b.side === 'L' && x < -0.01) || (b.side === 'R' && x > 0.01)) { w[k] = 0; return; }
       const [ax, ay, az] = b.a, bx = b.b[0] - ax, by = b.b[1] - ay, bz = b.b[2] - az;
       const h = Math.min(1, Math.max(0, ((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz)));
       const d = Math.hypot(x - ax - bx * h, y - ay - by * h, z - az - bz * h) / b.r;
@@ -268,9 +311,6 @@ function clothMaterial(u, kind, count = 1) {
 }
 
 /* ---------- Skeleton maths ---------- */
-const V = () => new THREE.Vector3();
-const Q = () => new THREE.Quaternion();
-const restV = Object.fromEntries(Object.entries(REST).map(([k, v]) => [k, new THREE.Vector3(...v)]));
 const dist = (a, b) => restV[a].distanceTo(restV[b]);
 const m4 = new THREE.Matrix4(), bx = V(), by = V(), bz = V(), d1 = V(), d2 = V(), turn = Q(), flat = Q();
 function frameFrom(q, right, up) {
@@ -284,6 +324,17 @@ function aim(q, parent, a0, b0, a, b) {
   d1.subVectors(restV[b0], restV[a0]).normalize().applyQuaternion(parent);
   d2.subVectors(b, a).normalize();
   q.copy(parent).premultiply(turn.setFromUnitVectors(d1, d2));
+}
+// Turn a limb bone so its hinge, not just its direction, is right. back: where the elbow points.
+const mRest = new THREE.Matrix4(), BACK = new THREE.Vector3(0, 0, -1);
+function limbBasis(m, along, back) {
+  bx.copy(along).normalize();
+  by.copy(back).addScaledVector(bx, -back.dot(bx)).normalize();
+  return m.makeBasis(bx, by, bz.crossVectors(bx, by));
+}
+function hinge(q, a0, b0, a, b, back) {
+  limbBasis(mRest, d1.subVectors(restV[b0], restV[a0]), BACK).transpose();
+  q.setFromRotationMatrix(limbBasis(m4, d1.subVectors(b, a), back).multiply(mRest));
 }
 // Two-bone reach: fixed limb lengths, bending toward the pole
 function reachTo(root, target, pole, l1, l2, mid, end) {
@@ -313,10 +364,10 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
   const mesh = new THREE.SkinnedMesh(body, suitMaterial(u));
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = shadows;
-  const bones = BONES.map(() => new THREE.Bone());
-  const B = Object.fromEntries(BONES.map((b, i) => [b.name, bones[i]]));
+  const bones = SKIN.map(() => new THREE.Bone());
+  const B = Object.fromEntries(SKIN.map((b, i) => [b.name, bones[i]]));
   mesh.add(...bones);
-  mesh.bind(new THREE.Skeleton(bones, BONES.map((b) => new THREE.Matrix4().makeTranslation(restV[b.from].clone().negate()))), new THREE.Matrix4());
+  mesh.bind(new THREE.Skeleton(bones, SKIN.map((b) => new THREE.Matrix4().makeTranslation(restV[b.from].clone().negate()))), new THREE.Matrix4());
   group.add(mesh);
 
   // Cloth: each piece hangs from one bone
@@ -351,10 +402,11 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
   }
 
   const T = Object.fromEntries(JOINTS.map((k) => [k, V()]));
-  const joints = { haR: V(), haL: V(), neck: V() };
+  const joints = { haR: V(), haL: V(), neck: V(), web: V() }; // web: inside of the right wrist
+  const pole = V(), up = V(), full = Q(), roll = Q(), H = {}, thumb = new THREE.Vector3(0, 0, 1);
   const right = new THREE.Vector3(1, 0, 0), sh = V(), el = V(), ha = V(), tmp = V(), e = new THREE.Euler();
   const place = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
-  const PARTS = ['upper', 'fore', 'hand', 'thigh', 'shin', 'foot'];
+  const PARTS = ['upper', 'fore', 'hand', 'thigh', 'shin', 'foot', 'arm', 'wrist', 'k1', 'k2'];
 
   return {
     group, joints,
@@ -364,6 +416,7 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
     update(from, to, k, { wind = CALM, gravity = DOWN, time = 0 } = {}) {
       for (const n of JOINTS) T[n].set(lerp(from[n][0], to[n][0], k), lerp(from[n][1], to[n][1], k), lerp(from[n][2], to[n][2], k));
       const pitch = lerp(from.pitch, to.pitch, k), point = lerp(from.point, to.point, k);
+      for (const h of HANDS) H[h] = lerp(from[h], to[h], k);
       B.pelvis.position.copy(T.pelvis);
       frameFrom(B.pelvis.quaternion, right, tmp.subVectors(T.chest, T.pelvis));
       B.chest.position.subVectors(restV.chest, restV.pelvis).applyQuaternion(B.pelvis.quaternion).add(T.pelvis);
@@ -372,13 +425,31 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
       B.head.quaternion.setFromEuler(e.set(pitch, 0, 0));
       joints.neck.copy(B.head.position);
       ['L', 'R'].forEach((s, n) => {
-        const [ua, fa, hd, th, sn, fo] = PARTS.map((x) => B[x + s]);
+        const [ua, fa, hd, th, sn, fo, ar, wr, k1, k2] = PARTS.map((x) => B[x + s]);
         sh.subVectors(restV['sh' + s], restV.chest).applyQuaternion(B.chest.quaternion).add(B.chest.position);
+        // The shoulder blade follows an arm raised overhead
+        up.set(0, 1, 0).applyQuaternion(B.chest.quaternion);
+        tmp.subVectors(T['ha' + s], sh);
+        const far = Math.min(1, tmp.length() / 0.52);
+        sh.addScaledVector(tmp.normalize(), 0.032 * far * far * Math.max(0, tmp.dot(up)));
         reachTo(sh, T['ha' + s], T['el' + s], dist('sh' + s, 'el' + s), dist('el' + s, 'ha' + s), el, ha);
+        pole.copy(d2); // the way the elbow points
         ua.position.copy(sh); fa.position.copy(el); hd.position.copy(ha);
         aim(ua.quaternion, B.chest.quaternion, 'sh' + s, 'el' + s, sh, el);
-        aim(fa.quaternion, ua.quaternion, 'el' + s, 'ha' + s, el, ha);
-        hd.quaternion.copy(fa.quaternion);
+        const { u: axis, back, m } = HAND[s];
+        hinge(full, 'sh' + s, 'el' + s, sh, el, pole);
+        ua.quaternion.slerp(full, 0.4);
+        ar.position.copy(sh); ar.quaternion.copy(full);
+        hinge(full, 'el' + s, 'ha' + s, el, ha, pole);
+        const twist = (q, by) => q.copy(full).multiply(roll.setFromAxisAngle(axis, -m * H['ro' + s] * by));
+        twist(fa.quaternion, 0.2);
+        twist(wr.quaternion, 0.8); wr.position.copy(el);
+        twist(hd.quaternion, 1).multiply(roll.setFromAxisAngle(thumb, m * H['ex' + s]));
+        k1.position.subVectors(restV['k1' + s], restV['ha' + s]).applyQuaternion(hd.quaternion).add(ha);
+        k1.quaternion.copy(hd.quaternion).multiply(roll.setFromAxisAngle(thumb, -m * 1.25 * H['cu' + s]));
+        k2.position.subVectors(restV['k2' + s], restV['k1' + s]).applyQuaternion(k1.quaternion).add(k1.position);
+        k2.quaternion.copy(k1.quaternion).multiply(roll.setFromAxisAngle(thumb, -m * 1.45 * H['cu' + s]));
+        if (s === 'R') joints.web.copy(back).multiplyScalar(-0.034).applyQuaternion(wr.quaternion).add(ha);
         joints['ha' + s].copy(ha);
         sh.subVectors(restV['hip' + s], restV.pelvis).applyQuaternion(B.pelvis.quaternion).add(T.pelvis);
         reachTo(sh, T['ft' + s], T['kn' + s], dist('hip' + s, 'kn' + s), dist('kn' + s, 'ft' + s), el, ha);
