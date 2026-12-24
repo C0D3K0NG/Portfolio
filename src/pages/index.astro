@@ -1,0 +1,125 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import { content } from '../content.js';
+const { name, role, loadingText, resumeUrl, nextChapter } = content;
+---
+
+<!doctype html>
+<html lang="en" class="playing">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content={`${name}, ${role}`} />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2314171d'/><path d='M6 22 26 13' stroke='%23ffa630' stroke-width='3'/></svg>" />
+    <title>{name}</title>
+    <noscript><style>#loader, #black { display: none !important; } #title { opacity: 1 !important; visibility: visible !important; } html { overflow: auto !important; }</style></noscript>
+  </head>
+  <body>
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <div id="knock" aria-hidden="true"><span class="name">{name}</span></div>
+    <header id="title">
+      <h1 class="name">{name}</h1>
+      <p>{role}</p>
+    </header>
+    <div id="black"></div>
+    <div class="bar top"></div>
+    <div class="bar bottom"></div>
+
+    <div id="loader" role="status">
+      <p>
+        {loadingText.map((line) => <span class="line">{line.split(' ').map((w) => <><span class="w">{w}</span>{' '}</>)}</span>)}
+      </p>
+      <svg id="thread" aria-hidden="true" preserveAspectRatio="none"><path id="thread-l"></path><path id="thread-r"></path></svg>
+    </div>
+
+    <nav aria-label="Intro controls">
+      <button id="sound" aria-pressed="false">Sound off</button>
+      <button id="replay">Replay intro</button>
+      {resumeUrl && <a href={resumeUrl}>Résumé</a>}
+      <button id="skip">Skip intro</button>
+    </nav>
+
+    <main>
+      <div class="ride"><span class="cue">Scroll to swing</span></div>
+      <section>
+        <p class="label">{nextChapter.label}</p>
+        <h2>{nextChapter.title}</h2>
+        <p>{nextChapter.text}</p>
+      </section>
+    </main>
+
+    <script>
+      import '../intro/main.js';
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --night: #05080f;
+    --text: #e8edf6;
+    --mute: #9aa8bf;
+    --amber: #ffa630;
+    --bar: max(0px, calc((100svh - 100vw / 2.39) / 2));
+    color-scheme: dark;
+  }
+  @media (orientation: portrait) { :root { --bar: 13svh; } }
+  * { box-sizing: border-box; margin: 0; }
+  html { background: #000; }
+  html.playing { overflow: hidden; }
+  body { font-family: 'Archivo Variable', system-ui, sans-serif; color: var(--text); line-height: 1.55; overflow-x: hidden; }
+
+  #stage, #knock, #title, #black, #loader { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #stage { display: block; }
+  #knock, #title { display: grid; place-content: center; justify-items: center; text-align: center; padding: 0 5vw; pointer-events: none; visibility: hidden; }
+  #knock { background: #000; mix-blend-mode: multiply; }
+  #knock .name { color: #fff; }
+  .name {
+    font-size: clamp(2.6rem, 11.5vw, 12rem); font-weight: 850; font-stretch: 125%;
+    line-height: 0.92; letter-spacing: -0.03em; text-wrap: balance;
+  }
+  /* The role is taken out of flow so the title lines up exactly with the cut-out letters */
+  #title p { position: absolute; left: 0; right: 0; top: calc(50% + clamp(3.4rem, 9vw, 9.5rem)); font-size: clamp(1rem, 1.5vw, 1.35rem); padding: 0 6vw; }
+  #title { text-shadow: 0 2px 40px rgb(0 0 0 / 0.55); }
+  #black { background: #000; pointer-events: none; }
+
+  .bar { position: fixed; left: 0; right: 0; height: var(--bar); background: #000; transition: transform 1.4s cubic-bezier(0.7, 0, 0.2, 1); pointer-events: none; }
+  .top { top: 0; }
+  .bottom { bottom: 0; }
+  .ready .top { transform: translateY(-101%); }
+  .ready .bottom { transform: translateY(101%); }
+
+  #loader { background: #000; display: grid; place-content: center; z-index: 5; }
+  #loader p { font-size: clamp(1.25rem, 2.9vw, 2.6rem); font-weight: 500; font-stretch: 112%; line-height: 1.35; text-align: center; padding: 0 6vw; transform: translateY(-1.6em); transition: opacity 0.25s; }
+  #loader .line { display: block; }
+  #loader .w { color: #4d5768; transition: color 0.5s, text-shadow 0.5s; }
+  #loader .w.lit { color: var(--text); text-shadow: 0 0 26px rgb(255 166 48 / 0.45); }
+  #loader.gone p { opacity: 0; }
+  #thread { position: absolute; left: 0; top: calc(50% + 0.5rem); width: 100%; height: 120px; }
+  #thread path { fill: none; stroke: var(--amber); stroke-width: 2; filter: drop-shadow(0 0 7px var(--amber)); }
+
+  nav { position: fixed; z-index: 10; right: clamp(0.75rem, 2vw, 1.75rem); bottom: clamp(0.75rem, 2vw, 1.5rem); display: flex; gap: 0.25rem; }
+  nav button, nav a { font: inherit; font-size: 0.9rem; color: var(--text); background: rgb(5 8 15 / 0.55); border: 0; border-radius: 4px; padding: 0.65rem 0.9rem; min-height: 44px; text-decoration: none; cursor: pointer; transition: color 0.2s, background 0.2s; }
+  nav button:hover, nav a:hover { color: var(--amber); background: rgb(5 8 15 / 0.9); }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .ready #skip, .playing #replay { display: none; }
+
+  main { position: relative; }
+  .ride { height: 440svh; }
+  .cue { position: absolute; top: calc(100svh - 4.4rem); left: clamp(1.25rem, 3vw, 2.5rem); font-size: 0.95rem; opacity: 0; transition: opacity 0.8s; }
+  .ready .cue { opacity: 1; }
+  main section { min-height: 100svh; background: var(--night); padding: clamp(5rem, 16vh, 10rem) clamp(1.25rem, 9vw, 9rem); }
+  main section p { max-width: 46ch; font-size: 1.15rem; color: var(--mute); }
+  main section .label { color: var(--amber); }
+  h2 { font-size: clamp(2.6rem, 7vw, 6.5rem); font-weight: 800; font-stretch: 120%; line-height: 1; letter-spacing: -0.025em; margin: 0.4rem 0 1.4rem; }
+
+  .no-gl #loader, .no-gl #black, .no-gl #skip, .no-gl #replay, .no-gl #sound { display: none; }
+  .no-gl body { background: linear-gradient(#05080f, #14233c) fixed; }
+  .no-gl #title { visibility: visible; }
+  .no-gl #title { position: absolute; }
+  @media (prefers-reduced-motion: reduce) {
+    .ride { height: 100svh; }
+    .bar { transition: none; }
+  }
+</style>
