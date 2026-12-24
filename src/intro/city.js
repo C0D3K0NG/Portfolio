@@ -4,6 +4,7 @@ import { createHero, stretch, mixPose, POSES } from './hero.js';
 import { solveSwing } from './swing.js';
 import { createRain, createBolts, storm } from './weather.js';
 import { createThread, createSplat } from './thread.js';
+import { createWeb, createWebShot } from './web.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
 
 const TOP = 120;
@@ -288,6 +289,10 @@ export function createCity(low, env) {
     for (const l of [key, warm, edge]) l.target.updateMatrixWorld();
   }
 
+  const web = createWeb(low);
+  scene.add(web.group);
+  const webShot = createWebShot(web, { camera, hero, thread, loose, key, pos, look, lightHero });
+
   // Third person flight: body, line and camera all read from the solved motion
   function ride(s, time) {
     const f = flight.at(s * flight.length), { p, v, line } = f, now = f.time;
@@ -364,10 +369,11 @@ export function createCity(low, env) {
   }
 
   return {
-    scene, camera, flight,
+    scene, camera, flight, web,
     onStrike: null,
     subject: 3, // distance from lens to hero, for focus
-    update(t, time, scroll) {
+    // craft: { p, dt, active, nudge } while the skills web is on screen
+    update(t, time, scroll, craft) {
       const strike = storm(t, time), flash = strike.power * (strike.id === 104 ? 0.55 : 1);
       u.uTime.value = time;
       u.uFlash.value = flash;
@@ -385,6 +391,8 @@ export function createCity(low, env) {
       thread.material.uniforms.uTime.value = time;
       thread.material.uniforms.uWhip.value = 0;
       thread.material.uniforms.uTaper.value = riding ? 0 : 0.78;
+      thread.material.uniforms.uFade.value = 1;
+      web.group.visible = false;
 
       const fall = integrate(FALL, t);
       const slowTime = riding ? time : integrate(RAIN, Math.max(t, 0));
@@ -483,7 +491,8 @@ export function createCity(low, env) {
         }
         lightHero();
         this.subject = camera.position.distanceTo(pos);
-      } else roll = ride(clamp(scroll), time);
+      } else if (craft) this.subject = webShot(craft.p, craft.dt, time, craft);
+      else roll = ride(clamp(scroll), time);
       camera.lookAt(look);
       if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();

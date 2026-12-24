@@ -120,6 +120,13 @@ export function createAudio() {
     play(name) {
       if (on) sounds[name]();
     },
+    // The skills web is strung like a harp: every thread has its own note
+    pluck(k) {
+      if (!on) return;
+      const f = 196 * 2 ** ([0, 3, 5, 7, 10][k % 5] / 12 + (Math.floor(k / 5) % 3));
+      tone('triangle', f, f * 0.995, 0.22, 1.5, 0.004);
+      tone('sine', f * 2.01, f * 2, 0.07, 0.7, 0.003);
+    },
     thunder(near) {
       if (on) storm(near);
     },

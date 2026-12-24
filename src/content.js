@@ -22,10 +22,59 @@ export const content = {
     output: ['$ node secret-identity.js', '✓ mask on   ✓ window open', '! responsibility: still great'],
     status: ['main*', '0 errors, 1 secret', '3:07 AM'],
   },
-  resumeUrl: '', // e.g. '/resume.pdf' (put the file in /public). Empty hides the button.
-  nextChapter: {
+  // Hung on the web. Each group lights up in turn; names appear exactly as typed here.
+  skills: {
+    title: 'Skills',
+    hint: 'Touch a skill to pluck its thread.',
+    groups: [
+      { name: 'Languages', items: ['Python', 'C', 'C++', 'Bash', 'SQL'] },
+      { name: 'Interfaces', items: ['HTML', 'CSS', 'UI/UX design', 'Figma'] },
+      { name: 'Data', items: ['PostgreSQL', 'Supabase', 'Firebase'] },
+      { name: 'Systems', items: ['Linux', 'Docker', 'Git'] },
+      { name: 'Network and security', items: ['Burp Suite', 'Wireshark', 'Postman'] },
+      { name: 'AI and editor', items: ['Claude Code', 'ChatGPT', 'AI tools', 'VS Code'] },
+    ],
+  },
+  // Leave empty until there is a copy without a phone number on it. Then: '/resume.pdf' (file in /public)
+  resumeUrl: '',
+  origin: {
     label: 'Chapter I',
     title: 'Origin',
-    text: 'The next chapter starts here. Your story, projects and links will follow the thread.',
+    story: [
+      "I'm Rajdeep Saha, a computer science student from Krishnagar, West Bengal.",
+      'I like knowing how systems and networks work, and how they can be broken. So I spend my time in Linux, scanning for weak spots and building software that holds up.',
+      "I'm looking for opportunities in cybersecurity.",
+    ],
+    path: [
+      { when: 'Dec 2024 to now', what: 'Campus Ambassador, GeeksforGeeks', more: 'I run workshops, coding challenges and online campaigns, and help other students learn about cybersecurity.' },
+      { when: '2023 to now', what: 'B.Tech in Computer Science', more: 'Academy of Technology College. Average CGPA 8.0.' },
+      { when: '2020 to 2022', what: 'Senior Secondary, 83%', more: 'Krishnagar Public School.' },
+      { when: '2009 to 2020', what: 'Secondary, 89%', more: 'Bishop Morrow School.' },
+    ],
+  },
+  // art: 'scan' or 'sync' picks the small animation. link is optional: { text, url }.
+  projects: {
+    title: 'Projects',
+    items: [
+      {
+        name: 'Network Vulnerability Assessment Lab', art: 'scan',
+        text: 'A lab for finding weak spots before someone else does. I scanned local and virtual networks with open-source tools, traced Linux misconfigurations, and wrote up each finding with a way to fix it.',
+        tools: ['Linux', 'Vulnerability scanning', 'Reporting'],
+      },
+      {
+        name: 'SyncBoard', art: 'sync',
+        text: 'A board that several people can work on at the same moment. It runs on WebSockets, with secure sessions and controls over who can do what, and I deployed and tested it on Linux with Docker.',
+        tools: ['WebSockets', 'Docker', 'Access control'],
+      },
+    ],
+  },
+  contact: {
+    title: 'Get in touch',
+    text: 'Have a role, a project or a question? Send me an email.',
+    email: '1rajofficial0@gmail.com',
+    links: [
+      { text: 'LinkedIn', url: 'https://www.linkedin.com/in/rajdeep-saha-b92452292/' },
+      { text: 'GitHub', url: 'https://github.com/C0D3K0NG' },
+    ],
   },
 };

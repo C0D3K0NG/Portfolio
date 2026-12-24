@@ -1,7 +1,7 @@
 ---
 import '@fontsource-variable/archivo/wdth.css';
 import { content } from '../content.js';
-const { name, role, loadingText, resumeUrl, nextChapter } = content;
+const { name, role, loadingText, resumeUrl, origin, skills, projects, contact } = content;
 ---
 
 <!doctype html>
@@ -10,7 +10,7 @@ const { name, role, loadingText, resumeUrl, nextChapter } = content;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <meta name="description" content={[name, role].filter(Boolean).join(', ')} />
+    <meta name="description" content={origin.story[0]} />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2314171d'/><path d='M6 22 26 13' stroke='%23ffa630' stroke-width='3'/></svg>" />
     <link rel="preload" href={`${import.meta.env.BASE_URL}hero.bin`} as="fetch" crossorigin="anonymous" />
     <title>{name}</title>
@@ -43,14 +43,71 @@ const { name, role, loadingText, resumeUrl, nextChapter } = content;
 
     <main>
       <div class="ride"><span class="cue">Scroll to swing</span></div>
-      <section>
-        <p class="label">{nextChapter.label}</p>
-        <h2>{nextChapter.title}</h2>
-        <p>{nextChapter.text}</p>
+      <section class="origin">
+        <div class="story">
+          <p class="label">{origin.label}</p>
+          <h2>{origin.title}</h2>
+          {origin.story.map((p) => <p>{p}</p>)}
+        </div>
+        <ol class="path">
+          {origin.path.map((s) => <li><p class="when">{s.when}</p><h3>{s.what}</h3><p>{s.more}</p></li>)}
+        </ol>
+      </section>
+      <section id="skills">
+        <div class="pin">
+          <div class="head">
+            <h2>{skills.title}</h2>
+            <p class="hint">{skills.hint}</p>
+          </div>
+          {skills.groups.map((g) => (
+            <div class="group">
+              <h3>{g.name}</h3>
+              <ul>{g.items.map((s) => <li><span>{s}</span></li>)}</ul>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section class="projects">
+        <h2>{projects.title}</h2>
+        {projects.items.map((p) => (
+          <article class="project">
+            {p.art === 'scan' ? (
+              <svg class="art scan" viewBox="0 0 480 320" aria-hidden="true">
+                {[[60,70,190,120],[60,70,110,220],[190,120,300,60],[190,120,250,220],[110,220,250,220],[300,60,420,110],[250,220,370,250],[420,110,370,250],[300,60,250,220]].map(([a,b,x,y]) => <line x1={a} y1={b} x2={x} y2={y} />)}
+                {[[60,70,0],[110,220,0],[190,120,1],[250,220,0],[300,60,0],[370,250,1],[420,110,0]].map(([x,y,weak]) => (
+                  <g class={weak ? 'host weak' : 'host'} style={`--at:${(x / 480 * 2.4).toFixed(2)}s`} transform={`translate(${x} ${y})`}><rect x="-19" y="-14" width="38" height="28" rx="4" /><path d="M-11 -4h14M-11 4h9" /><circle cx="11" cy="4" r="2.6" /></g>
+                ))}
+                <g class="beam"><rect x="-90" y="0" width="90" height="320" fill="url(#beam)" /><line x1="0" y1="0" x2="0" y2="320" /></g>
+                <defs><linearGradient id="beam"><stop offset="0" stop-color="#4f86ff" stop-opacity="0" /><stop offset="1" stop-color="#4f86ff" stop-opacity=".32" /></linearGradient></defs>
+              </svg>
+            ) : (
+              <svg class="art sync" viewBox="0 0 480 320" aria-hidden="true">
+                <rect class="board" x="30" y="24" width="420" height="272" rx="8" />
+                <path class="ink one" pathLength="1" d="M90 210C130 90 180 90 200 160S270 230 300 130" />
+                <path class="ink two" pathLength="1" d="M390 90C340 60 300 120 340 170S420 220 360 250 230 260 180 240" />
+                <g class="hand one"><path d="M0 0l5 19 5-7 9-2z" /></g>
+                <g class="hand two"><path d="M0 0l5 19 5-7 9-2z" /></g>
+              </svg>
+            )}
+            <div>
+              <h3>{p.name}</h3>
+              <p>{p.text}</p>
+              <ul>{p.tools.map((t) => <li>{t}</li>)}</ul>
+              {p.link && <a href={p.link.url}>{p.link.text}</a>}
+            </div>
+          </article>
+        ))}
+      </section>
+      <section class="contact">
+        <h2>{contact.title}</h2>
+        <p>{contact.text}</p>
+        <a class="mail" href={`mailto:${contact.email}`}>{contact.email}</a>
+        <p class="links">{contact.links.map((l) => <a href={l.url} rel="me noopener" target="_blank">{l.text}</a>)}</p>
       </section>
     </main>
 
     <script>
+      import '../intro/page.js';
       import '../intro/main.js';
     </script>
   </body>
@@ -115,6 +172,88 @@ const { name, role, loadingText, resumeUrl, nextChapter } = content;
   main section .label { color: var(--amber); }
   h2 { font-size: clamp(2.6rem, 7vw, 6.5rem); font-weight: 800; font-stretch: 120%; line-height: 1; letter-spacing: -0.025em; margin: 0.4rem 0 1.4rem; }
 
+  main section > p a, .mail, .project a { color: var(--text); text-underline-offset: 0.2em; text-decoration-color: var(--amber); text-decoration-thickness: 2px; }
+  main a:hover { color: var(--amber); }
+  .origin { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(3rem, 7vw, 8rem); align-items: start; }
+  .origin .story { position: sticky; top: 16vh; }
+  .origin .story p + p { margin-top: 1rem; }
+  .origin .story h2 + p { font-size: clamp(1.3rem, 1.9vw, 1.7rem); line-height: 1.4; color: var(--text); max-width: 30ch; }
+  /* His thread runs down the years, drawn by the scroll */
+  .path { list-style: none; padding: 0.3rem 0 1rem 2.4rem; position: relative; display: grid; gap: clamp(2.6rem, 9vh, 5rem); }
+  .path::before { content: ''; position: absolute; left: 0.45rem; top: 0; bottom: 0; width: 3px; transform-origin: top; transform: scaleY(var(--drawn, 1)); background: repeating-linear-gradient(165deg, #dfe8f6 0 7px, #e2323f 7px 11px, #dfe8f6 11px 18px, #3b6cff 18px 22px); }
+  .path li { position: relative; }
+  .path li::before { content: ''; position: absolute; left: -2.35rem; top: 0.42rem; width: 0.85rem; height: 0.85rem; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 5px var(--night); transition: transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .path h3 { color: var(--text); margin: 0.1rem 0 0.3rem; }
+  main .path .when { color: var(--amber); font-size: 1rem; }
+  .js .path li:not(.seen)::before { transform: scale(0); }
+
+  .projects { display: grid; gap: clamp(3.5rem, 13vh, 8rem); align-content: start; }
+  .projects h2 { margin-bottom: 0; }
+  .project { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 5rem); align-items: center; }
+  .project:nth-of-type(even) .art { order: 1; }
+  .project h3 { font-size: clamp(1.7rem, 3.1vw, 2.9rem); font-weight: 750; line-height: 1.08; letter-spacing: -0.015em; color: var(--text); margin-bottom: 1rem; text-wrap: balance; }
+  .project ul { list-style: none; padding: 0; margin: 1.2rem 0; display: flex; flex-wrap: wrap; gap: 0.3rem 1.3rem; color: var(--text); }
+  .art { width: 100%; height: auto; display: block; background: #0a101c; border-radius: 8px; fill: none; stroke: #45536d; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .host rect { fill: #101a2c; stroke: #8fa3c4; }
+  .host path { stroke: #63759a; } .host circle { fill: #59d08a; stroke: none; }
+  .weak rect { stroke: var(--amber); fill: #2b1d0a; } .weak circle { fill: #ff4a3d; }
+  .beam { opacity: 0; } .beam rect { stroke: none; } .beam line { stroke: #7ba4ff; }
+  .live .beam { animation: sweep 4.8s linear infinite; }
+  .live .weak { animation: found 4.8s var(--at) infinite both; }
+  @keyframes sweep { 0% { transform: none; opacity: 1; } 50% { transform: translateX(480px); opacity: 1; } 52%, 100% { transform: translateX(480px); opacity: 0; } }
+  @keyframes found { 0% { filter: drop-shadow(0 0 0 var(--amber)); } 5% { filter: drop-shadow(0 0 14px var(--amber)); } 40%, 100% { filter: drop-shadow(0 0 5px rgb(255 166 48 / 0.5)); } }
+  .board { fill: #0f1828; }
+  .ink { stroke-width: 5; stroke-dasharray: 1; } .ink.one { stroke: #ff4657; } .ink.two { stroke: #4f86ff; }
+  .hand { stroke: var(--night); stroke-width: 1.5; } .hand.one { fill: #ff4657; transform: translate(300px, 130px); } .hand.two { fill: #4f86ff; transform: translate(180px, 240px); }
+  .live .ink { animation: ink 5s ease-in-out infinite; }
+  .live .hand { transform: none; offset-rotate: 0deg; animation: trace 5s ease-in-out infinite; }
+  .live .hand.one { offset-path: path('M90 210C130 90 180 90 200 160S270 230 300 130'); }
+  .live .hand.two { offset-path: path('M390 90C340 60 300 120 340 170S420 220 360 250 230 260 180 240'); }
+  .live .two { animation-delay: 0.5s; animation-fill-mode: both; }
+  @keyframes ink { 0% { stroke-dashoffset: 1; opacity: 1; } 55%, 88% { stroke-dashoffset: 0; opacity: 1; } 96%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes trace { 0% { offset-distance: 0%; } 55%, 100% { offset-distance: 100%; } }
+
+  main section.contact { min-height: 82svh; display: grid; align-content: center; justify-items: start; padding-bottom: 7rem; }
+  .mail { font-size: clamp(1.25rem, 4.4vw, 4rem); font-weight: 700; font-stretch: 112%; letter-spacing: -0.02em; line-height: 1.2; margin: 1.8rem 0 1.4rem; overflow-wrap: anywhere; }
+  .links { display: flex; gap: 1.8rem; } .links a { padding: 0.5rem 0; }
+  nav { transition: opacity 0.3s, visibility 0.3s; }
+  @media (max-width: 820px) {
+    .reading nav { opacity: 0; visibility: hidden; } /* small screens need the room for the words */
+    .origin, .project { grid-template-columns: minmax(0, 1fr); }
+    .origin .story { position: static; }
+    .project:nth-of-type(even) .art { order: 0; }
+  }
+
+  /* Skills: a plain list first, hung on the web once the scene is running */
+  h3 { font-size: clamp(1.25rem, 2vw, 1.7rem); font-weight: 650; font-stretch: 112%; line-height: 1.2; color: var(--amber); }
+  #skills ul { list-style: none; padding: 0; margin: 0.5rem 0 2rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-size: 1.15rem; }
+  .hint { display: none; }
+  .web-on:not(.no-gl) #skills {
+    --big: clamp(2.6rem, 5vw, 5rem); background: none; padding: 0; height: 560svh;
+    .pin { position: sticky; top: 0; height: 100svh; overflow: hidden; touch-action: pan-y; }
+    .head { position: absolute; left: clamp(1.25rem, 5vw, 5rem); top: clamp(3rem, 12svh, 7rem); pointer-events: none; }
+    h2 { margin: 0; font-size: var(--big); text-shadow: 0 2px 30px rgb(0 0 0 / 0.6); }
+    h3, .hint { position: absolute; left: clamp(1.25rem, 5vw, 5rem); top: calc(clamp(3rem, 12svh, 7rem) + var(--big) + 0.9rem); opacity: 0; transform: translateY(0.4rem); transition: opacity 0.25s, transform 0.25s; pointer-events: none; text-shadow: 0 1px 14px #000; }
+    .hint { display: block; left: 0; top: calc(var(--big) + 0.9rem); width: max-content; max-width: 11rem; font-size: 1.05rem; line-height: 1.4; color: var(--text); }
+    h3 { max-width: 11rem; }
+    h3.on, .hint.on { opacity: 1; transform: none; }
+    ul { display: block; margin: 0; font-size: clamp(0.84rem, 1.25vw, 1.08rem); }
+    li { position: absolute; left: 0; top: 0; padding-top: 0.95rem; transform-origin: 50% 0; opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s; cursor: pointer; user-select: none; white-space: nowrap; will-change: transform; }
+    li::before { content: ''; position: absolute; left: 50%; top: 0; height: 1rem; width: 1px; background: rgb(200 215 235 / 0.7); }
+    li span { display: block; padding: 0.16em 0.6em 0.22em; border-radius: 4px; font-weight: 600; line-height: 1.3; background: rgb(5 8 15 / 0.82); transition: color 0.25s, background 0.25s; }
+    li.on { opacity: 1; visibility: visible; }
+    li.dim span { color: #8b98ae; }
+    li.held span { color: #14100a; background: var(--amber); }
+  }
+  /* The web stays put while the projects slide up over it */
+  .web-on:not(.no-gl) .projects { position: relative; z-index: 1; margin-top: -100svh; }
+  @media (max-aspect-ratio: 11/10) {
+    .web-on:not(.no-gl) #skills .head, .web-on:not(.no-gl) #skills h3 { left: 1.25rem; }
+    .web-on:not(.no-gl) #skills .head { top: 2.2rem; }
+    .web-on:not(.no-gl) #skills :is(.hint, h3) { max-width: none; }
+    .web-on:not(.no-gl) #skills h3 { top: calc(3.1rem + var(--big)); }
+  }
+
   .no-gl #loader, .no-gl #black, .no-gl #skip, .no-gl #replay, .no-gl #sound { display: none; }
   .no-gl body { background: linear-gradient(#05080f, #14233c) fixed; }
   .no-gl #title { visibility: visible; }
@@ -122,5 +261,6 @@ const { name, role, loadingText, resumeUrl, nextChapter } = content;
   @media (prefers-reduced-motion: reduce) {
     .ride { height: 100svh; }
     .bar { transition: none; }
+    .web-on:not(.no-gl) #skills { height: 200svh; }
   }
 </style>

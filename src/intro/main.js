@@ -1,13 +1,10 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { createRoom } from './room.js';
 import { createCity } from './city.js';
 import { loadHero } from './hero.js';
-import { createLens } from './lens.js';
+import { createPost } from './post.js';
 import { createAudio } from './audio.js';
+import { createSkills } from './skills.js';
 import { ramp, clamp, lerp } from './util.js';
 
 const $ = (s) => document.querySelector(s);
@@ -47,7 +44,7 @@ addEventListener('keydown', (e) => e.key === 'Escape' && el.skip.click());
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 /* ---------- Loader: the thread is the progress bar ---------- */
-let progress = 0, shown = 0, snapAt = 0, loaderDone = false, drawnAt = 0;
+let frameKey = '', progress = 0, shown = 0, snapAt = 0, loaderDone = false, drawnAt = 0;
 const mark = (n) => performance.mark('intro:' + n);
 function drawLoader(now) {
   if (loaderDone) return;
@@ -104,6 +101,7 @@ try {
 } catch {
   // No WebGL: go straight to a readable title over a plain night gradient
   root.classList.add('no-gl', 'ready');
+  root.classList.remove('playing');
 }
 if (renderer) start().catch((e) => {
   // Never leave a visitor stuck on the loader
@@ -116,8 +114,8 @@ if (renderer) start().catch((e) => {
 async function start() {
   requestAnimationFrame(drawLoader);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  // Quality steps: pixels per frame, edge smoothing samples, glow, lens blur samples
-  const LEVELS = [[2.3e6, 4, true, 24], [1.5e6, 2, true, 14], [0.95e6, 0, true, 8], [0.6e6, 0, false, 0]];
+  // Quality steps: pixels per frame, extra edge samples, lens blur samples
+  const LEVELS = [[2.6e6, 4, 22], [2.1e6, 0, 14], [1.4e6, 0, 10], [0.95e6, 0, 8], [0.6e6, 0, 0]];
   let level = low ? 2 : 0;
 
   mark('start');
@@ -134,61 +132,28 @@ async function start() {
   mark('city');
   progress = 0.6;
 
-  let composer, renderPass, grade, bloom, lens;
-  if (!low) {
-    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-    for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
-    renderPass = new RenderPass(room.scene, room.camera);
-    grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uSplit: { value: 0 }, uExposure: { value: 1 } },
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }`,
-      fragmentShader: `
-        varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uTime, uSplit, uExposure;
-        void main(){
-          vec2 d = vUv-.5; float r = dot(d,d);
-          vec3 c = vec3(texture2D(tDiffuse,vUv-d*r*uSplit).r, texture2D(tDiffuse,vUv).g, texture2D(tDiffuse,vUv+d*r*uSplit).b);
-          c *= uExposure*(1.-r*.75);
-          c = clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14), 0., 1.);
-          c = pow(c, vec3(1./2.2));
-          // Film grade: teal shadows, amber highlights, gentle contrast, richer midtones
-          float l = dot(c, vec3(.2126,.7152,.0722));
-          c += (1.-smoothstep(0.,.45,l))*vec3(-.012,.008,.014)*smoothstep(0.,.08,l);
-          c *= mix(vec3(1.), vec3(1.06,1.,.9), smoothstep(.35,.95,l));
-          c = mix(c, c*c*(3.-2.*c), .3);
-          c = mix(vec3(dot(c, vec3(.2126,.7152,.0722))), c, .9);
-          float n = fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5;
-          c += n*.028;
-          gl_FragColor = vec4(c,1.);
-        }`,
-    });
-    composer.addPass(renderPass);
-    lens = createLens();
-    composer.addPass(lens);
-    // Glow is soft by nature, so half resolution looks the same at a quarter of the cost
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.6, 0.85);
-    const size = bloom.setSize.bind(bloom);
-    bloom.setSize = (w, h) => size(w / 2, h / 2);
-    composer.addPass(bloom);
-    composer.addPass(grade);
-  }
+  const post = low ? null : createPost(renderer);
+
+  root.classList.add('web-on');
+  await document.fonts.ready;
+  const craftEl = $('#skills'), skills = createSkills(craftEl, city.web, city.camera, audio);
+  let craft = null, craftTop = 0, craftEnd = 0, craftRun = 1;
 
   function resize() {
     const w = innerWidth, h = innerHeight;
-    const [budget, samples, glow, taps] = LEVELS[level];
+    const [budget, samples, taps] = LEVELS[level];
     const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(budget / (w * h)));
-    if (composer) {
-      bloom.enabled = glow;
-      lens.enabled = taps > 0;
-      lens.uniforms.uTaps.value = taps;
-      for (const rt of [composer.renderTarget1, composer.renderTarget2]) if (rt.samples !== samples) { rt.samples = samples; rt.dispose(); }
-    }
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
-    composer?.setPixelRatio(dpr);
-    composer?.setSize(w, h);
+    post?.setSize(renderer.domElement.width, renderer.domElement.height, samples, taps);
     for (const s of [room, city]) s.camera.aspect = w / h;
     room.camera.fov = w < h ? 58 : 38;
     room.camera.updateProjectionMatrix();
+    skills.layout();
+    craftTop = craftEl.getBoundingClientRect().top + scrollY;
+    craftEnd = craftTop + craftEl.offsetHeight - h; // by then the next section covers it
+    craftRun = Math.max(1, craftEl.offsetHeight - h * 2);
+    frameKey = '';
   }
   addEventListener('resize', resize);
   resize();
@@ -202,6 +167,7 @@ async function start() {
 
   // Where each shot focuses, how shallow it is, and what moves along with the camera
   function focusPull() {
+    if (craft) return { focus: city.subject, aperture: 0.045, keep: 0 };
     if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.032, keep: 0 };
     if (t < CUT) return { focus: room.subject, aperture: lerp(0.032, 0.012, ramp(t, 4.95, 5.95)), keep: 0 };
     // In the air, stay on him: the city streaks past while he holds still
@@ -213,17 +179,17 @@ async function start() {
   function render(dt = 0) {
     const inRoom = t < CUT;
     const shot = inRoom ? room : city;
-    shot.update(t, time, scroll);
+    if (craft) { craft.dt = reduced ? 0 : dt; skills.aim(craft.p, craft.dt); }
+    shot.update(t, time, scroll, craft);
+    if (craft) skills.place(craft.dt, time);
     // Lift exposure while the city is only visible through the letters
     renderer.toneMappingExposure = inRoom ? 1.25 : t < TITLE ? 1.25 : lerp(4.2, 1.3, ramp(t, 13.1, 14.3));
-    if (composer) {
-      lens.aim(shot.camera, dt, focusPull());
-      renderPass.scene = shot.scene;
-      renderPass.camera = shot.camera;
-      grade.uniforms.uTime.value = time;
-      grade.uniforms.uExposure.value = renderer.toneMappingExposure;
-      grade.uniforms.uSplit.value = t > 9.1 && t < 10 ? 0.026 : 0.01;
-      composer.render();
+    if (post) {
+      post.aim(shot.camera, dt, focusPull());
+      post.grain.value = time;
+      post.grade.uExposure.value = renderer.toneMappingExposure;
+      post.grade.uSplit.value = craft ? 0.002 : t > 9.1 && t < 10 ? 0.026 : 0.01; // fine threads would show it as tinting
+      post.render(shot.scene, shot.camera);
     } else renderer.render(shot.scene, shot.camera);
   }
 
@@ -263,6 +229,7 @@ async function start() {
     scroll = 0;
     t = from;
     finished = frozen = false;
+    craft = null;
     playing = true;
     el.skip.textContent = 'Skip intro';
     root.classList.remove('ready');
@@ -311,34 +278,49 @@ async function start() {
     if (finished) {
       const target = clamp(scrollY / (innerHeight * 3.4));
       scroll = reduced ? 0 : scroll + (target - scroll) * (1 - Math.exp(-dt * 7));
-      if (scrollY > innerHeight * 4.6) return; // stage is fully covered
+      const here = scrollY > craftTop - innerHeight && scrollY < craftEnd;
+      if (here) {
+        // Scroll through the skills web; before 0 it is still sliding into view
+        const p = reduced ? 1 : clamp((scrollY - craftTop) / craftRun, -1, 1), old = craft?.p;
+        craft ??= { p, active: skills.active, nudge: skills.nudge };
+        craft.p = reduced ? 1 : craft.p + (p - craft.p) * (1 - Math.exp(-dt * 7));
+        if (old < 0.1 && craft.p >= 0.1) audio.play('whip');
+        scroll = 1;
+      } else craft = null;
+      if (!here && scrollY > (reduced ? 1.2 : 4.6) * innerHeight) return; // stage is fully covered
     }
     overlays();
-    if (reduced && finished && frame.drawn === innerWidth + innerHeight * 1e5) return;
-    frame.drawn = finished ? innerWidth + innerHeight * 1e5 : 0;
+    const key = finished ? `${innerWidth} ${innerHeight} ${!!craft}` : '';
+    if (reduced && key && frameKey === key) return;
+    frameKey = key;
     audio.follow(t, finished);
     if (frozen) {
       // Dev only: replay the instant before, so a frozen frame still shows its motion blur
       (t < CUT ? room : city).update(t - 0.016, time - 0.016, scroll);
-      lens?.remember((t < CUT ? room : city).camera);
+      post?.remember((t < CUT ? room : city).camera);
     }
     render(frozen ? 0.016 : dt);
   }
 
   // Compile and draw every shot once behind the loader, so no cut stutters
+  // Compiled for where they are really drawn, or every shader would be built a second time
+  renderer.setRenderTarget(post?.target ?? null);
   await Promise.all([
     renderer.compileAsync(room.scene, room.camera),
     renderer.compileAsync(city.scene, city.camera),
     document.fonts.ready,
   ]);
+  renderer.setRenderTarget(null);
   mark('compiled');
   progress = 0.85;
-  for (const warm of [2, 4, 8, 11.4, 14]) {
+  for (const warm of [2, 4, 8, 11.4, 14, 14.8]) {
     t = warm;
+    craft = warm === 14.8 ? { p: 0.5, active: skills.active, nudge: skills.nudge } : null;
     render();
     mark('warm-' + warm);
     await wait(16);
   }
+  craft = null;
   // Time the heaviest shots on this machine and start at a quality it can hold
   const probe = (s, n) => {
     const gl = renderer.getContext(), px = new Uint8Array(4), keep = t;
@@ -357,8 +339,13 @@ async function start() {
     t = keep;
     return +best.toFixed(2);
   };
-  while (level < LEVELS.length - 1 && Math.max(probe(3, 6), probe(7.5, 6)) > 9) {
-    level++;
+  // The best level is only for chips with plenty to spare; below it, take the sharpest that holds 60 a second
+  probe(3, 4); // wakes a sleeping graphics chip, which would otherwise look slow
+  while (level < LEVELS.length - 1) {
+    const cost = Math.max(probe(3, 8), probe(7.5, 8));
+    if (cost < (level ? 15 : 6.5)) break;
+    // Far too slow for the next step as well: skip it
+    level = Math.min(level + (level && cost > 30 ? 2 : 1), LEVELS.length - 1);
     resize();
     await wait(16);
   }
@@ -392,7 +379,7 @@ async function start() {
       play(s) { frozen = false; play(s); },
       cost: (s) => probe(s, 25), // real ms per frame, ignoring any refresh-rate cap
       setLevel(n) { level = n; resize(); rest = 1e9; },
-      get state() { return { t, level, low, scroll, finished, calls: renderer.info.render.calls }; },
+      get state() { return { t, level, low, scroll, finished, web: craft?.p, calls: renderer.info.render.calls }; },
     };
   }
 }

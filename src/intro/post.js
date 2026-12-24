@@ -1,0 +1,186 @@
+// Everything between the 3D scene and the screen, in as few full-size passes as possible:
+// scene -> lens blur at half size -> glow at quarter size and below -> one final pass that
+// joins them and grades the colour -> edge smoothing on the finished picture. Built so an integrated graphics chip keeps up.
+import * as THREE from 'three';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+
+const SHUTTER = 0.011; // seconds the virtual shutter stays open
+const GLOW = [0.28, 0.42, 0.6, 0.64, 0.68, 0.4]; // how much each blur size adds, small to large
+const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
+// Depth of field and motion blur share these. Anything nearer than uKeep moves with the camera.
+const OPTICS = `
+  uniform highp sampler2D tDepth; uniform mat4 uInv, uPrev;
+  uniform float uNear, uFar, uFocus, uAperture, uKeep, uShutter;
+  float dist(float z){ return uNear*uFar/(uFar-z*(uFar-uNear)); }
+  float blurAt(float d){ return min(uAperture*abs(1./uFocus-1./d), .012); }
+  vec2 moved(vec2 uv, float z, float d){
+    if(d < uKeep || uShutter <= 0.) return vec2(0.);
+    vec4 w = uInv*vec4(vec3(uv,z)*2.-1.,1.), p = uPrev*vec4(w.xyz/w.w,1.);
+    vec2 v = (uv-(p.xy/p.w*.5+.5))*uShutter;
+    return v*min(1., .05/max(length(v),1e-5));
+  }`;
+
+export function createPost(renderer) {
+  // Packed colour is half the size of the usual float format, which is what slow memory needs
+  const packed = renderer.extensions.has('EXT_color_buffer_float');
+  const kind = packed ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType };
+  const scene = new THREE.WebGLRenderTarget(1, 1, { ...kind, samples: 0 });
+  scene.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
+  const soft = () => new THREE.WebGLRenderTarget(1, 1, { ...kind, depthBuffer: false });
+  const done = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }); // the finished picture, before smoothing
+  const half = soft(), down = GLOW.map(soft), up = GLOW.slice(1).map(soft);
+
+  const optics = {
+    tDepth: { value: scene.depthTexture }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() },
+    uNear: { value: 0.1 }, uFar: { value: 900 }, uFocus: { value: 4 }, uAperture: { value: 0 }, uKeep: { value: 0 }, uShutter: { value: 0 },
+  };
+  const make = (fragmentShader, uniforms) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false }));
+
+  const lens = make(`
+    varying vec2 vUv; uniform sampler2D tScene; uniform vec2 uTexel; uniform float uAspect; uniform int uTaps; ${OPTICS}
+    void main(){
+      // Stand on the farthest pixel nearby, so nothing sharp leaks into the blur beside it
+      vec2 at = vUv; float z = -1.;
+      for(int i=0;i<4;i++){ vec2 q = vUv+(vec2(float(i&1),float(i>>1))-.5)*3.*uTexel; float k = texture2D(tDepth,q).r; if(k > z){ z = k; at = q; } }
+      float d = dist(z), coc = blurAt(d); vec2 vel = moved(at,z,d);
+      vec3 sum = texture2D(tScene,at).rgb; float total = 1.;
+      if(uTaps > 0 && (coc > .0006 || length(vel) > .0008)){
+        float n = float(uTaps);
+        sum *= .4; total = .4;
+        for(int i=0;i<24;i++){
+          if(i>=uTaps) break;
+          float k = (float(i)+.5)/n, a = float(i)*2.39996, r = sqrt(k);
+          vec2 uv = at+vec2(cos(a)/uAspect,sin(a))*r*coc+vel*(fract(float(i)*.618034)-.5);
+          float sd = dist(texture2D(tDepth,uv).r);
+          // Keep sharp nearby things from smearing into the blur behind them
+          float ok = sd < d*.8 ? smoothstep(r*coc*.5,r*coc,blurAt(sd))*step(uKeep,sd) : 1.;
+          vec3 c = texture2D(tScene,uv).rgb;
+          // Bright points hold together and open up into discs of light
+          float g = ok*(1.+min(dot(c,vec3(.33)),3.)*coc*160.);
+          sum += c*g; total += g;
+        }
+      }
+      gl_FragColor = vec4(sum/total,1.);
+    }`, { ...optics, tScene: { value: scene.texture }, uTexel: { value: new THREE.Vector2() }, uAspect: { value: 1 }, uTaps: { value: 14 } });
+
+  // Glow: shrink step by step, then grow back, adding each size on the way
+  const shrink = make(`
+    varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uTexel; uniform float uFirst;
+    vec3 s(float x, float y){ return texture2D(tIn,vUv+vec2(x,y)*uTexel).rgb; }
+    void main(){
+      vec3 c = s(0.,0.)*.5+(s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.))*.125;
+      if(uFirst > .5) c *= smoothstep(.85,.95,dot(c,vec3(.2126,.7152,.0722)));
+      gl_FragColor = vec4(c,1.);
+    }`, { tIn: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
+  const grow = make(`
+    varying vec2 vUv; uniform sampler2D tIn, tSame; uniform vec2 uTexel; uniform float uSame, uIn;
+    vec3 s(float x, float y){ return texture2D(tIn,vUv+vec2(x,y)*uTexel).rgb; }
+    void main(){
+      vec3 c = s(0.,0.)*.25+(s(-1.,0.)+s(1.,0.)+s(0.,-1.)+s(0.,1.))*.125+(s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.))*.0625;
+      gl_FragColor = vec4(c*uIn+texture2D(tSame,vUv).rgb*uSame,1.);
+    }`, { tIn: { value: null }, tSame: { value: null }, uTexel: { value: new THREE.Vector2() }, uSame: { value: 0 }, uIn: { value: 1 } });
+
+  const final = make(`
+    varying vec2 vUv; uniform sampler2D tScene, tHalf, tGlow;
+    uniform float uSplit, uExposure, uLens; ${OPTICS}
+    vec3 S(vec2 uv){ return texture2D(tScene,uv).rgb; }
+    void main(){
+      vec2 e = vUv-.5; float r = dot(e,e); vec2 off = e*r*uSplit;
+      vec3 c = vec3(S(vUv-off).r,S(vUv).g,S(vUv+off).b);
+      if(uLens > .5){
+        float z = texture2D(tDepth,vUv).r, d = dist(z);
+        float soft = smoothstep(.0005,.0016,max(blurAt(d),length(moved(vUv,z,d))*.6));
+        if(soft > 0.) c = mix(c, vec3(texture2D(tHalf,vUv-off).r,texture2D(tHalf,vUv).g,texture2D(tHalf,vUv+off).b), soft);
+      }
+      c = max(c,0.)+texture2D(tGlow,vUv).rgb*.42;
+      c *= uExposure*(1.-r*.75);
+      c = clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14), 0., 1.);
+      c = pow(c, vec3(1./2.2));
+      // Film grade: teal shadows, amber highlights, gentle contrast, richer midtones
+      float l = dot(c, vec3(.2126,.7152,.0722));
+      c += (1.-smoothstep(0.,.45,l))*vec3(-.012,.008,.014)*smoothstep(0.,.08,l);
+      c *= mix(vec3(1.), vec3(1.06,1.,.9), smoothstep(.35,.95,l));
+      c = mix(c, c*c*(3.-2.*c), .3);
+      c = mix(vec3(dot(c, vec3(.2126,.7152,.0722))), c, .9);
+      gl_FragColor = vec4(c,1.);
+    }`, {
+    ...optics, tScene: { value: scene.texture }, tHalf: { value: half.texture }, tGlow: { value: null },
+    uSplit: { value: 0 }, uExposure: { value: 1 }, uLens: { value: 1 },
+  });
+  // Edge smoothing along each edge's own direction (after FXAA), then film grain over the top
+  const smooth = make(`
+    varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uTexel; uniform float uTime;
+    vec3 S(vec2 uv){ return texture2D(tIn,uv).rgb; }
+    float Y(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
+    void main(){
+      vec3 c = S(vUv); float m = Y(c);
+      float a = Y(S(vUv+vec2(-1.,-1.)*uTexel)), b = Y(S(vUv+vec2(1.,-1.)*uTexel)), d = Y(S(vUv+vec2(-1.,1.)*uTexel)), e = Y(S(vUv+uTexel));
+      float lo = min(m,min(min(a,b),min(d,e))), hi = max(m,max(max(a,b),max(d,e)));
+      if(hi-lo > max(.028,hi*.1)){
+        vec2 dir = vec2((d+e)-(a+b),(a+d)-(b+e));
+        dir = clamp(dir/(min(abs(dir.x),abs(dir.y))+max((a+b+d+e)*.03125,.0078)),-8.,8.)*uTexel;
+        vec3 A = .5*(S(vUv-dir/6.)+S(vUv+dir/6.)), B = A*.5+.25*(S(vUv-dir*.5)+S(vUv+dir*.5));
+        float l = Y(B); c = l < lo || l > hi ? A : B;
+      }
+      float n = fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5;
+      gl_FragColor = vec4(c+n*.028,1.);
+    }`, { tIn: { value: done.texture }, uTexel: { value: new THREE.Vector2() }, uTime: { value: 0 } });
+
+  const L = lens.material.uniforms, D = shrink.material.uniforms, G = grow.material.uniforms, F = final.material.uniforms, E = smooth.material.uniforms;
+  const pass = (quad, target) => { renderer.setRenderTarget(target); quad.render(renderer); };
+  const now = new THREE.Matrix4(), last = new THREE.Matrix4(), at = new THREE.Vector3(), was = new THREE.Vector3();
+  let camera = null, shot;
+  const matrixOf = (cam, out) => {
+    cam.updateMatrixWorld();
+    return out.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  };
+  return {
+    target: scene, grade: F, grain: E.uTime,
+    setSize(w, h, samples, taps) {
+      if (scene.samples !== samples) { scene.samples = samples; scene.dispose(); }
+      scene.setSize(w, h);
+      done.setSize(w, h);
+      const by = (rt, k) => rt.setSize(Math.max(1, Math.round(w / k)), Math.max(1, Math.round(h / k)));
+      by(half, 2);
+      down.forEach((rt, i) => by(rt, 4 << i));
+      up.forEach((rt, i) => by(rt, 4 << i));
+      L.uTexel.value.set(1 / w, 1 / h); E.uTexel.value.set(1 / w, 1 / h);
+      L.uAspect.value = w / h;
+      L.uTaps.value = taps;
+      F.uLens.value = taps ? 1 : 0;
+    },
+    remember(cam) { shot = cam.userData.shot; matrixOf(cam, last); was.setFromMatrixPosition(cam.matrixWorld); camera = cam; },
+    aim(cam, dt, { focus, aperture, keep }) {
+      matrixOf(cam, now);
+      at.setFromMatrixPosition(cam.matrixWorld);
+      // A cut is not a movement
+      const cut = cam !== camera || cam.userData.shot !== shot || at.distanceTo(was) > 9 || !(dt > 0);
+      optics.uPrev.value.copy(cut ? now : last);
+      optics.uInv.value.copy(now).invert();
+      optics.uNear.value = cam.near; optics.uFar.value = cam.far;
+      optics.uShutter.value = cut ? 0 : Math.min(SHUTTER / dt, 1.5);
+      optics.uFocus.value = focus; optics.uAperture.value = aperture; optics.uKeep.value = keep;
+      last.copy(now); was.copy(at); camera = cam; shot = cam.userData.shot;
+    },
+    render(world, cam) {
+      renderer.setRenderTarget(scene);
+      renderer.render(world, cam);
+      pass(lens, half);
+      let from = half;
+      down.forEach((rt, i) => {
+        D.tIn.value = from.texture; D.uTexel.value.set(1 / from.width, 1 / from.height); D.uFirst.value = i ? 0 : 1;
+        pass(shrink, rt);
+        from = rt;
+      });
+      for (let i = up.length - 1; i >= 0; i--) {
+        G.tIn.value = from.texture; G.uTexel.value.set(1 / from.width, 1 / from.height); G.uIn.value = i === up.length - 1 ? GLOW[i + 1] : 1;
+        G.tSame.value = down[i].texture; G.uSame.value = GLOW[i];
+        pass(grow, up[i]);
+        from = up[i];
+      }
+      F.tGlow.value = from.texture;
+      pass(final, done);
+      pass(smooth, null);
+    },
+  };
+}
