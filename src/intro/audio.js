@@ -1,9 +1,12 @@
-import { createScore } from './score.js';
+import { createMusic } from './music.js';
+import { real, HIT } from './pace.js';
 
-// All sound is synthesised in the browser: no files to download. Off until the visitor turns it on.
+const FILM = 0.8, AFTER = 0.3; // how loud the music is during the intro and after it
+
+// The music is a file; rain, thunder and webs are made in the browser. Off until the visitor turns it on.
 export function createAudio() {
-  let ctx, master, noise, rainGain, score;
-  let mode = null, zero = 0, bar = 0, next = 0;
+  let ctx, master, noise, rainGain, music;
+  let mode = null, zero = 0;
 
   function init() {
     ctx = new AudioContext();
@@ -14,7 +17,7 @@ export function createAudio() {
     limiter.ratio.value = 12;
     limiter.attack.value = 0.003;
     master.connect(limiter).connect(ctx.destination);
-    score = createScore(ctx, master);
+    music = createMusic(ctx, master);
     // Pause with the picture when the tab is hidden
     document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
     noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
@@ -101,11 +104,8 @@ export function createAudio() {
     snap: () => { burst('highpass', 5000, 1200, 0.5, 0.12); tone('triangle', 900, 90, 0.3, 0.25); },
     thunder: () => storm(1),
     wind: () => burst('bandpass', 350, 900, 0.5, 2, 0.4),
-    drone: () => tone('sine', 55, 82, 0.2, 2.4, 1.8),
     rush: () => burst('bandpass', 300, 2600, 0.6, 1.3, 0.7),
-    heart: () => { tone('sine', 62, 38, 0.9, 0.2); tone('sine', 56, 34, 0.7, 0.22, 0.005, 0.2); },
     whip: () => { burst('highpass', 1200, 7000, 0.7, 0.2, 0.08); tone('sawtooth', 1600, 120, 0.16, 0.2); },
-    hit: () => { tone('sine', 85, 30, 1, 2.6); burst('lowpass', 500, 60, 1, 1.4); },
   };
   let on = false;
   return {
@@ -130,36 +130,32 @@ export function createAudio() {
     thunder(near) {
       if (on) storm(near);
     },
-    // Called every frame: keeps the score locked to the film, then drifts once it ends
+    // Called every frame: keeps the music locked to the film, then lets it run on quietly
     follow(t, ended) {
       if (!on) {
-        if (mode) { score.stop(); mode = null; }
+        if (mode) { music.stop(); mode = null; }
         return;
       }
       const now = ctx.currentTime;
+      if (ctx.state !== 'running' || now < 0.05 || !music.ready) return; // still waking up or loading
       if (!ended) {
-        if (mode !== 'film' || Math.abs(now - zero - t) > 0.35) {
+        if (mode !== 'film' || Math.abs(now - zero - real(t)) > 0.25) {
+          zero = now - real(t);
+          music.play(real(t), FILM, mode ? 0.05 : 0.3);
           mode = 'film';
-          zero = now - t;
-          score.film(t);
         }
         return;
       }
-      if (mode !== 'drift') {
-        // Let the last chord ring if the film played through; cut it if it was skipped
-        const through = mode === 'film' && now - zero > t - 0.5;
-        if (!through) score.stop();
-        mode = 'drift';
-        bar = 0;
-        next = now + (through ? 3.5 : 0.3);
-      }
-      if (now >= next) {
-        score.drift(bar++);
-        next = now + 7;
-      }
+      if (mode === 'after') return;
+      // Played through: carry on from here. Skipped, or switched on later: come in on the big hit.
+      if (mode === 'film' && now - zero > real(t) - 0.5) music.settle(AFTER);
+      else music.play(HIT, AFTER, 0.4);
+      mode = 'after';
     },
     hush(quiet) {
-      if (ctx) rainGain.linearRampToValueAtTime(quiet ? 0.006 : 0.05, ctx.currentTime + 0.15);
+      if (!ctx) return;
+      rainGain.linearRampToValueAtTime(quiet ? 0.006 : 0.05, ctx.currentTime + 0.15);
+      music.dull(quiet);
     },
   };
 }

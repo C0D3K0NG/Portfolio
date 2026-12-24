@@ -1,6 +1,7 @@
 // The storm: rain that moves by real speeds, splashes, drifting sheets, and branching lightning.
 import * as THREE from 'three';
 import { seeded } from './util.js';
+import { real } from './pace.js';
 
 const BOX = 26;
 export function createRain(low, uFlash) {
@@ -162,7 +163,7 @@ const FILM = [[6.5, 101], [8.52, 104]];
 // Which strike is happening now: scripted ones in the film, then the storm rolls on by itself
 export function storm(t, clock) {
   if (t < 11.75) {
-    for (const [at, id] of FILM) if (t >= at && t < at + 1.6) return { id, power: strikeAt(t - at, id), near: id === 104 ? 1 : 0.75 };
+    for (const [at, id] of FILM) if (t >= at && t < at + 1.6) return { id, power: strikeAt(real(t) - real(at), id), near: id === 104 ? 1 : 0.75 };
     return { id: 0, power: 0, near: 0 };
   }
   const n = Math.floor(clock / 9), near = 0.2 + 0.8 * hash(n + 0.7);

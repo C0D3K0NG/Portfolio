@@ -15,7 +15,7 @@ export function createScreen() {
   const total = code.reduce((n, l) => n + l.length + 1, 0);
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
-  const x = canvas.getContext('2d');
+  const x = canvas.getContext('2d', { willReadFrequently: true }); // kept in main memory: far quicker to hand over each time
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -94,7 +94,7 @@ export function createScreen() {
     update(t) {
       // Bursts and pauses, like real typing; the last key lands with the thunder
       const k = clamp((t - 0.3) / 3.6);
-      const typed = Math.round(total * (0.42 + 0.58 * clamp(k + 0.018 * Math.sin(k * 31) * (1 - k))));
+      const typed = Math.ceil(total * (0.42 + 0.58 * clamp(k + 0.018 * Math.sin(k * 31) * (1 - k))) / 2) * 2; // two keys at a time
       const lines = t > 5.75 ? 3 : t > 5.5 ? 2 : t > 5.2 ? 1 : 0;
       const caret = k < 1 || Math.sin(t * 7) > 0;
       const now = typed + '|' + lines + '|' + (caret && !lines);

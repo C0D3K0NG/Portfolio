@@ -6,6 +6,7 @@ import { createHero, POSES } from './hero.js';
 import { createScreen } from './screen.js';
 import { strikeAt } from './weather.js';
 import { ramp, lerp, clamp } from './util.js';
+import { real } from './pace.js';
 
 const GLASS_Z = -1.5;
 
@@ -240,5 +241,5 @@ export function createRoom(low, env) {
 
 // Two quick strikes, the second one longer
 export function lightning(t) {
-  return Math.min(1.2, strikeAt(t - 3.93, 7));
+  return Math.min(1.2, strikeAt(real(t) - real(3.93), 7));
 }

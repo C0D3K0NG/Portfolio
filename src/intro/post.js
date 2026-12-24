@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
-const SHUTTER = 0.011; // seconds the virtual shutter stays open
+const SHUTTER = 0.005; // seconds the virtual shutter stays open
 const GLOW = [0.28, 0.42, 0.6, 0.64, 0.68, 0.4]; // how much each blur size adds, small to large
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
 // Depth of field and motion blur share these. Anything nearer than uKeep moves with the camera.
@@ -89,7 +89,7 @@ export function createPost(renderer) {
       vec3 c = vec3(S(vUv-off).r,S(vUv).g,S(vUv+off).b);
       if(uLens > .5){
         float z = texture2D(tDepth,vUv).r, d = dist(z);
-        float soft = smoothstep(.0005,.0016,max(blurAt(d),length(moved(vUv,z,d))*.6));
+        float soft = smoothstep(.0011,.003,max(blurAt(d),length(moved(vUv,z,d))*.5));
         if(soft > 0.) c = mix(c, vec3(texture2D(tHalf,vUv-off).r,texture2D(tHalf,vUv).g,texture2D(tHalf,vUv+off).b), soft);
       }
       c = max(c,0.)+texture2D(tGlow,vUv).rgb*.42;
@@ -122,8 +122,9 @@ export function createPost(renderer) {
         vec3 A = .5*(S(vUv-dir/6.)+S(vUv+dir/6.)), B = A*.5+.25*(S(vUv-dir*.5)+S(vUv+dir*.5));
         float l = Y(B); c = l < lo || l > hi ? A : B;
       }
+      c += clamp((Y(c)-(a+b+d+e)*.25)*.45,-.07,.07); // bring back fine detail
       float n = fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5;
-      gl_FragColor = vec4(c+n*.028,1.);
+      gl_FragColor = vec4(c+n*.02,1.);
     }`, { tIn: { value: done.texture }, uTexel: { value: new THREE.Vector2() }, uTime: { value: 0 } });
 
   const L = lens.material.uniforms, D = shrink.material.uniforms, G = grow.material.uniforms, F = final.material.uniforms, E = smooth.material.uniforms;

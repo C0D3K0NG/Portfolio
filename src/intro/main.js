@@ -6,6 +6,7 @@ import { createPost } from './post.js';
 import { createAudio } from './audio.js';
 import { createSkills } from './skills.js';
 import { ramp, clamp, lerp } from './util.js';
+import { slow } from './pace.js';
 
 const $ = (s) => document.querySelector(s);
 const root = document.documentElement;
@@ -114,9 +115,11 @@ if (renderer) start().catch((e) => {
 async function start() {
   requestAnimationFrame(drawLoader);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  // Quality steps: pixels per frame, extra edge samples, lens blur samples
-  const LEVELS = [[2.6e6, 4, 22], [2.1e6, 0, 14], [1.4e6, 0, 10], [0.95e6, 0, 8], [0.6e6, 0, 0]];
-  let level = low ? 2 : 0;
+  // Quality steps: pixels per frame, extra edge samples, lens blur samples.
+  // Effects go first and sharpness last: a crisp plain picture beats a soft fancy one.
+  const LEVELS = [[3.7e6, 4, 16], [2.1e6, 0, 10], [2.1e6, 0, 0], [1.4e6, 0, 0], [0.9e6, 0, 0]];
+  const CRISP = 2; // the last step at full sharpness
+  let level = low ? 3 : 0;
 
   mark('start');
   progress = 0.25;
@@ -161,40 +164,40 @@ async function start() {
   /* ---------- One clock drives every shot ---------- */
   let frozen = false, t = 0, time = 0, playing = false, last = 0, scroll = 0, finished = false;
   const cues = [
-    [3.9, 'thunder'], [4.5, 'wind'], [6.5, 'drone'], [8.5, 'rush'], [10.2, 'heart'], [10.8, 'heart'],
-    [11.2, 'whip'], [12.05, 'hit'],
+    [3.9, 'thunder'], [4.5, 'wind'], [8.5, 'rush'], [11.2, 'whip'],
   ];
 
   // Where each shot focuses, how shallow it is, and what moves along with the camera
   function focusPull() {
-    if (craft) return { focus: city.subject, aperture: 0.045, keep: 0 };
-    if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.032, keep: 0 };
-    if (t < CUT) return { focus: room.subject, aperture: lerp(0.032, 0.012, ramp(t, 4.95, 5.95)), keep: 0 };
+    if (craft) return { focus: city.subject, aperture: 0.016, keep: 0 };
+    if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.014, keep: 0 };
+    if (t < CUT) return { focus: room.subject, aperture: lerp(0.014, 0.004, ramp(t, 4.95, 5.95)), keep: 0 };
     // In the air, stay on him: the city streaks past while he holds still
-    if (t < TITLE) return { focus: city.subject, aperture: 0.021 * (1 - ramp(t, 11.18, 11.3)), keep: city.camera.userData.shot > 1 ? city.subject + 1.3 : 0 };
-    // Ease from the skyline onto him as the ride begins
-    return { focus: lerp(90, 6.2, ramp(scroll, 0.01, 0.08)), aperture: lerp(0.03, 0.017, ramp(scroll, 0.01, 0.08)), keep: 7.6 };
+    if (t < TITLE) return { focus: city.subject, aperture: 0.003 * (1 - ramp(t, 11.18, 11.3)), keep: city.camera.userData.shot > 1 ? city.subject + 1.3 : 0 };
+    return { focus: 6.2, aperture: 0, keep: 7.6 }; // the whole city stays sharp
   }
 
+  let black = 0;
   function render(dt = 0) {
     const inRoom = t < CUT;
     const shot = inRoom ? room : city;
     if (craft) { craft.dt = reduced ? 0 : dt; skills.aim(craft.p, craft.dt); }
     shot.update(t, time, scroll, craft);
     if (craft) skills.place(craft.dt, time);
+    if (black === 1) return; // unseen frames would only pile up and then stall the picture
     // Lift exposure while the city is only visible through the letters
     renderer.toneMappingExposure = inRoom ? 1.25 : t < TITLE ? 1.25 : lerp(4.2, 1.3, ramp(t, 13.1, 14.3));
     if (post) {
       post.aim(shot.camera, dt, focusPull());
       post.grain.value = time;
       post.grade.uExposure.value = renderer.toneMappingExposure;
-      post.grade.uSplit.value = craft ? 0.002 : t > 9.1 && t < 10 ? 0.026 : 0.01; // fine threads would show it as tinting
+      post.grade.uSplit.value = craft ? 0.002 : t > 9.1 && t < 10 ? 0.014 : 0.003; // fine threads would show it as tinting
       post.render(shot.scene, shot.camera);
     } else renderer.render(shot.scene, shot.camera);
   }
 
   function overlays() {
-    let black = 1 - ramp(t, 0.5, 1.6);
+    black = 1 - ramp(t, 0.5, 1.6);
     if (t > 4.36 && t < 4.78) black = 1;
     if (t >= 4.78 && t < 5.1) black = 1 - ramp(t, 4.78, 5.1);
     if (t >= TITLE && t < 12.05) black = 1;
@@ -225,6 +228,7 @@ async function start() {
     root.classList.add('ready');
   }
   function play(from) {
+    audio.hush(false);
     scrollTo(0, 0);
     scroll = 0;
     t = from;
@@ -238,20 +242,20 @@ async function start() {
 
   // Step quality down if a device cannot hold a smooth rate. If a step brings no gain,
   // the rate is capped elsewhere, so go back up and look again later.
-  let sum = 0, frames = 0, tried = 0, rest = 0;
+  let tried = 0, rest = 1.5; // the first moments are always uneven
+  const recent = [];
   function watch(dt) {
     if (dt > 0.25) return;
     if ((rest -= dt) > 0) return;
-    sum += dt;
-    if (++frames < 30) return;
-    const avg = sum / frames;
-    sum = frames = 0;
+    if (recent.push(dt) < 45) return;
+    const avg = recent.sort((a, b) => a - b)[22]; // the middle one, so a single hiccup costs nothing
+    recent.length = 0;
     if (tried && avg > tried * 0.92) {
       level--;
       tried = 0;
       rest = 12;
       resize();
-    } else if (avg > 1 / 50 && level < LEVELS.length - 1) {
+    } else if (avg > (level < CRISP ? 1 / 50 : 1 / 34) && level < LEVELS.length - 1) {
       tried = avg;
       level++;
       rest = 0.2;
@@ -269,7 +273,7 @@ async function start() {
     if (!reduced) time += dt;
     if (playing) {
       const before = t;
-      t += dt;
+      t += Math.min(raw, 0.12) / slow(t); // keeps to the music even if a frame comes late
       for (const [at, name] of cues) if (before < at && t >= at) audio.play(name);
       if (before < 9.95 && t >= 9.95) audio.hush(true);
       if (before < 11.3 && t >= 11.3) audio.hush(false);
@@ -339,13 +343,13 @@ async function start() {
     t = keep;
     return +best.toFixed(2);
   };
-  // The best level is only for chips with plenty to spare; below it, take the sharpest that holds 60 a second
+  // The best level is only for chips with plenty to spare. This quick test may drop effects but never
+  // sharpness: a busy moment while loading can fool it. Only real playback can do that.
   probe(3, 4); // wakes a sleeping graphics chip, which would otherwise look slow
-  while (level < LEVELS.length - 1) {
+  while (level < CRISP) {
     const cost = Math.max(probe(3, 8), probe(7.5, 8));
     if (cost < (level ? 15 : 6.5)) break;
-    // Far too slow for the next step as well: skip it
-    level = Math.min(level + (level && cost > 30 ? 2 : 1), LEVELS.length - 1);
+    level++;
     resize();
     await wait(16);
   }

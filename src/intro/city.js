@@ -6,6 +6,7 @@ import { createRain, createBolts, storm } from './weather.js';
 import { createThread, createSplat } from './thread.js';
 import { createWeb, createWebShot } from './web.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
+import { paced } from './pace.js';
 
 const TOP = 120;
 const LEAP = 8.5; // his feet leave the ledge
@@ -395,7 +396,7 @@ export function createCity(low, env) {
       web.group.visible = false;
 
       const fall = integrate(FALL, t);
-      const slowTime = riding ? time : integrate(RAIN, Math.max(t, 0));
+      const slowTime = riding ? time : paced(RAIN, Math.max(t, 0));
 
       if (!riding) {
         // Wind up, spring, tuck over the top, tip into the dive
