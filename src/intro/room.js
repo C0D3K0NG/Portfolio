@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createHero, POSES } from './hero.js';
+import { createScreen } from './screen.js';
 import { strikeAt } from './weather.js';
 import { ramp, lerp, clamp } from './util.js';
 
@@ -101,14 +102,14 @@ export function createRoom(low, env) {
   const desk = mat('#4a2f1c', 0.5);
   box(1.9, 0.05, 0.75, desk, 0, 0.74, -0.72);
   for (const x of [-0.88, 0.88]) box(0.05, 0.74, 0.65, desk, x, 0.37, -0.72);
-  const screenTex = codeTexture();
+  const editor = createScreen();
   const monitor = new THREE.Group();
   monitor.position.set(-0.24, 1.08, -0.9);
   monitor.rotation.y = 0.16;
   scene.add(monitor);
   box(0.8, 0.48, 0.035, frame, 0, 0, 0, monitor);
   box(0.05, 0.3, 0.04, frame, 0, -0.25, -0.03, monitor);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.44), new THREE.MeshBasicMaterial({ map: screenTex }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.44), new THREE.MeshBasicMaterial({ map: editor.texture }));
   screen.position.z = 0.02;
   monitor.add(screen);
   box(0.44, 0.02, 0.14, frame, 0, 0.775, -0.5);
@@ -172,14 +173,27 @@ export function createRoom(low, env) {
   spill.position.set(0.62, 1.1, -0.7);
   scene.add(ambient, glow, sky, lamp, lamp.target, spill);
 
+  const eye = new THREE.Vector3(), aim = new THREE.Vector3();
   return {
     scene, camera,
+    subject: 3, // distance from lens to whatever is in focus
     update(t, time) {
       const flash = lightning(t);
       const gone = t > 4.5;
       const push = ramp(t, 0.6, 6.6);
       camera.position.set(lerp(1.75, 1.25, push), lerp(1.62, 1.42, push), lerp(3.5, 2.25, push));
-      camera.lookAt(lerp(0.1, 0.16, push), 1.25, -1.5);
+      aim.set(lerp(0.1, 0.16, push), 1.25, -1.5);
+      // He has gone: move in on the screen he left running
+      const close = ramp(t, 4.95, 5.95);
+      if (close > 0) {
+        const d = (camera.aspect < 1 ? 1.62 : 1.24) - 0.06 * ramp(t, 5.9, 6.6);
+        eye.set(monitor.position.x + 0.2 * d, monitor.position.y + 0.12, monitor.position.z + 0.98 * d);
+        camera.position.lerp(eye, close);
+        aim.lerp(monitor.position, close);
+      }
+      camera.lookAt(aim);
+      this.subject = lerp(3, camera.position.distanceTo(monitor.position), close);
+      editor.update(t);
 
       uniforms.uTime.value = time;
       uniforms.uFlash.value = flash;
@@ -227,25 +241,4 @@ export function createRoom(low, env) {
 // Two quick strikes, the second one longer
 export function lightning(t) {
   return Math.min(1.2, strikeAt(t - 3.93, 7));
-}
-
-function codeTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 296;
-  const x = c.getContext('2d');
-  x.fillStyle = '#0a1220';
-  x.fillRect(0, 0, 512, 296);
-  const colors = ['#7fa8e8', '#c9d8f0', '#ffa630', '#5b7196'];
-  for (let i = 0; i < 17; i++) {
-    let px = 24 + [0, 1, 2, 2, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2, 2, 1, 0][i] * 22;
-    for (let w = 0; w < 2 + ((i * 7) % 4); w++) {
-      const len = 22 + ((i * 37 + w * 53) % 62);
-      x.fillStyle = colors[(i * 3 + w * 5) % 7 === 0 ? 2 : (i + w) % 2 ? 0 : (i + w) % 4 ? 3 : 1];
-      x.fillRect(px, 18 + i * 16, len, 6);
-      px += len + 9;
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
