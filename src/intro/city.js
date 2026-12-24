@@ -329,7 +329,9 @@ export function createCity(low, env) {
     hero.setGlow(2.4 + (line ? 1.6 : 0));
 
     if (line) {
-      a.copy(hero.joints[line.side > 0 ? 'haL' : 'haR']).applyQuaternion(hero.group.quaternion).add(p);
+      // Fired from the wrist, then held in the closed fist
+      const which = line.side > 0 ? 'L' : 'R';
+      a.lerpVectors(hero.joints['ha' + which], hero.joints['grip' + which], ramp(now, line.caught - 0.08, line.caught + 0.12)).applyQuaternion(hero.group.quaternion).add(p);
       const out = clamp((now - line.fired) / (line.caught - line.fired)), since = now - line.caught;
       b.lerpVectors(a, line.a, 1 - (1 - out) ** 2);
       stretch(thread, a, b, 0.014);
@@ -340,7 +342,7 @@ export function createCity(low, env) {
     }
     if (f.loose) {
       // Let go: the line swings back to the wall under its own weight and burns out
-      const age = now - f.loose.end, L = f.loose.off.distanceTo(f.loose.a), drop = ramp(age, 0, 1.3);
+      const age = now - f.loose.end, L = f.loose.off.distanceTo(f.loose.a) - 1 /* it ended in his raised hand */, drop = ramp(age, 0, 1.3);
       a.subVectors(f.loose.off, f.loose.a).normalize().lerp(b.set(0, -1, 0), drop).normalize().multiplyScalar(L * (1 - 0.15 * drop)).add(f.loose.a);
       stretch(loose, f.loose.a, a, 0.011);
       loose.material.uniforms.uSag.value = 3.2 * Math.sin(drop * Math.PI * 0.8);

@@ -8,8 +8,9 @@ import { lerp } from './util.js';
 
 // Joint targets in metres, facing +z. Missing right-side joints mirror the left.
 // point: 0 keeps the feet flat, 1 points the toes.
-// ro: forearm roll (+ turns the palm up), ex: wrist bent back, cu: middle two fingers folded in.
-const HANDS = ['roL', 'roR', 'exL', 'exR', 'cuL', 'cuR'];
+// ro: forearm roll (+ turns the palm up), ex: wrist bent back, cu: middle two fingers folded in,
+// fi: the whole hand closed into a fist.
+const HANDS = ['roL', 'roR', 'exL', 'exR', 'cuL', 'cuR', 'fiL', 'fiR'];
 const pose = (p) => {
   for (const j of ['el', 'ha', 'kn', 'ft']) p[j + 'R'] ??= [-p[j + 'L'][0], p[j + 'L'][1], p[j + 'L'][2]];
   for (const h of HANDS) p[h] ??= 0;
@@ -18,7 +19,7 @@ const pose = (p) => {
 const flip = (p) => {
   const o = { ...p };
   for (const j of ['el', 'ha', 'kn', 'ft']) for (const [a, b] of ['LR', 'RL']) o[j + a] = [-p[j + b][0], p[j + b][1], p[j + b][2]];
-  for (const h of ['ro', 'ex', 'cu']) for (const [a, b] of ['LR', 'RL']) o[h + a] = p[h + b];
+  for (const h of ['ro', 'ex', 'cu', 'fi']) for (const [a, b] of ['LR', 'RL']) o[h + a] = p[h + b];
   return o;
 };
 export const POSES = {
@@ -80,13 +81,15 @@ export const POSES = {
   // In the swing the body hangs below the line; +y runs up the rope
   hang: pose({
     pelvis: [0, 0, 0], chest: [-0.01, 0.27, 0.05], neck: [-0.01, 0.52, 0.09], pitch: 0.1, point: 1,
-    elL: [0.42, 0.34, 0.1], haL: [0.46, 0.3, 0.36], elR: [-0.2, 0.74, 0.1], haR: [-0.05, 0.99, 0.12],
+    elL: [0.42, 0.34, 0.1], haL: [0.46, 0.3, 0.36], elR: [-0.2, 0.74, 0.1], haR: [-0.1, 1.04, 0.12],
     knL: [0.24, -0.26, 0.32], ftL: [0.1, -0.5, 0.02], knR: [-0.16, -0.38, 0.12], ftR: [-0.13, -0.7, -0.16],
+    fiR: 1, fiL: 0.3,
   }),
   drive: pose({
     pelvis: [0, 0, 0], chest: [-0.01, 0.27, -0.04], neck: [-0.01, 0.53, -0.05], pitch: -0.05, point: 1,
-    elL: [0.34, 0.38, 0.2], haL: [0.34, 0.36, 0.48], elR: [-0.2, 0.74, 0.02], haR: [-0.05, 0.99, 0.02],
+    elL: [0.34, 0.38, 0.2], haL: [0.34, 0.36, 0.48], elR: [-0.2, 0.74, 0.02], haR: [-0.1, 1.04, 0.02],
     knL: [0.3, -0.1, 0.36], ftL: [0.06, -0.34, 0.2], knR: [-0.22, -0.24, 0.34], ftR: [-0.12, -0.56, 0.16],
+    fiR: 1, fiL: 0.3,
   }),
   soar: pose({
     pelvis: [0, 0, 0], chest: [0, 0.2, 0.18], neck: [0, 0.38, 0.36], pitch: 0.15, point: 1,
@@ -102,6 +105,7 @@ export const POSES = {
     pelvis: [0, 0, 0], chest: [0, 0.25, 0.1], neck: [0, 0.47, 0.22], pitch: -0.15, point: 1,
     elL: [0.44, 0.3, -0.1], haL: [0.6, 0.14, -0.26], elR: [-0.3, 0.64, 0.24], haR: [-0.3, 0.84, 0.42],
     knL: [0.15, -0.3, 0.28], ftL: [0.16, -0.62, 0.02], knR: [-0.14, -0.38, -0.02], ftR: [-0.15, -0.68, -0.32],
+    exR: 0.4, cuR: 1, fiL: 0.2,
   }),
 };
 for (const n of ['hang', 'drive', 'cast']) POSES[n + 'L'] = flip(POSES[n]);
@@ -124,7 +128,13 @@ const HAND = {};
 for (const s of ['L', 'R']) {
   const u = V().subVectors(restV['ha' + s], restV['el' + s]).normalize(), m = s === 'L' ? 1 : -1;
   const back = new THREE.Vector3(-u.y * m, u.x * m, 0); // back of the hand; the thumb points to +z
-  HAND[s] = { u, back, m };
+  const point = (o, b, z) => V().addScaledVector(u, o).addScaledVector(back, b).add({ x: 0, y: 0, z });
+  HAND[s] = { u, back, m, grip: point(0.085, -0.03, 0) };
+  restV['t1' + s] = point(0.02, -0.006, 0.033).add(restV['ha' + s]);
+  restV['t2' + s] = point(0.066, -0.017, 0.06).add(restV['ha' + s]);
+  // A closed thumb lies across the front of the curled fingers
+  const line = (a, b) => V().subVectors(b, a).normalize(), T1 = point(0.02, -0.006, 0.033), T2 = point(0.066, -0.017, 0.06);
+  HAND[s].thumb = [Q().setFromUnitVectors(line(T1, T2), point(0.055, -0.045, -0.002).normalize()), Q().setFromUnitVectors(point(0.032, -0.011, -0.002).normalize(), point(0.012, -0.006, -0.03).normalize())];
   restV['k1' + s] = restV['ha' + s].clone().addScaledVector(u, 0.083);
   restV['k2' + s] = restV['ha' + s].clone().addScaledVector(u, 0.121).addScaledVector(back, -0.004);
 }
@@ -133,12 +143,18 @@ const SKIN = BONES.flatMap((b) => {
   if (!split) return [b];
   const mid = b.a.map((v, i) => (v + b.b[i]) / 2);
   return [{ ...b, b: mid }, { ...b, name: split + b.side, a: mid }];
-}).concat(['L', 'R'].flatMap((s) => [{ name: 'k1' + s, from: 'k1' + s, side: s }, { name: 'k2' + s, from: 'k2' + s, side: s }]));
+}).concat(['L', 'R'].flatMap((s) => [{ name: 'k1' + s, from: 'k1' + s, side: s }, { name: 'k2' + s, from: 'k2' + s, side: s },
+  { name: 'f1' + s, from: 'k1' + s, side: s }, { name: 'f2' + s, from: 'k2' + s, side: s }, { name: 't1' + s, from: 't1' + s, side: s }, { name: 't2' + s, from: 't2' + s, side: s }]));
 
 /* ---------- Loading and skinning ---------- */
 // Order set by scripts/hero.py
 const [, HOOD, MANTLE, , , FACE, EYES, GOLD, GEM, , , LINING, TRINKETS, POUCHES] = Array(14).keys();
 let body, maps;
+// Distance from a point to a segment, all in hand space
+const near = (a, b, ...p) => {
+  const d = b.map((v, i) => v - a[i]), e = p.map((v, i) => v - a[i]), k = Math.min(1, Math.max(0, (d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
+  return Math.hypot(e[0] - d[0] * k, e[1] - d[1] * k, e[2] - d[2] * k);
+};
 export async function loadHero(base) {
   const tex = new THREE.TextureLoader();
   const [res, normal, ao] = await Promise.all([fetch(base + 'hero.bin'), tex.loadAsync(base + 'hero-normal.webp'), tex.loadAsync(base + 'hero-ao.webp')]);
@@ -161,9 +177,23 @@ export async function loadHero(base) {
     // Middle and ring fingers: a gap either side separates them from the others
     const s = x > 0 ? 'L' : 'R', h = HAND[s], wr = restV['ha' + s];
     const o = (x - wr.x) * h.u.x + (y - wr.y) * h.u.y;
-    if (o > 0.07 && o < 0.2 && Math.abs(z - wr.z) < 0.0232 && Math.abs((x - wr.x) * h.back.x + (y - wr.y) * h.back.y) < 0.045) {
+    const deep = (x - wr.x) * h.back.x + (y - wr.y) * h.back.y, across = z - wr.z;
+    // Thumb: whatever lies nearer to it than to the index finger
+    if (o > 0.015 && o < 0.13 && Math.abs(deep) < 0.05 && across > 0.02) {
+      const th = Math.min(near([0.02, -0.006, 0.033], [0.066, -0.017, 0.06], o, deep, across), near([0.066, -0.017, 0.06], [0.098, -0.028, 0.058], o, deep, across)) / 0.0125;
+      const ix = near([0.075, 0.002, 0.0345], [0.111, -0.005, 0.038], o, deep, across) / 0.0092;
+      const on = th < ix ? smooth(-th, -1.9, -1.15) * smooth(across - 0.4 * (o - 0.02), 0.022, 0.04) * smooth(o, 0.02, 0.045) : 0;
+      if (on > 0.02) {
+        const a = Math.round(255 * on), c = Math.round(a * smooth(o, 0.058, 0.074));
+        si.set([index['hand' + s], index['t1' + s], index['t2' + s], 0], i * 4);
+        sw.set([255 - a, a - c, c, 0], i * 4);
+        continue;
+      }
+    }
+    if (o > 0.07 && o < 0.2 && Math.abs(deep) < 0.045) {
+      const f = Math.abs(across) < 0.0232 ? 'k' : 'f'; // middle two, or index and little
       const a = Math.round(255 * smooth(o, 0.072, 0.092)), c = Math.round(a * smooth(o, 0.113, 0.129));
-      si.set([index['hand' + s], index['k1' + s], index['k2' + s], 0], i * 4);
+      si.set([index['hand' + s], index[f + '1' + s], index[f + '2' + s], 0], i * 4);
       sw.set([255 - a, a - c, c, 0], i * 4);
       continue;
     }
@@ -312,7 +342,7 @@ function clothMaterial(u, kind, count = 1) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.88,.5,soak),.32,metal);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <normal_fragment_maps>', 'normal = bumped(normal,-vViewPosition,bump*.0011);')
-      .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*.22')}\noutgoingLight = min(outgoingLight,vec3(2.2));\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*.22')}\noutgoingLight *= min(1.,.55/max(max(outgoingLight.r,outgoingLight.g),max(outgoingLight.b,.001)));\n#include <opaque_fragment>`);
   };
   return m;
 }
@@ -409,11 +439,11 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
   }
 
   const T = Object.fromEntries(JOINTS.map((k) => [k, V()]));
-  const joints = { haR: V(), haL: V(), neck: V(), web: V() }; // web: inside of the right wrist
+  const joints = { haR: V(), haL: V(), neck: V(), web: V(), gripL: V(), gripR: V() }; // web: inside of the right wrist
   const pole = V(), up = V(), full = Q(), roll = Q(), H = {}, thumb = new THREE.Vector3(0, 0, 1);
   const right = new THREE.Vector3(1, 0, 0), sh = V(), el = V(), ha = V(), tmp = V(), e = new THREE.Euler();
   const place = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
-  const PARTS = ['upper', 'fore', 'hand', 'thigh', 'shin', 'foot', 'arm', 'wrist', 'k1', 'k2'];
+  const PARTS = ['upper', 'fore', 'hand', 'thigh', 'shin', 'foot', 'arm', 'wrist', 'k1', 'k2', 'f1', 'f2', 't1', 't2'];
 
   return {
     group, joints,
@@ -432,7 +462,7 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
       B.head.quaternion.setFromEuler(e.set(pitch, 0, 0));
       joints.neck.copy(B.head.position);
       ['L', 'R'].forEach((s, n) => {
-        const [ua, fa, hd, th, sn, fo, ar, wr, k1, k2] = PARTS.map((x) => B[x + s]);
+        const [ua, fa, hd, th, sn, fo, ar, wr, k1, k2, f1, f2, t1, t2] = PARTS.map((x) => B[x + s]);
         sh.subVectors(restV['sh' + s], restV.chest).applyQuaternion(B.chest.quaternion).add(B.chest.position);
         // The shoulder blade follows an arm raised overhead
         up.set(0, 1, 0).applyQuaternion(B.chest.quaternion);
@@ -452,10 +482,19 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
         twist(fa.quaternion, 0.2);
         twist(wr.quaternion, 0.8); wr.position.copy(el);
         twist(hd.quaternion, 1).multiply(roll.setFromAxisAngle(thumb, m * H['ex' + s]));
-        k1.position.subVectors(restV['k1' + s], restV['ha' + s]).applyQuaternion(hd.quaternion).add(ha);
-        k1.quaternion.copy(hd.quaternion).multiply(roll.setFromAxisAngle(thumb, -m * 1.25 * H['cu' + s]));
-        k2.position.subVectors(restV['k2' + s], restV['k1' + s]).applyQuaternion(k1.quaternion).add(k1.position);
-        k2.quaternion.copy(k1.quaternion).multiply(roll.setFromAxisAngle(thumb, -m * 1.45 * H['cu' + s]));
+        const fist = H['fi' + s], cu = H['cu' + s];
+        const child = (b, name, parent, from) => b.position.subVectors(restV[name + s], restV[from + s]).applyQuaternion(parent.quaternion).add(parent === hd ? ha : parent.position);
+        for (const [one, two, fold] of [[k1, k2, Math.max(fist, cu * 0.88)], [f1, f2, fist]]) {
+          child(one, 'k1', hd, 'ha');
+          one.quaternion.copy(hd.quaternion).multiply(roll.setFromAxisAngle(thumb, -m * 1.42 * fold));
+          child(two, 'k2', one, 'k1');
+          two.quaternion.copy(one.quaternion).multiply(roll.setFromAxisAngle(thumb, -m * 1.65 * fold));
+        }
+        child(t1, 't1', hd, 'ha');
+        t1.quaternion.copy(hd.quaternion).multiply(roll.identity().slerp(HAND[s].thumb[0], fist));
+        child(t2, 't2', t1, 't1');
+        t2.quaternion.copy(t1.quaternion).multiply(roll.identity().slerp(HAND[s].thumb[1], fist));
+        joints['grip' + s].copy(HAND[s].grip).applyQuaternion(hd.quaternion).add(ha);
         if (s === 'R') joints.web.copy(back).multiplyScalar(-0.034).applyQuaternion(wr.quaternion).add(ha);
         joints['ha' + s].copy(ha);
         sh.subVectors(restV['hip' + s], restV.pelvis).applyQuaternion(B.pelvis.quaternion).add(T.pelvis);
