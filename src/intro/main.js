@@ -32,6 +32,7 @@ const store = {
 const CUT = 6.45; // room to rooftop
 const TITLE = 11.6; // cut to black before the name
 const END = 14.8;
+const FOLLOW = 17; // how closely the picture follows the scroll. Much lower is a pretty glide that feels like lag
 const audio = createAudio();
 
 // The buttons are on screen from the first moment, so they must work while loading too
@@ -252,7 +253,7 @@ async function start() {
     return { focus: 6.2, aperture: 0, keep: 7.6 }; // the whole city stays sharp
   }
 
-  let black = 0;
+  let black = 0, settled = 0;
   function render(dt = 0) {
     const inRoom = t < CUT;
     const shot = inRoom ? room : city;
@@ -293,6 +294,10 @@ async function start() {
     el.title.style.opacity = ramp(t, 13.2, 14.3) * (1 - leave);
     el.title.style.transform = `scale(${1 + leave * 0.12 + Math.min(t - 12.05, 2.3) * 0.012})`;
     el.title.style.visibility = t > 13.1 && leave < 1 ? 'visible' : 'hidden';
+    // Big letters with a soft shadow are slow to paint, so while they move they are one finished picture.
+    // Once the film ends they are painted afresh at their resting size, to be perfectly sharp
+    settled = finished ? settled + 1 : 0;
+    el.title.style.willChange = settled > 0 && settled < 4 && !leave ? 'auto' : 'transform, opacity';
   }
 
   function finish() {
@@ -410,7 +415,7 @@ async function start() {
     if (finished) {
       const target = clamp(scrollY / (innerHeight * 3.4));
       const from = scroll * city.flight.length;
-      scroll = reduced ? 0 : scroll + (target - scroll) * (1 - Math.exp(-dt * 7));
+      scroll = reduced ? 0 : scroll + (target - scroll) * (1 - Math.exp(-dt * FOLLOW));
       // Swinging forward past the moment a line leaves his wrist, while he can be seen
       const now = scroll * city.flight.length;
       if (now > from && scrollY < innerHeight * 4.3) {
@@ -422,7 +427,7 @@ async function start() {
         // Scroll through the skills web; before 0 it is still sliding into view
         const p = reduced ? 1 : clamp((scrollY - craftTop) / craftRun, -1, 1), old = craft?.p;
         craft ??= { p, active: skills.active, nudge: skills.nudge };
-        craft.p = reduced ? 1 : craft.p + (p - craft.p) * (1 - Math.exp(-dt * 7));
+        craft.p = reduced ? 1 : craft.p + (p - craft.p) * (1 - Math.exp(-dt * FOLLOW));
         if (old < 0.1 && craft.p >= 0.1) audio.web('skills', 0.4);
         scroll = 1;
       } else craft = null;
@@ -510,6 +515,9 @@ async function start() {
   before = level;
   if (mode === 'on') await smooth(true);
   else if (mode === 'auto' && level === plainest && Math.max(probe(3, 4), probe(7.5, 4)) > 15) await smooth(true); // no room to spare for 60 a second
+  // Draw the first swing once, and the light materials in every scene, so neither hitches when first seen
+  for (const s of easy.value ? [2, 8, END] : [END]) { t = s; scroll = s === END ? 0.3 : 0; render(); await wait(16); }
+  scroll = 0;
   time = 0;
   mark('probed');
   t = 0;

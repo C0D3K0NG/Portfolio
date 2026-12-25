@@ -126,15 +126,22 @@ export function createWeb(low) {
   const N = nodes.length, D = new Float32Array(N * 3), S = new Float32Array(N * 3), F = new Float32Array(N * 3);
   const links = [];
   for (let i = 0; i < SPOKES; i++) for (let j = 0; j < RINGS; j++) links.push([id(i, j), id(i, j - 1), j ? 1 : 0.35], [id(i, j), id(i + 1, j), 0.7]);
+  // Flat lists: these are walked thousands of times a second
+  const LA = Uint16Array.from(links, (l) => l[0] * 3), LB = Uint16Array.from(links, (l) => l[1] * 3), LK = Float32Array.from(links, (l) => l[2] * 780);
+  const HOLD = Float32Array.from({ length: N * 3 }, (_, k) => (nodes[(k / 3) | 0].r > 0.97 ? 420 : 34));
+  const PX = Float32Array.from(pts, (p) => p.x), PY = Float32Array.from(pts, (p) => p.y), PM = Float32Array.from(pts, (p) => p.m);
+  const PA = Uint16Array.from(pts, (p) => p.a * 3), PB = Uint16Array.from(pts, (p) => p.b * 3), PH = Float32Array.from(pts, (p) => (p.hold ? 1 : 0));
   let carry = 0;
   function settle(dt, time) {
     carry = Math.min(carry + dt, 0.05);
     while (carry >= STEP) {
       carry -= STEP;
-      for (let n = 0; n < N; n++) for (let c = 0; c < 3; c++) F[n * 3 + c] = -(nodes[n].r > 0.97 ? 420 : 34) * D[n * 3 + c];
-      for (const [p, q, k] of links) for (let c = 0; c < 3; c++) {
-        const f = (D[q * 3 + c] - D[p * 3 + c]) * 780 * k;
-        F[p * 3 + c] += f; F[q * 3 + c] -= f;
+      for (let k = 0; k < N * 3; k++) F[k] = -HOLD[k] * D[k];
+      for (let l = 0; l < LA.length; l++) {
+        const p = LA[l], q = LB[l], k = LK[l];
+        const x = (D[q] - D[p]) * k, y = (D[q + 1] - D[p + 1]) * k, z = (D[q + 2] - D[p + 2]) * k;
+        F[p] += x; F[p + 1] += y; F[p + 2] += z;
+        F[q] -= x; F[q + 1] -= y; F[q + 2] -= z;
       }
       const slow = Math.exp(-2.1 * STEP);
       for (let n = 0; n < N; n++) {
@@ -186,11 +193,11 @@ export function createWeb(low) {
       u.uPix.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, innerHeight);
       veil.material.opacity = 0.62 * ramp(grow, 0, 0.5);
       const { x: sx, y: sy } = u.uSize.value, P = pos.array;
-      for (let i = 0, k = 0; i < pts.length; i++, k += 3) {
-        const { x, y, a, b, m, hold } = pts[i], A = a * 3, B = b * 3;
-        P[k] = x * sx + (hold ? D[A] + (D[B] - D[A]) * m : 0);
-        P[k + 1] = y * sy + (hold ? D[A + 1] + (D[B + 1] - D[A + 1]) * m : 0);
-        P[k + 2] = hold ? D[A + 2] + (D[B + 2] - D[A + 2]) * m : 0;
+      for (let i = 0, k = 0; i < PX.length; i++, k += 3) {
+        const A = PA[i], B = PB[i], m = PM[i], on = PH[i];
+        P[k] = PX[i] * sx + (D[A] + (D[B] - D[A]) * m) * on;
+        P[k + 1] = PY[i] * sy + (D[A + 1] + (D[B + 1] - D[A + 1]) * m) * on;
+        P[k + 2] = (D[A + 2] + (D[B + 2] - D[A + 2]) * m) * on;
       }
       pos.needsUpdate = true;
       hung.forEach((n, i) => {
@@ -265,7 +272,7 @@ export function createWebShot(web, { camera, hero, thread, loose, key, pos, look
     }
 
     web.group.visible = p > -0.05;
-    web.update(clamp((p - HIT) / (SPUN - HIT)), dt, time, camera, active);
+    if (web.group.visible || web.grow > 0) web.update(clamp((p - HIT) / (SPUN - HIT)), dt, time, camera, active); // unseen, it can rest
 
     // Over his shoulder at first, then back to take in the whole web
     const back = ramp(p, 0.02, 0.32);
