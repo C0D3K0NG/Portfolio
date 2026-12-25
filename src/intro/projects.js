@@ -58,14 +58,18 @@ const FACE = [
   'M47 59C40 58 37 52 37 46 43 48 47 52 47 59Z', 'M53 59C60 58 63 52 63 46 57 48 53 52 53 59Z',
   'M29 74C36 84 43 88 50 89 57 88 64 84 71 74',
 ];
+// What was already on the board: his city, a moon, and a web in the corner
+const CITY = 'M0 100V62H9V40H20V54H27V22H33V10H35V22H41V68H50V46H63V74H70V30H74L79 20 84 30H88V58H100V100';
+const MOON = 'M50 0C22 0 0 22 0 50 0 78 22 100 50 100 78 100 100 78 100 50 100 22 78 0 50 0';
+const CORNER = ['M100 0L0 14', 'M100 0L20 62', 'M100 0L82 100', 'M70 4C70 18 72 24 76 19 78 30 84 34 95 31', 'M42 8C40 34 46 46 52 38 56 58 72 68 91 58', 'M14 12C8 48 18 64 28 56 36 86 62 100 86 84'];
 const touch = matchMedia('(pointer: coarse)').matches;
-const MINE = '#ff4657', THEIRS = '#5b8dff';
+const MINE = '#ff4657', THEIRS = '#5b8dff', GOLD = '#ffc25e', FAINT = '#4a669f';
 
 function board(root) {
   const canvas = root.querySelector('canvas'), x = canvas.getContext('2d');
   const say = root.querySelector('.say'), wipe = root.querySelector('.run'), may = root.querySelector('.may'), draw = root.querySelector('.draw');
   const tags = { me: root.querySelector('.tag.me'), them: root.querySelector('.tag.them') };
-  let W = 1, H = 1, strokes = [], mine = null, live = false, queued = false, turn = 0;
+  let W = 1, H = 1, strokes = [], mine = null, live = false, queued = false, turn = 0, wiped = false;
 
   const paint = () => {
     queued = false;
@@ -88,6 +92,7 @@ function board(root) {
     W = canvas.clientWidth; H = canvas.clientHeight;
     canvas.width = W * r; canvas.height = H * r;
     x.setTransform(r, 0, 0, r, 0, 0);
+    if (!strokes.length || strokes.every((s) => s.old)) { strokes = []; if (!wiped) before(); } // until someone draws, it fits the new size
     paint();
   }).observe(canvas);
 
@@ -97,6 +102,19 @@ function board(root) {
     p.setAttribute('d', d);
     const long = p.getTotalLength(), n = Math.ceil(long / 3), k = Math.min(size * H, W * 0.66) / 100;
     return Array.from({ length: n + 1 }, (_, i) => { const q = p.getPointAtLength((long * i) / n); return [cu + ((q.x - 50) * k) / W, cv + ((q.y - 50) * k) / H]; });
+  };
+  // Someone was here before you, so the board is never bare
+  const before = () => {
+    const wide = W > H * 1.2, put = (ink, d, u, v, w, h) => {
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', d);
+      const long = p.getTotalLength(), n = Math.ceil(long / 1.5);
+      strokes.push({ ink, old: true, at: Array.from({ length: n + 1 }, (_, i) => { const q = p.getPointAtLength((long * i) / n); return [u + (q.x / 100) * w, v + (q.y / 100) * h]; }) });
+    };
+    if (wide) put(FAINT, CITY, 0.56, 0.5, 0.4, 0.42); else put(FAINT, CITY, 0.04, 0.8, 0.92, 0.17);
+    const moon = wide ? 0.13 * H : 0.1 * H, web = 0.34 * H;
+    put(FAINT, MOON, wide ? 0.6 : 0.08, wide ? 0.16 : 0.06, moon / W, moon / H);
+    for (const d of CORNER) put(GOLD, d, 1 - web / W, 0, web / W, web / H);
   };
   // Your teammate sketches a face you may know
   async function sketch() {
@@ -147,7 +165,7 @@ function board(root) {
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
   canvas.addEventListener('pointerleave', () => { if (!mine) tags.me.style.opacity = 0; });
-  wipe.addEventListener('click', () => { turn++; strokes = []; mine = null; soon(); if (may.checked) sketch(); else say.textContent = 'A clean board, all yours.'; });
+  wipe.addEventListener('click', () => { turn++; wiped = true; strokes = []; mine = null; soon(); if (may.checked) sketch(); else say.textContent = 'A clean board, all yours.'; });
   may.addEventListener('change', () => {
     tags.them.classList.toggle('locked', !may.checked);
     tags.them.style.opacity = may.checked ? 1 : 0.35;
@@ -163,5 +181,15 @@ function board(root) {
   inView(root, (on) => { live = on; if (on && !begun) { begun = true; sketch(); } });
 }
 
+// The light on a card follows the mouse
+document.querySelectorAll('.project').forEach((card) => {
+  const shine = card.querySelector('.shine');
+  let at = null;
+  card.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    if (!at) requestAnimationFrame(() => { const r = card.getBoundingClientRect(); shine.style.setProperty('--x', `${at[0] - r.left}px`); shine.style.setProperty('--y', `${at[1] - r.top}px`); at = null; });
+    at = [e.clientX, e.clientY];
+  }, { passive: true });
+});
 document.querySelectorAll('.lab').forEach(lab);
 document.querySelectorAll('.board').forEach(board);

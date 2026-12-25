@@ -19,6 +19,12 @@ const hosts = [
   ['Router', 50, 14], ['Web server', 19, 33, 'Old software', 'Updated'], ['Laptop', 81, 31, 'Firewall is off', 'Firewall on'],
   ['Database', 31, 57], ['File server', 69, 60, 'Open to all', 'Locked down'], ['Printer', 19, 83], ['Camera', 81, 85],
 ];
+// A small line picture for each machine, 24 units square
+const KIT = {
+  Router: 'M4 14h16v6H4zM8 17h.01M12 17h.01M12 14V9M8.500 8a5 5 0 0 1 7 0M6 5a8.500 8.500 0 0 1 12 0', 'Web server': 'M5 4h14v7H5zM5 13h14v7H5zM8 7.500h.01M8 16.500h.01M12 7.500h4M12 16.500h4',
+  Laptop: 'M6 5h12v10H6zM3 19h18', Database: 'M5 6c0-3 14-3 14 0v12c0 3-14 3-14 0zM5 6c0 3 14 3 14 0M5 12c0 3 14 3 14 0', 'File server': 'M3 6h6l2 3h10v10H3z',
+  Printer: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z', Camera: 'M4 7h11v10H4zM15 11l5-3v8l-5-3',
+};
 const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
 // Line pictures for the steps in Origin: [line kind, path]. They draw themselves when the step arrives.
 const ART = {
@@ -161,6 +167,7 @@ const ART = {
         <h2>{projects.title}</h2>
         {projects.items.map((p) => (
           <article class="project">
+            <div class="shine" aria-hidden="true"></div>
             <div class="about">
               <h3>{p.name}</h3>
               <p>{p.text}</p>
@@ -171,12 +178,13 @@ const ART = {
             {p.demo === 'lab' && (
               <div class="demo lab" role="group" aria-label="Demo: scan a pretend network">
                 <div class="field">
+                  <img class="avenue" src={`${import.meta.env.BASE_URL}avenue.webp`} width="1320" height="834" loading="lazy" alt="" />
                   <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                     {cables.map(([a, b]) => { const at = { x1: hosts[a][1], y1: hosts[a][2], x2: hosts[b][1], y2: hosts[b][2] }; return <><line {...at} /><line class="twist" {...at} /></>; })}
                   </svg>
                   <div class="beam" aria-hidden="true"></div>
                   {hosts.map(([n, x, y, flaw, fix]) => (
-                    <button class="host" disabled data-state="new" data-x={x} data-flaw={flaw} data-fix={fix} style={`left:${x}%;top:${y}%`}><i aria-hidden="true"></i><b>{n}</b><small>Not checked</small></button>
+                    <button class="host" disabled data-state="new" data-x={x} data-flaw={flaw} data-fix={fix} style={`left:${x}%;top:${y}%`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={KIT[n]} /></svg><b>{n}</b><small>Not checked</small></button>
                   ))}
                 </div>
                 <div class="desk"><p class="say" role="status">A pretend network, ready to scan.</p><button class="run">Scan</button></div>
@@ -307,7 +315,7 @@ const ART = {
   #menu a:hover, #menu a[aria-current] { color: var(--amber); }
   #menu a:first-child { font-weight: 850; font-stretch: 118%; letter-spacing: -0.01em; }
   #menu a:focus-visible { outline-offset: -4px; }
-  #menu::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: -1.5rem; left: 50%; width: 100vw; transform: translateX(-50%); pointer-events: none; background: linear-gradient(var(--night) calc(100% - 1.5rem), transparent); opacity: 0; transition: opacity 0.3s; }
+  #menu::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: -1rem; left: 50%; width: 100vw; transform: translateX(-50%); pointer-events: none; background: linear-gradient(var(--night) calc(100% - 1rem), transparent); opacity: 0; transition: opacity 0.3s; }
   .reading #menu::before { opacity: 1; }
   #menu::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: 0.66rem; height: 3px; pointer-events: none;
     background: linear-gradient(90deg, transparent calc(var(--at) * 100%), #4b4437 calc(var(--at) * 100%)), var(--rope-x); border-radius: 2px; }
@@ -380,9 +388,16 @@ const ART = {
   main section.projects { padding: 6rem clamp(1.25rem, 4vw, 4rem) clamp(4rem, 12vh, 8rem); }
   .projects h2 { margin: 0 0 clamp(1.5rem, 4vh, 2.5rem); }
   /* Each project is a full panel; on large screens the next slides up over the last */
-  .project { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: clamp(1.5rem, 3.5vw, 4rem); align-items: center; background: #0c1424; border-radius: 14px; padding: clamp(1.1rem, 2.6vw, 2.6rem); }
+  .project { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: clamp(1.5rem, 3.5vw, 4rem); align-items: center; position: relative; background: linear-gradient(168deg, #15213c, #0c1424 46%, #0a101e); border-radius: 14px; padding: clamp(1.1rem, 2.6vw, 2.6rem); }
   .project + .project { margin-top: clamp(1.5rem, 6vh, 4rem); }
-  .project:nth-of-type(even) { background: #111a33; }
+  .project:nth-of-type(even) { background: linear-gradient(168deg, #1b2850, #111a33 46%, #0d1429); }
+  /* Lit from above like everything else here: a fine edge that is bright at the top and gone at the bottom */
+  @supports (mask-composite: exclude) { .project::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; background: linear-gradient(175deg, rgb(255 206 138 / 0.75), rgb(130 160 225 / 0.32) 26%, rgb(130 160 225 / 0.08) 70%); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); } }
+  .project > :not(.shine) { position: relative; }
+  /* A soft light that follows the mouse */
+  .shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+  .shine::before { content: ''; position: absolute; left: -24rem; top: -24rem; width: 48rem; height: 48rem; transform: translate(var(--x, 0), var(--y, 0)); background: radial-gradient(closest-side, rgb(255 196 116 / 0.13), rgb(110 145 230 / 0.06) 55%, transparent); }
+  @media (hover: hover) { .project:hover .shine { opacity: 1; } }
   .project h3 { font-size: clamp(1.7rem, 2.9vw, 3rem); font-weight: 780; line-height: 1.06; letter-spacing: -0.02em; color: var(--text); margin-bottom: 0.9rem; text-wrap: balance; }
   .project .about > p { color: var(--text); font-size: 1.2rem; line-height: 1.4; }
   .project ul { list-style: none; padding: 0; }
@@ -391,33 +406,36 @@ const ART = {
   .points li::before { content: ''; position: absolute; left: 0; top: 0.68em; width: 1rem; height: 3px; border-radius: 2px; background: linear-gradient(110deg, #ffc25e 30%, #e2323f 30% 44%, #ffc25e 44% 64%, #3b6cff 64% 78%, #ffc25e 78%); }
   .tools { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; color: var(--amber); font-weight: 600; }
   @media (min-width: 821px) and (min-height: 640px) {
-    .project { position: sticky; top: 4.8rem; min-height: min(calc(100svh - 6.4rem), 52rem); box-shadow: 0 -18px 40px rgb(5 8 15 / 0.7); }
+    .project { position: sticky; top: 4.8rem; min-height: min(calc(100svh - 6.4rem), 52rem); }
+    .project + .project { box-shadow: 0 -18px 40px rgb(5 8 15 / 0.7); }
   }
 
-  .demo { align-self: stretch; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: #060b16; }
+  .demo { align-self: stretch; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: #060b16; box-shadow: 0 0 0 1px rgb(130 160 225 / 0.2), 0 22px 44px -18px rgb(0 0 0 / 0.85); }
   .field { position: relative; flex: 1; min-height: 25rem; overflow: hidden; }
+  .field .avenue { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.9; }
   .field > svg, .field canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .desk { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.7rem 0.8rem 0.7rem 1.1rem; background: #16213a; }
   main .desk .say { flex: 1 1 14rem; max-width: none; font-size: 1rem; line-height: 1.35; color: var(--text); min-height: 2.7em; display: flex; align-items: center; }
   .desk button { font: inherit; font-weight: 650; min-height: 44px; padding: 0.4rem 1.2rem; border: 0; border-radius: 6px; background: var(--amber); color: #14100a; cursor: pointer; transition: background 0.2s; }
   .desk button:hover { background: #ffbe66; } .desk button:disabled { background: #3a4966; color: #c5cfe0; cursor: default; }
 
-  .lab line { stroke: #3c4d6e; stroke-width: 2; vector-effect: non-scaling-stroke; transition: stroke 0.6s; }
+  .lab line { stroke: #5a6f98; stroke-width: 2; vector-effect: non-scaling-stroke; transition: stroke 0.6s; }
   .lab .twist { stroke: #e2323f; stroke-dasharray: 6 18; opacity: 0; transition: opacity 0.6s; }
   /* Once everything is mended the cables turn into his thread */
   .lab.clear line { stroke: #ffc25e; } .lab.clear .twist { opacity: 1; stroke: #e2323f; } .lab.clear .twist:nth-of-type(4n) { stroke: #3b6cff; }
+  .lab.clear .twist { animation: along 2.4s cubic-bezier(0.2, 0, 0.2, 1); } @keyframes along { from { stroke-dashoffset: 240; } }
   .lab .beam { position: absolute; top: 0; bottom: 0; left: -9rem; width: 9rem; opacity: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(79 134 255 / 0.34)); border-right: 2px solid #8fb2ff; transition: opacity 0.3s; }
-  .host { --tone: #7587a8; position: absolute; transform: translate(-50%, -50%); width: 7.4rem; min-height: 44px; padding: 0.55rem 0.4rem; display: grid; justify-items: center; gap: 0.1rem; font: inherit; line-height: 1.2; color: var(--text); background: #101b31; border: 2px solid var(--tone); border-radius: 9px; transition: border-color 0.3s, background 0.3s, transform 0.3s; }
+  .host { --tone: #7587a8; position: absolute; transform: translate(-50%, -50%); width: 7.4rem; min-height: 44px; padding: 0.55rem 0.4rem; display: grid; justify-items: center; gap: 0.1rem; font: inherit; line-height: 1.2; color: var(--text); background: linear-gradient(#192743, #0e182c); border: 2px solid var(--tone); border-radius: 9px; box-shadow: 0 10px 20px -6px rgb(0 0 0 / 0.8); transition: border-color 0.3s, background 0.3s, transform 0.3s; }
   .host b { font-size: 0.98rem; font-weight: 650; } .host small { font-size: 0.82rem; color: #a9b7cf; }
-  .host i { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--tone); }
+  .host svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: var(--tone); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.3s; }
   .host[data-state='ok'], .host[data-state='fixed'] { --tone: #4fca82; }
   .host[data-state='weak'] { --tone: var(--amber); background: #3a2608; cursor: pointer; animation: alarm 1.1s ease-in-out infinite alternate; }
   .host[data-state='weak'] small { color: #ffd9a0; }
   .host[data-state='weak']:hover { background: #57390c; }
   .host[data-state='fixed'] { background: #0f2c20; }
-  @keyframes alarm { to { box-shadow: 0 0 0 6px rgb(255 166 48 / 0.22); } }
+  @keyframes alarm { to { box-shadow: 0 10px 20px -6px rgb(0 0 0 / 0.8), 0 0 0 6px rgb(255 166 48 / 0.28); } }
 
-  .board .field { background: #0b1322; }
+  .board .field { background: radial-gradient(circle, #22304e 1.2px, transparent 1.6px) 0 0 / 1.75rem 1.75rem, #0b1322; }
   .board canvas { cursor: crosshair; }
   .board .tag { position: absolute; left: 0; top: 0; display: flex; align-items: flex-start; pointer-events: none; opacity: 0; transition: opacity 0.25s; will-change: transform; }
   .tag svg { width: 1rem; height: 1.25rem; fill: var(--ink); } .tag span { margin: 0.9rem 0 0 -0.1rem; padding: 0.05rem 0.5rem; border-radius: 4px; font-size: 0.85rem; font-weight: 650; background: var(--ink); color: #fff; }
@@ -444,7 +462,7 @@ const ART = {
   /* Buttons give a little under the finger */
   button:not(.host, .steps button, .him):active { scale: 0.96; }
   .acts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 1rem; }
-  .links { display: flex; align-items: center; gap: 1.8rem; } .links a { padding: 0.5rem 0; }
+  .links { display: flex; align-items: center; gap: 1.8rem; } .links a { padding: 0.6rem 0; }
   #controls { transition: opacity 0.3s, visibility 0.3s; }
   @media (min-width: 1400px) and (max-width: 1699px), (max-width: 820px) { #smooth span { display: none; } }
   @media (max-width: 380px) { .ready #controls { gap: 0.15rem; } .ready #controls :is(button, a) { padding-inline: 0.55rem; font-size: 0.85rem; } }
@@ -467,7 +485,7 @@ const ART = {
     .contact .acts { gap: 0.5rem; } .acts :is(#copy, #share, .quick) { padding-inline: 0.8rem; }
     .origin, .project { grid-template-columns: minmax(0, 1fr); }
     #menu a:first-child { font-size: clamp(0.72rem, 3.1vw, 0.95rem); font-stretch: 108%; } /* a full letter clear of the screen edge */
-    .host { width: clamp(5.1rem, 24.5vw, 6.1rem); padding-inline: 0.2rem; } .host b { font-size: 0.9rem; } .host small { font-size: 0.76rem; }
+    .lab .field { min-height: 27rem; } .host { width: clamp(5.1rem, 24.5vw, 6.1rem); padding: 0.35rem 0.2rem 0.4rem; gap: 0; } .host svg { width: 1.2rem; height: 1.2rem; } .host b { font-size: 0.9rem; } .host small { font-size: 0.76rem; }
     main .desk .say { flex-basis: 100%; }
     .origin .story { position: static; }
   }
