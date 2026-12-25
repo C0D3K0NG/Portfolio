@@ -463,11 +463,12 @@ const ART = {
   .web-on:not(.no-gl) .projects { position: relative; z-index: 1; margin-top: -100svh; }
   @media (max-aspect-ratio: 11/10) {
     .web-on:not(.no-gl) #skills .head, .web-on:not(.no-gl) #skills h3 { left: 1.25rem; }
-    .web-on:not(.no-gl) #skills .head { top: 2.2rem; }
+    .web-on:not(.no-gl) #skills .head { top: 3.8rem; } /* clear of the buttons */
     .web-on:not(.no-gl) #skills :is(.hint, h3) { max-width: none; }
-    .web-on:not(.no-gl) #skills h3 { top: calc(3.1rem + var(--big)); }
+    .web-on:not(.no-gl) #skills h3 { top: calc(4.7rem + var(--big)); }
   }
 
+  @media (max-aspect-ratio: 11/10) and (max-height: 600px) { .web-on:not(.no-gl) #skills { --big: 2rem; } }
   @media (max-aspect-ratio: 11/10) and (min-width: 821px) {
     .web-on:not(.no-gl) #skills .head { top: 4.8rem; } /* clear of the menu */
     .web-on:not(.no-gl) #skills h3 { top: calc(5.7rem + var(--big)); }
