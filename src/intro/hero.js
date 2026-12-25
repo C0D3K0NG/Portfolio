@@ -3,6 +3,7 @@
 // scripts/sculpt.mjs and scripts/hero.py build the figure; cape and ribbons are live cloth.
 import { twin } from './easy.js';
 import * as THREE from 'three';
+import { unpack } from './unpack.js';
 import { REST, BONES } from './rig.js';
 import { Cloth } from './cloth.js';
 import { lerp } from './util.js';
@@ -159,14 +160,13 @@ const near = (a, b, ...p) => {
   const d = b.map((v, i) => v - a[i]), e = p.map((v, i) => v - a[i]), k = Math.min(1, Math.max(0, (d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
   return Math.hypot(e[0] - d[0] * k, e[1] - d[1] * k, e[2] - d[2] * k);
 };
-// small: a lighter surface texture, for phones
-export async function loadHero(base, small) {
+// The page asks for these three files in its head, so they are on their way before this code is
+export async function loadHero(base) {
   const tex = new THREE.TextureLoader();
-  const [res, normal, ao] = await Promise.all([fetch(base + 'hero.bin'), tex.loadAsync(base + (small ? 'hero-normal-s.webp' : 'hero-normal.webp')), tex.loadAsync(base + 'hero-ao.webp')]);
+  const [res, normal, ao] = await Promise.all([fetch(base + 'hero.bin'), tex.loadAsync(base + 'hero-normal-s.webp'), tex.loadAsync(base + 'hero-ao.webp')]);
   if (!res.ok) throw new Error(`Could not load the hero (${res.status})`);
   const buf = await res.arrayBuffer();
-  const [n, count] = new Uint32Array(buf, 0, 2);
-  const P = new Int16Array(buf, 8, n * 4), UV = new Uint16Array(buf, 8 + n * 8, n * 2), N = new Int8Array(buf, 8 + n * 12, n * 4);
+  const { n, P, UV, N, index: corners } = unpack(buf);
   const pos = new Float32Array(n * 3), region = new Uint8Array(n), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4);
   const index = Object.fromEntries(SKIN.map((b, i) => [b.name, i]));
   const w = new Float32Array(SKIN.length), smooth = THREE.MathUtils.smoothstep;
@@ -217,10 +217,20 @@ export async function loadHero(base, small) {
   const set = (name, arr, size, norm) => body.setAttribute(name, new THREE.BufferAttribute(arr, size, norm));
   set('position', pos, 3); set('normal', N, 4, true); set('uv', UV, 2, true); set('region', region, 1);
   set('skinIndex', si, 4); set('skinWeight', sw, 4, true);
-  body.setIndex(new THREE.BufferAttribute(new (n > 65535 ? Uint32Array : Uint16Array)(buf, 8 + n * 16, count), 1));
+  body.setIndex(new THREE.BufferAttribute(corners, 1));
   for (const m of [normal, ao]) { m.anisotropy = 8; m.colorSpace = THREE.NoColorSpace; }
   maps.tN.value = normal;
   maps.tAO.value = ao;
+}
+// The film starts with a lighter surface texture; the full one follows and takes its place, for larger screens
+export async function sharpenHero(base, renderer) {
+  const full = await new THREE.TextureLoader().loadAsync(base + 'hero-normal.webp');
+  await full.image.decode?.();
+  full.anisotropy = 8; full.colorSpace = THREE.NoColorSpace;
+  renderer.initTexture(full);
+  const old = maps.tN.value;
+  maps.tN.value = full;
+  old.dispose();
 }
 
 /* ---------- Materials ---------- */

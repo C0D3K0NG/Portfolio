@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createRoom } from './room.js';
 import { createCity } from './city.js';
 import { firedBy } from './web.js';
-import { loadHero } from './hero.js';
+import { loadHero, sharpenHero } from './hero.js';
 import { createPost } from './post.js';
 import { createAudio } from './audio.js';
 import { createSkills } from './skills.js';
@@ -140,7 +140,7 @@ async function start() {
   mark('start');
   progress = 0.25;
   // Asked for here and not in the page head: the hero is big, and would hold up the code that makes the buttons work
-  const arrived = loadHero(import.meta.env.BASE_URL, matchMedia('(pointer: coarse)').matches).then(() => mark('hero'));
+  const arrived = loadHero(import.meta.env.BASE_URL).then(() => mark('hero'));
   arrived.catch(() => {}); // reported where it is awaited
   const env = nightLight(renderer);
   // If the graphics driver resets, the text stays readable and the scene returns once it is back
@@ -531,6 +531,7 @@ async function start() {
   mark('probed');
   t = 0;
   progress = 1;
+  if (!matchMedia('(pointer: coarse)').matches) sharpenHero(import.meta.env.BASE_URL, renderer).then(() => { frameKey = ''; mark('sharp'); }).catch(() => {}); // the lighter one stays
 
   el.replay.onclick = () => play(0);
 

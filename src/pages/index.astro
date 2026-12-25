@@ -31,6 +31,9 @@ const ART = {
     <meta name="theme-color" content="#000000" />
     <meta name="description" content={share.text} />
     <link rel="canonical" href={here} />
+    <link rel="preload" href={`${base}hero.bin`} as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href={`${base}hero-normal-s.webp`} as="image" crossorigin="anonymous" />
+    <link rel="preload" href={`${base}hero-ao.webp`} as="image" crossorigin="anonymous" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={here} />
     <meta property="og:title" content={share.title} />

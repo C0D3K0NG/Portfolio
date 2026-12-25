@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "hero": "node scripts/sculpt.mjs && blender --background --factory-startup --python scripts/hero.py"
+    "hero": "node scripts/sculpt.mjs && blender --background --factory-startup --python scripts/hero.py && node scripts/pack.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
