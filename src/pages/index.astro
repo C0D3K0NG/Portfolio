@@ -598,6 +598,8 @@ const ART = {
   .card h2 { font-size: clamp(2.1rem, 6vw, 3.4rem); margin: 0 0 0.9rem; }
   .card p { font-size: 1.12rem; color: #c3cee0; } .card .tally { color: var(--amber); font-weight: 600; margin-top: 0.6rem; }
   .card .row { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.5rem; } .card :is(.quit, .shop) { background: #2c3c5c; color: var(--text); } .card :is(.quit, .shop):hover { background: #3b4f77; } .card .fund { margin-top: 0.6rem; }
+  @media (max-width: 480px) { .hud { gap: 0.55rem; } .hud .score b { font-size: 1.8rem; } .hud .score span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .hud .him { width: 1.6rem; height: 1.6rem; } }
+  @media (max-width: 380px) { .hud { gap: 0.45rem; padding-inline: 0.7rem; } .hud .score b { font-size: 1.35rem; } .hud .stars { gap: 0.25rem; font-size: 1.05rem; } .hud .him { width: 1.2rem; height: 1.2rem; } .hud .pause { padding-inline: 0.6rem; } }
   /* Things to find */
   #spots { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
   #spots button { position: absolute; left: 0; top: 0; width: 64px; height: 72px; border: 0; background: none; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; } #spots button[hidden] { display: none; }

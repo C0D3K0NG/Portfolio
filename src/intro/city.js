@@ -326,7 +326,7 @@ export function createCity(low, env) {
   const still = [new THREE.Vector3(0, 74, 24), new THREE.Vector3(0, 69, 84)]; // the title view
   const pos = new THREE.Vector3(), wind = new THREE.Vector3(), look = new THREE.Vector3(), pull = new THREE.Vector3();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), rt = new THREE.Vector3();
-  const lean = new THREE.Quaternion(), basis = new THREE.Matrix4(), P1 = {}, P2 = {};
+  const lean = new THREE.Quaternion(), basis = new THREE.Matrix4(), flip = new THREE.Quaternion(), P1 = {}, P2 = {};
   const finds = createFinds(city, walls, flight, low);
   const signs = createSigns(walls, flight, u, FOG);
   scene.add(signs);
@@ -428,15 +428,28 @@ export function createCity(low, env) {
     rt.crossVectors(up, fwd).normalize();
     fwd.crossVectors(rt, up);
     hero.group.quaternion.setFromRotationMatrix(basis.makeBasis(rt, up, fwd));
+    // With enough time in the air he turns a somersault, closed tight, and opens out for the next line
+    let ball = 0;
+    if (!live && f.last && !line && f.next) {
+      const from = f.last.end + 0.12, to = f.next.fired - 0.05;
+      if (to - from > 0.55 && flight.lines.indexOf(f.last) % 3 === 0) {
+        const k = ramp(now, from, to);
+        ball = Math.sin(Math.PI * k) ** 0.7;
+        hero.group.quaternion.multiply(flip.setFromAxisAngle(b.set(1, 0, 0), k * Math.PI * 2));
+      }
+    }
     const side = (line || f.last)?.side > 0 ? 'L' : '';
     // In the air: arch open while rising, tuck over the top, then reach for the next wall
     const air = f.last ? now - f.last.end : now + 0.4;
     mixPose(POSES.soar, POSES.tuck, ramp(air, 0.35, 0.7) * (1 - ramp(air, 0.95, 1.35)), P1);
+    if (ball) mixPose(P1, POSES.tuck, ball, P1);
     const soon = f.next && !line ? 1 - ramp(f.next.fired - now, 0.02, 0.6) : 0;
     const casting = line ? 1 : soon;
     const castSide = line ? side : f.next?.side > 0 ? 'L' : '';
     mixPose(P1, POSES['cast' + castSide], casting, P1);
-    mixPose(POSES['hang' + side], POSES['drive' + side], ramp(past, -0.35, 0.35), P2);
+    // Down into the arc with the legs streaming behind, knees up through the bottom, then a kick forward to climb
+    mixPose(POSES['sweep' + side], POSES['hang' + side], ramp(past, -0.65, -0.12), P2);
+    mixPose(P2, POSES['drive' + side], ramp(past, -0.02, 0.45), P2);
     mixPose(P1, P2, hold, P1);
     // Wind is simply his own speed, felt from his own point of view
     lean.copy(hero.group.quaternion).invert();
@@ -475,7 +488,7 @@ export function createCity(low, env) {
     look.lerp(p, join * clamp((1.25 - camera.aspect) / 0.6) * (live ? 0.3 : 0.84));
     camera.position.y += Math.sin(time * 0.6) * 0.3 * (1 - join);
     if (live) camera.fov = 60 + (live.calm ? 0 : clamp((v.length() - 22) / 22) * 9) + (camera.aspect < 1 ? 12 : 0);
-    else camera.fov = 52 + join * (6 + clamp((v.length() - 16) / 16) * 12) + (camera.aspect < 1 ? 10 * join : 0);
+    else camera.fov = 52 + join * (2 + clamp((v.length() - 16) / 16) * 11) + (camera.aspect < 1 ? 10 * join : 0);
     key.position.set(pos.x - 4, pos.y + 6, pos.z - 5);
     lightHero();
     return live?.calm ? 0 : clamp(-f.bank * 0.035, -0.16, 0.16) * join * (live ? 0.6 : 1);
@@ -549,7 +562,7 @@ export function createCity(low, env) {
         if (t < LEAP) wind.set(3.4, 0.5, -3.2);
         else if (t < 9.2) wind.set(1.2, 1 + air * 5, -5.5);
         else wind.set(0.7, 9, -1.4);
-        const flow = { wind: wind.applyQuaternion(lean), gravity: pull.set(0, -9.81, 0).applyQuaternion(lean), time: slowTime };
+        const flow = { wind: wind.applyQuaternion(lean), gravity: pull.set(0, -9.81, 0).applyQuaternion(lean), time: slowTime, firm: 0.85 * ramp(t, 10.2, 10.5) };
         if (thrust > 0) {
           mixPose(POSES.draw, POSES.reach, thrust * (1 - 0.09 * kick), P1);
           P1.exR = lerp(POSES.draw.exR, POSES.reach.exR, snap) + 0.12 * kick;

@@ -61,10 +61,10 @@ export function solveSwing(walls, endZ) {
       }
     }
     // Chase camera on a damped spring: it lags on the drop and swings wide in the turns
-    tgt.set(p.x * 0.8 - side * 0.5, p.y + 0.85 - v.y * 0.035, p.z - 3.5);
+    tgt.set(p.x * 0.8 - side * 0.5, p.y + 0.8 - v.y * 0.035, p.z - 3.1);
     ev.addScaledVector(d.subVectors(tgt, eye), 46 * dt).multiplyScalar(Math.exp(-11.5 * dt)).addScaledVector(d.set(v.x * 0.5, v.y * 0.7, v.z), 11.5 * dt * 0.92);
     eye.addScaledVector(ev, dt);
-    aim.lerp(d.set(p.x * 0.98, p.y + v.y * 0.08 + 0.35, p.z + 5), frames.length ? 1 - Math.exp(-9 * dt) : 1);
+    aim.lerp(d.set(p.x * 0.98, p.y + v.y * 0.08 + 0.08, p.z + 5), frames.length ? 1 - Math.exp(-9 * dt) : 1);
     frames.push({ t, p: p.clone(), v: v.clone(), eye: eye.clone(), aim: aim.clone(), line, load, bank: v.x });
     t += dt;
   }

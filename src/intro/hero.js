@@ -14,15 +14,19 @@ import { dye, DYE } from './look.js';
 // ro: forearm roll (+ turns the palm up), ex: wrist bent back, cu: middle two fingers folded in,
 // fi: the whole hand closed into a fist.
 const HANDS = ['roL', 'roR', 'exL', 'exR', 'cuL', 'cuR', 'fiL', 'fiR'];
+// How the body turns against itself. h: hips, c: chest. y: twist (+ brings his right side forward),
+// r: tilt (+ lifts his left side). yw, rl: the head turned to his left, and tipped
+const TURNS = ['hy', 'hr', 'cy', 'cr', 'yw', 'rl'], DIALS = [...HANDS, ...TURNS];
 const pose = (p) => {
   for (const j of ['el', 'ha', 'kn', 'ft']) p[j + 'R'] ??= [-p[j + 'L'][0], p[j + 'L'][1], p[j + 'L'][2]];
-  for (const h of HANDS) p[h] ??= 0;
+  for (const h of DIALS) p[h] ??= 0;
   return p;
 };
 const flip = (p) => {
   const o = { ...p };
   for (const j of ['el', 'ha', 'kn', 'ft']) for (const [a, b] of ['LR', 'RL']) o[j + a] = [-p[j + b][0], p[j + b][1], p[j + b][2]];
   for (const h of ['ro', 'ex', 'cu', 'fi']) for (const [a, b] of ['LR', 'RL']) o[h + a] = p[h + b];
+  for (const h of TURNS) o[h] = -p[h];
   return o;
 };
 export const POSES = {
@@ -34,39 +38,46 @@ export const POSES = {
     pelvis: [0.01, 0.93, -0.05], chest: [0, 1.21, -0.035], neck: [0, 1.47, 0.0], pitch: 0.2, point: 0,
     elL: [0.4, 1.16, -0.16], haL: [0.44, 0.92, -0.02], elR: [-0.38, 1.17, -0.17], haR: [-0.4, 0.92, -0.06],
     knL: [0.17, 0.5, 0.2], ftL: [0.16, 0.085, 0.06], knR: [-0.16, 0.5, 0.1], ftR: [-0.18, 0.085, -0.13],
+    hy: 0.12, hr: 0.07, cy: -0.1, cr: -0.07, yw: 0.1,
   }),
   // One hand on the ledge, one arm across the knee
   perch: pose({
     pelvis: [0, 0.34, -0.26], chest: [0.01, 0.47, -0.01], neck: [0.01, 0.683, 0.14], pitch: 0.05, point: 0,
     elL: [0.34, 0.4, 0.12], haL: [0.15, 0.1, 0.15], elR: [-0.42, 0.52, 0.1], haR: [-0.17, 0.5, 0.27],
     knL: [0.42, 0.36, 0.06], ftL: [0.22, 0.085, -0.3], knR: [-0.27, 0.52, 0.16], ftR: [-0.18, 0.085, -0.13],
+    hy: -0.12, hr: 0.06, cy: 0.16, cr: -0.1, yw: 0.12,
   }),
   // The leap: wind up on the ledge, spring open, tuck through the top
   load: pose({
     pelvis: [0, 0.6, -0.16], chest: [0, 0.83, 0.06], neck: [0, 1.02, 0.25], pitch: 0.05, point: 0,
     elL: [0.48, 0.92, -0.18], haL: [0.46, 0.72, -0.4],
     knL: [0.18, 0.5, 0.24], ftL: [0.16, 0.085, 0.06], knR: [-0.18, 0.5, 0.18], ftR: [-0.18, 0.085, -0.13],
+    hy: 0.05, cy: -0.1,
   }),
   // Halfway through the push: the arms swing down past the hips on their way up
   spring: pose({
     pelvis: [0, 0.3, -0.08], chest: [0, 0.55, 0.08], neck: [0, 0.76, 0.22], pitch: 0, point: 0.5,
     elL: [0.44, 0.54, 0.12], haL: [0.4, 0.4, 0.36],
     knL: [0.16, 0.11, 0.26], ftL: [0.145, -0.27, 0.06], knR: [-0.15, 0.04, 0.06], ftR: [-0.155, -0.36, -0.17],
+    hy: -0.1, cy: 0.12,
   }),
   launch: pose({
     pelvis: [0, 0, 0], chest: [0, 0.26, 0.1], neck: [0, 0.5, 0.2], pitch: -0.1, point: 1,
     elL: [0.34, 0.6, 0.3], haL: [0.38, 0.8, 0.5], elR: [-0.48, 0.46, 0.08], haR: [-0.66, 0.62, 0.16],
     knL: [0.14, -0.28, 0.28], ftL: [0.13, -0.62, 0.06], knR: [-0.12, -0.42, -0.06], ftR: [-0.13, -0.8, -0.22],
+    hy: -0.24, hr: 0.1, cy: 0.2, cr: 0.14, rl: 0.06,
   }),
   leap: pose({
     pelvis: [0, 0, 0], chest: [0, 0.25, 0.12], neck: [0, 0.46, 0.27], pitch: 0.25, point: 1,
     elL: [0.44, 0.22, 0.12], haL: [0.56, 0.0, 0.3], elR: [-0.46, 0.44, -0.1], haR: [-0.7, 0.56, -0.16],
     knL: [0.18, -0.3, 0.3], ftL: [0.12, -0.6, -0.04], knR: [-0.26, 0.02, 0.4], ftR: [-0.15, -0.3, 0.18],
+    hy: 0.26, hr: -0.12, cy: -0.24, cr: -0.12, rl: -0.06,
   }),
   dive: pose({
     pelvis: [0, 0, 0], chest: [0, -0.26, 0.09], neck: [0, -0.48, 0.21], pitch: 1.42, point: 1,
     elL: [0.5, -0.22, 0.12], haL: [0.62, -0.06, -0.12],
     knL: [0.15, 0.42, -0.1], ftL: [0.15, 0.82, -0.2], knR: [-0.14, 0.34, -0.24], ftR: [-0.15, 0.7, -0.08],
+    hy: 0.1, hr: 0.06, cy: -0.08,
   }),
   // Fist drawn back to the ribs, elbow behind, before the arm fires
   draw: pose({
@@ -74,50 +85,62 @@ export const POSES = {
     elL: [0.46, -0.14, 0.24], haL: [0.68, -0.16, -0.02], elR: [-0.38, -0.12, 0.0], haR: [-0.36, -0.46, 0.13],
     knL: [0.16, 0.37, -0.16], ftL: [0.17, 0.74, -0.26], knR: [-0.15, 0.28, -0.32], ftR: [-0.17, 0.62, -0.18],
     roR: 0.9, exR: 0.1, cuR: 0.7, exL: 0.2,
+    hy: 0.16, hr: -0.08, cy: -0.24, cr: 0.16,
   }),
   reach: pose({
     pelvis: [0, 0, 0], chest: [0, -0.2, 0.17], neck: [0, -0.32, 0.37], pitch: 1.0, point: 1,
     elL: [0.46, -0.1, 0.26], haL: [0.72, -0.18, 0.04], elR: [-0.29, -0.68, 0.3], haR: [-0.28, -0.79, 0.72],
     knL: [0.17, 0.33, -0.22], ftL: [0.18, 0.66, -0.36], knR: [-0.15, 0.22, -0.38], ftR: [-0.17, 0.54, -0.26],
     roR: 1.3, exR: 0.75, cuR: 1, exL: 0.35,
+    hy: -0.18, hr: 0.12, cy: 0.18, cr: -0.24,
   }),
   // In the swing the body hangs below the line; +y runs up the rope
   hang: pose({
-    pelvis: [0, 0, 0], chest: [-0.01, 0.27, 0.05], neck: [-0.01, 0.52, 0.09], pitch: 0.1, point: 1,
-    elL: [0.42, 0.34, 0.1], haL: [0.46, 0.3, 0.36], elR: [-0.2, 0.74, 0.1], haR: [-0.1, 1.04, 0.12],
-    knL: [0.24, -0.26, 0.32], ftL: [0.1, -0.5, 0.02], knR: [-0.16, -0.38, 0.12], ftR: [-0.13, -0.7, -0.16],
-    fiR: 1, fiL: 0.3,
+    pelvis: [0, 0, 0], chest: [-0.02, 0.26, 0.07], neck: [0.01, 0.5, 0.14], pitch: 0.12, point: 1,
+    elL: [0.46, 0.3, -0.02], haL: [0.6, 0.12, 0.14], elR: [-0.2, 0.74, 0.1], haR: [-0.1, 1.04, 0.12],
+    knL: [0.2, -0.1, 0.42], ftL: [0.12, -0.44, 0.16], knR: [-0.17, -0.42, -0.02], ftR: [-0.16, -0.68, -0.36],
+    fiR: 1, fiL: 0.5, hy: -0.42, hr: 0.2, cy: 0.42, cr: -0.32, rl: -0.12,
   }),
   drive: pose({
-    pelvis: [0, 0, 0], chest: [-0.01, 0.27, -0.04], neck: [-0.01, 0.53, -0.05], pitch: -0.05, point: 1,
-    elL: [0.34, 0.38, 0.2], haL: [0.34, 0.36, 0.48], elR: [-0.2, 0.74, 0.02], haR: [-0.1, 1.04, 0.02],
-    knL: [0.3, -0.1, 0.36], ftL: [0.06, -0.34, 0.2], knR: [-0.22, -0.24, 0.34], ftR: [-0.12, -0.56, 0.16],
-    fiR: 1, fiL: 0.3,
+    pelvis: [0, 0, 0], chest: [-0.02, 0.26, -0.07], neck: [0, 0.52, -0.08], pitch: -0.12, point: 1,
+    elL: [0.44, 0.3, -0.12], haL: [0.62, 0.14, 0.02], elR: [-0.2, 0.74, 0.02], haR: [-0.1, 1.04, 0.02],
+    knL: [0.2, -0.08, 0.42], ftL: [0.14, -0.4, 0.3], knR: [-0.18, -0.12, 0.4], ftR: [-0.17, -0.22, 0.84],
+    fiR: 1, fiL: 0.5, hy: 0.42, hr: -0.16, cy: 0.1, cr: -0.34, rl: -0.1,
+  }),
+  // Coming down into the arc: back arched, legs streaming out behind
+  sweep: pose({
+    pelvis: [0, 0, 0], chest: [-0.02, 0.25, 0.11], neck: [0, 0.45, 0.25], pitch: -0.05, point: 1,
+    elL: [0.44, 0.24, -0.12], haL: [0.6, 0.06, -0.3], elR: [-0.2, 0.7, 0.26], haR: [-0.1, 0.98, 0.32],
+    knL: [0.15, -0.3, -0.26], ftL: [0.16, -0.5, -0.62], knR: [-0.13, -0.38, -0.06], ftR: [-0.13, -0.66, -0.4],
+    fiR: 1, fiL: 0.5, hy: 0.3, hr: 0.14, cy: 0.48, cr: -0.32, rl: -0.1,
   }),
   soar: pose({
-    pelvis: [0, 0, 0], chest: [0, 0.2, 0.18], neck: [0, 0.38, 0.36], pitch: 0.15, point: 1,
-    elL: [0.44, 0.32, -0.02], haL: [0.7, 0.34, 0.0], knL: [0.14, -0.3, -0.24], ftL: [0.17, -0.5, -0.6],
-    knR: [-0.14, -0.18, -0.02], ftR: [-0.15, -0.42, -0.36],
+    pelvis: [0, 0, 0], chest: [0, 0.2, 0.18], neck: [0, 0.37, 0.37], pitch: -0.05, point: 1,
+    elL: [0.44, 0.38, -0.06], haL: [0.7, 0.5, 0.02], elR: [-0.44, 0.22, 0.0], haR: [-0.68, 0.1, -0.1],
+    knL: [0.14, -0.26, -0.3], ftL: [0.17, -0.42, -0.68],
+    knR: [-0.16, -0.06, 0.38], ftR: [-0.13, -0.42, 0.18],
+    fiL: 0.3, fiR: 0.3, hy: 0.36, hr: -0.14, cy: -0.36, cr: 0.24, yw: 0.12, rl: 0.1,
   }),
   tuck: pose({
     pelvis: [0, 0, 0], chest: [0, 0.23, 0.14], neck: [0, 0.42, 0.31], pitch: 0.35, point: 1,
     elL: [0.4, 0.2, 0.18], haL: [0.4, 0.02, 0.36], knL: [0.17, 0.0, 0.42], ftL: [0.16, -0.34, 0.2],
     knR: [-0.17, -0.08, 0.4], ftR: [-0.16, -0.42, 0.14],
+    hy: 0.1, cy: -0.14,
   }),
   cast: pose({
-    pelvis: [0, 0, 0], chest: [0, 0.25, 0.1], neck: [0, 0.47, 0.22], pitch: -0.15, point: 1,
-    elL: [0.44, 0.3, -0.1], haL: [0.6, 0.14, -0.26], elR: [-0.3, 0.64, 0.24], haR: [-0.3, 0.84, 0.42],
-    knL: [0.15, -0.3, 0.28], ftL: [0.16, -0.62, 0.02], knR: [-0.14, -0.38, -0.02], ftR: [-0.15, -0.68, -0.32],
-    exR: 0.4, cuR: 1, fiL: 0.2,
+    pelvis: [0, 0, 0], chest: [0, 0.25, 0.1], neck: [-0.01, 0.46, 0.22], pitch: -0.25, point: 1,
+    elL: [0.45, 0.24, -0.1], haL: [0.66, 0.02, -0.12], elR: [-0.3, 0.64, 0.24], haR: [-0.3, 0.86, 0.44],
+    knL: [0.16, -0.16, 0.38], ftL: [0.16, -0.5, 0.16], knR: [-0.14, -0.36, -0.14], ftR: [-0.15, -0.58, -0.5],
+    exR: 0.4, cuR: 1, fiL: 0.4, hy: -0.4, hr: 0.18, cy: 0.52, cr: -0.28, yw: -0.36, rl: -0.1,
   }),
 };
-for (const n of ['hang', 'drive', 'cast']) POSES[n + 'L'] = flip(POSES[n]);
+for (const n of ['hang', 'drive', 'cast', 'sweep']) POSES[n + 'L'] = flip(POSES[n]);
 const JOINTS = ['pelvis', 'chest', 'neck', 'elL', 'elR', 'haL', 'haR', 'knL', 'knR', 'ftL', 'ftR'];
 export function mixPose(a, b, k, out) {
   for (const j of JOINTS) out[j] = [0, 1, 2].map((i) => lerp(a[j][i], b[j][i], k));
   out.pitch = lerp(a.pitch, b.pitch, k);
   out.point = lerp(a.point, b.point, k);
-  for (const h of HANDS) out[h] = lerp(a[h], b[h], k);
+  for (const h of DIALS) out[h] = lerp(a[h], b[h], k);
   return out;
 }
 
@@ -160,6 +183,38 @@ const near = (a, b, ...p) => {
   const d = b.map((v, i) => v - a[i]), e = p.map((v, i) => v - a[i]), k = Math.min(1, Math.max(0, (d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
   return Math.hypot(e[0] - d[0] * k, e[1] - d[1] * k, e[2] - d[2] * k);
 };
+// A stronger build, shaped as he loads: muscle swells away from the bone, the waist draws in, the hood sits closer.
+// Everything he wears moves with it, and the file stays the same size
+const SWELL = [ // bone from, to, where along it, how long, how much
+  ['sh', 'el', 0.16, 0.24, 0.2], ['sh', 'el', 0.54, 0.2, 0.26], ['el', 'ha', 0.24, 0.2, 0.28],
+  ['hip', 'kn', 0.36, 0.26, 0.18], ['kn', 'ft', 0.3, 0.2, 0.28],
+].flatMap(([a, b, at, wide, by]) => ['L', 'R'].map((s) => {
+  const from = restV[a + s], u = V().subVectors(restV[b + s], from), len = u.length();
+  return { s, from, u: u.divideScalar(len), len, at, wide, by };
+}));
+const off = V(), grown = V();
+function shape(p, head) {
+  if (head) { p.x *= 0.92; p.y = 1.52 + (p.y - 1.52) * 0.93; p.z *= 0.92; return p; }
+  grown.set(0, 0, 0);
+  for (const { s, from, u, len, at, wide, by } of SWELL) {
+    if ((s === 'L') !== (p.x > 0)) continue;
+    if (Math.abs(p.y - from.y) > 0.55) continue;
+    off.subVectors(p, from);
+    const k = off.dot(u) / len;
+    if (k < -0.3 || k > 1) continue;
+    off.addScaledVector(u, -k * len);
+    const d = off.length();
+    if (d > 0.13) continue; // some other part of him
+    grown.addScaledVector(off, by * Math.exp(-(((k - at) / wide) ** 2)) * (1 - THREE.MathUtils.smoothstep(d, 0.085, 0.13)));
+  }
+  const trunk = 1 - THREE.MathUtils.smoothstep(Math.abs(p.x), 0.17, 0.24), waist = 0.075 * Math.exp(-(((p.y - 1.09) / 0.075) ** 2)) * trunk;
+  p.x *= 1 - waist; p.z *= 1 - waist * 0.7;
+  return p.add(grown);
+}
+const SOLID = SKIN.map((b, k) => ({ b, k })).filter(({ b }) => b.a).map(({ b, k }) => {
+  const [x, y, z] = b.a, bx = b.b[0] - x, by = b.b[1] - y, bz = b.b[2] - z;
+  return { k, side: b.side, head: b.name === 'head', x, y, z, bx, by, bz, bb: bx * bx + by * by + bz * bz, rr: b.r * b.r };
+});
 // Asked for once this code is here, not in the page's head: there they slowed the code itself, and opened later
 export async function loadHero(base) {
   const tex = new THREE.TextureLoader();
@@ -169,15 +224,15 @@ export async function loadHero(base) {
   const { n, P, UV, N, index: corners } = unpack(buf);
   const pos = new Float32Array(n * 3), region = new Uint8Array(n), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4);
   const index = Object.fromEntries(SKIN.map((b, i) => [b.name, i]));
-  const w = new Float32Array(SKIN.length), smooth = THREE.MathUtils.smoothstep;
+  const made = V(), top = new Uint8Array(4), best = new Float64Array(4), smooth = THREE.MathUtils.smoothstep;
   for (let i = 0; i < n; i++) {
     const x = (P[i * 4] / 32767) * 2, y = (P[i * 4 + 1] / 32767) * 2, z = (P[i * 4 + 2] / 32767) * 2, r = N[i * 4 + 3];
-    pos.set([x, y, z], i * 3);
     region[i] = r;
     // Rigid parts ride on a single bone
     const rigid = r === HOOD || r === FACE || r === EYES || r === LINING || (r === GOLD && y > 1.475 && Math.abs(x) < 0.2) ? 'head'
       : r === TRINKETS || r === GEM ? (y > 1.2 ? 'chest' : 'pelvis')
       : r === POUCHES ? (y < 0.87 ? 'thighR' : 'pelvis') : null;
+    shape(made.set(x, y, z), rigid === 'head').toArray(pos, i * 3);
     if (rigid) { si[i * 4] = index[rigid]; sw[i * 4] = 255; continue; }
     // Middle and ring fingers: a gap either side separates them from the others
     const s = x > 0 ? 'L' : 'R', h = HAND[s], wr = restV['ha' + s];
@@ -202,17 +257,23 @@ export async function loadHero(base) {
       sw.set([255 - a, a - c, c, 0], i * 4);
       continue;
     }
-    SKIN.forEach((b, k) => {
-      if (!b.a || (b.side === 'L' && x < -0.01) || (b.side === 'R' && x > 0.01)) { w[k] = 0; return; }
-      const [ax, ay, az] = b.a, bx = b.b[0] - ax, by = b.b[1] - ay, bz = b.b[2] - az;
-      const h = Math.min(1, Math.max(0, ((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz)));
-      const d = Math.hypot(x - ax - bx * h, y - ay - by * h, z - az - bz * h) / b.r;
-      w[k] = Math.exp(-((d * 1.9) ** 2)) + 1e-9;
-      if (b.name === 'head') w[k] *= r === MANTLE ? 0.12 : 0.3; // cloth at the collar follows the chest
-    });
-    const top = [...w.keys()].sort((a, b) => w[b] - w[a]).slice(0, 4), sum = top.reduce((s, k) => s + w[k], 0);
+    // The four bones that pull hardest on this point, strongest first
+    top.fill(0); best.fill(-1);
+    for (const b of SOLID) {
+      if ((b.side === 'L' && x < -0.01) || (b.side === 'R' && x > 0.01)) continue;
+      const dx = x - b.x, dy = y - b.y, dz = z - b.z, h = Math.min(1, Math.max(0, (dx * b.bx + dy * b.by + dz * b.bz) / b.bb));
+      const ex = dx - b.bx * h, ey = dy - b.by * h, ez = dz - b.bz * h;
+      let v = Math.exp((-3.61 * (ex * ex + ey * ey + ez * ez)) / b.rr) + 1e-9;
+      if (b.head) v *= r === MANTLE ? 0.12 : 0.3; // cloth at the collar follows the chest
+      let j = 4;
+      while (j > 0 && v > best[j - 1]) j--;
+      if (j === 4) continue;
+      for (let m = 3; m > j; m--) { best[m] = best[m - 1]; top[m] = top[m - 1]; }
+      best[j] = v; top[j] = b.k;
+    }
+    const sum = best[0] + best[1] + best[2] + best[3];
     let left = 255;
-    top.forEach((k, j) => { const v = j === 3 ? left : Math.min(left, Math.round((w[k] / sum) * 255)); si[i * 4 + j] = k; sw[i * 4 + j] = v; left -= v; });
+    for (let j = 0; j < 4; j++) { const v = j === 3 ? left : Math.min(left, Math.round((best[j] / sum) * 255)); si[i * 4 + j] = top[j]; sw[i * 4 + j] = v; left -= v; }
   }
   const set = (name, arr, size, norm) => body.setAttribute(name, new THREE.BufferAttribute(arr, size, norm));
   set('position', pos, 3); set('normal', N, 4, true); set('uv', UV, 2, true); set('region', region, 1);
@@ -248,6 +309,11 @@ const BUMP = `
 const RIM = `
   float fres = pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);
   outgoingLight += uRim*fres*(.35+.65*smoothstep(-.4,.7,normal.y));`;
+// A soft sheen on every rounded shape, from the open sky on one side and the street on the other, so muscle reads on black cloth
+const FORM = `
+  float turned = 1.-saturate(dot(normal,normalize(vViewPosition)));
+  float form = turned*turned*(1.-.6*metal)*ao;
+  if(!bare) outgoingLight += form*(uRim*.14*smoothstep(-.1,.9,normal.y*.8-normal.x*.5)+vec3(.075,.034,.012)*smoothstep(0.,.9,-normal.y*.7+normal.x*.6));`;
 
 function suitMaterial(u, light) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
@@ -255,9 +321,14 @@ function suitMaterial(u, light) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, dye, u, maps);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float region; flat varying float vReg; varying vec3 vR; varying vec2 vT; varying mat3 vB;')
+      .replace('#include <common>', '#include <common>\nuniform float uCivil; attribute float region; flat varying float vReg; varying vec3 vR; varying vec2 vT; varying mat3 vB;')
       .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nvB = normalMatrix*mat3(skinMatrix);')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = position; vReg = region; vT = uv;');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvR = position; vReg = region; vT = uv;
+        // At his desk he wears a loose hoodie and jeans: they stand off the body and hang in folds
+        if(uCivil > .5 && region < .5){
+          float hoodie = max(step(1.,position.y),step(.22,abs(position.x)));
+          transformed += normalize(normal)*mix(.012,.007+.012*step(abs(position.x),.2),hoodie)*(1.+.5*sin(position.y*46.+sin(position.x*31.)*2.+position.z*22.));
+        }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         flat varying float vReg; varying vec3 vR; varying vec2 vT; varying mat3 vB;
@@ -282,7 +353,14 @@ function suitMaterial(u, light) {
           float on = step(q.x,.22);
           bump = (groove(a)*step(1.,q.y)+groove(b)+groove(q.y-1.262-.4*max(0.,.07-q.x))*step(0.,vR.z)*step(1.,q.y))*on*1.5;
           float limb = q.x > .22 ? fract((q.x-q.y*.9)*17.) : .5; bump += groove((limb-.5+.5*step(limb,.0))*.05)*step(.22,q.x)*.8;
-          col *= 1.+.5*(full ? smoothstep(.35,.65,sn(vR*vec3(5.,3.,5.))) : .5)*step(1.02,q.y); bump += weave*.3*near;
+          if(bare){         // plain clothes: soft cotton above, denim below, creased where they bend
+            bool hoodie = q.y > 1.0 || q.x > .22;
+            float fold = abs(sn(vR*vec3(13.,8.,13.)+sn(vR*9.)*1.6)-.5)*2.;
+            col = (hoodie ? vec3(.026,.027,.032) : vec3(.011,.016,.032))*(.7+.5*fold);
+            bump = smoothstep(0.,.5,fold)*6.+fine*.5*near; rough = .95; wetk = 0.;
+            if(!hoodie) bump += sin((vR.x+vR.y)*900.)*.25*near;
+          } else {
+          col *= 1.+.5*(full ? smoothstep(.35,.65,sn(vR*vec3(5.,3.,5.))) : .5)*step(1.02,q.y); bump += weave*.3*near; }
         } else if(id==1||id==2){ // hood and mantle: heavy cloth
           col = vec3(.0165,.016,.0185); bump = (fine*.8+weave*.6)*near; rough = .95; wetk = .18;
         } else if(id==3){ col = vec3(.014,.0135,.015); bump = fine*.4*near; rough = .5+.2*wear; wetk = .8; }
@@ -320,7 +398,7 @@ function suitMaterial(u, light) {
         if(!bare) normal = normalize(vB*(texture2D(tN,vT).xyz*2.-1.));
         normal = bumped(normal,-vViewPosition,bump*.0009);`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao*ao;')
-      .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*ao')}
+      .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*ao*(bare ? .4 : 1.)')}${FORM}
         outgoingLight = min(outgoingLight,vec3(2.2)); // no sparkle bright enough to flare in the glow
         outgoingLight += (id==8 ? mix(vec3(.08,.25,1.),uB,uDyed) : vec3(.86,.93,1.))*lit*uGlow;
         #include <opaque_fragment>`);
@@ -383,23 +461,29 @@ function aim(q, parent, a0, b0, a, b) {
   q.copy(parent).premultiply(turn.setFromUnitVectors(d1, d2));
 }
 // Turn a limb bone so its hinge, not just its direction, is right. back: where the elbow points.
-const mRest = new THREE.Matrix4(), BACK = new THREE.Vector3(0, 0, -1);
+const mRest = new THREE.Matrix4(), BACK = new THREE.Vector3(0, 0, -1), FRONT = new THREE.Vector3(0, 0, 1);
 function limbBasis(m, along, back) {
   bx.copy(along).normalize();
   by.copy(back).addScaledVector(bx, -back.dot(bx)).normalize();
   return m.makeBasis(bx, by, bz.crossVectors(bx, by));
 }
-function hinge(q, a0, b0, a, b, back) {
-  limbBasis(mRest, d1.subVectors(restV[b0], restV[a0]), BACK).transpose();
+function hinge(q, a0, b0, a, b, back, rest = BACK) {
+  limbBasis(mRest, d1.subVectors(restV[b0], restV[a0]), rest).transpose();
   q.setFromRotationMatrix(limbBasis(m4, d1.subVectors(b, a), back).multiply(mRest));
 }
 // Two-bone reach: fixed limb lengths, bending toward the pole
-function reachTo(root, target, pole, l1, l2, mid, end) {
+// keep: the way it bent a moment ago. A nearly straight limb would otherwise flip its elbow or knee over
+function reachTo(root, target, pole, l1, l2, mid, end, keep, hold) {
   d1.subVectors(target, root);
   const d = Math.min(d1.length(), (l1 + l2) * 0.998);
   d1.normalize();
   d2.subVectors(pole, root);
   d2.addScaledVector(d1, -d2.dot(d1)).normalize();
+  if (hold) {
+    keep.addScaledVector(d1, -keep.dot(d1));
+    if (keep.lengthSq() > 0.05) d2.lerp(keep.normalize(), hold).normalize();
+  }
+  keep.copy(d2);
   const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
   mid.copy(root).addScaledVector(d1, along).addScaledVector(d2, Math.sqrt(Math.max(0, l1 * l1 - along * along)));
   end.copy(root).addScaledVector(d1, d);
@@ -413,7 +497,62 @@ export function stretch(mesh, a, b, r = 1) {
   mesh.scale.set(r, len, r);
 }
 
+/* ---------- Weight ---------- */
+// Every loose part of him is a small mass on a spring: it arrives late, swings past and settles, and it is thrown
+// about by his real turns and jolts. free: how far it may stray, in metres.
+const LOOSE = [['ft', 15, 0.42, 0.2, 1], ['kn', 19, 0.5, 0.11, 0.55], ['ha', 16, 0.45, 0.17, 0.5], ['el', 20, 0.5, 0.09, 0.3]];
+function createWeight() {
+  const parts = LOOSE.flatMap(([j, w, z, free, drag]) => ['L', 'R'].map((s) => ({ key: j + s, s, leg: j === 'ft' || j === 'kn', w, z, free, drag })))
+    .concat([{ key: 'chest', w: 26, z: 0.5, free: 0.03, drag: 0 }, { key: 'neck', w: 23, z: 0.45, free: 0.05, drag: 0 }]);
+  for (const p of parts) Object.assign(p, { at: V(), v: V() });
+  const place = V(), going = V(), was = V(), jolt = V(), spin = Q(), before = Q(), force = V();
+  let last = null, fresh = true;
+  return (T, H, group, time, wind, air, firm) => {
+    const dt = last === null ? 0 : time - last;
+    last = time;
+    going.copy(place);
+    place.copy(group.position);
+    going.subVectors(place, going);
+    const still = !(dt > 0 && dt < 0.12) || going.length() > 9; // a cut, or a moment frozen in time
+    if (still) {
+      for (const p of parts) { p.at.copy(T[p.key]); p.v.set(0, 0, 0); }
+      fresh = true; jolt.set(0, 0, 0); before.copy(group.quaternion);
+      return 0;
+    }
+    // What his turn and his change of speed do to loose limbs, in his own space
+    spin.copy(group.quaternion).invert();
+    going.divideScalar(dt);
+    if (fresh) was.copy(going);
+    fresh = false;
+    jolt.lerp(force.subVectors(was, going).divideScalar(dt).clampLength(0, 30).applyQuaternion(spin), 1 - Math.exp(-dt * 16));
+    was.copy(going);
+    spin.multiply(before);
+    before.copy(group.quaternion);
+    const n = Math.ceil(dt * 120), h = dt / n;
+    for (const p of parts) {
+      const goal = T[p.key], held = p.leg ? 1 - air : p.s ? THREE.MathUtils.smoothstep(H['fi' + p.s], 0.4, 0.9) : 0;
+      const free = p.free * (1 - held) * (1 - firm);
+      if (free < 0.004) { p.at.copy(goal); p.v.set(0, 0, 0); continue; }
+      if (air > 0.5) { p.at.applyQuaternion(spin); p.v.applyQuaternion(spin); }
+      force.copy(jolt).addScaledVector(wind, p.drag * 1.5 * air);
+      for (let i = 0; i < n; i++) {
+        for (const c of ['x', 'y', 'z']) {
+          p.v[c] += ((goal[c] - p.at[c]) * p.w * p.w - p.v[c] * 2 * p.z * p.w + force[c]) * h;
+          p.at[c] += p.v[c] * h;
+        }
+      }
+      off.subVectors(p.at, goal);
+      const far = off.length();
+      // Muscles and joints stop it softly, not at a wall
+      if (far > 1e-5) goal.addScaledVector(off, (free * Math.tanh(far / free)) / far);
+      if (far > free * 2.5) p.at.copy(goal);
+    }
+    return dt;
+  };
+}
+
 /* ---------- The hero ---------- */
+const TWIST = new THREE.Vector3(0, 1, 0), TILT = new THREE.Vector3(0, 0, 1);
 const CALM = { x: 0, y: 0, z: 0 }, DOWN = { x: 0, y: -9.81, z: 0 };
 export function createHero({ masked = true, shadows = false, low = false } = {}) {
   const group = new THREE.Group();
@@ -460,36 +599,52 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
 
   const T = Object.fromEntries(JOINTS.map((k) => [k, V()]));
   const joints = { haR: V(), haL: V(), neck: V(), web: V(), gripL: V(), gripR: V() }; // web: inside of the right wrist
+  const weight = createWeight(), core = Q(), knee = V(), base = V(), bent = { aL: V(), aR: V(), lL: V(), lR: V() };
   const pole = V(), up = V(), full = Q(), roll = Q(), H = {}, thumb = new THREE.Vector3(0, 0, 1);
   const right = new THREE.Vector3(1, 0, 0), sh = V(), el = V(), ha = V(), tmp = V(), e = new THREE.Euler();
   const place = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
-  const PARTS = ['upper', 'fore', 'hand', 'thigh', 'shin', 'foot', 'arm', 'wrist', 'k1', 'k2', 'f1', 'f2', 't1', 't2'];
+  const PARTS = ['upper', 'fore', 'hand', 'thigh', 'shin', 'foot', 'arm', 'wrist', 'clav', 'k1', 'k2', 'f1', 'f2', 't1', 't2'];
 
   return {
     group, joints,
     setGlow: (v) => (u.uGlow.value = v),
     setRim: (hex, k) => u.uRim.value.set(hex).multiplyScalar(k),
     // wind and gravity are in the hero's own space; time drives the cloth
-    update(from, to, k, { wind = CALM, gravity = DOWN, time = 0 } = {}) {
+    update(from, to, k, { wind = CALM, gravity = DOWN, time = 0, firm = 0 } = {}) {
       for (const n of JOINTS) T[n].set(lerp(from[n][0], to[n][0], k), lerp(from[n][1], to[n][1], k), lerp(from[n][2], to[n][2], k));
       const pitch = lerp(from.pitch, to.pitch, k), point = lerp(from.point, to.point, k);
-      for (const h of HANDS) H[h] = lerp(from[h], to[h], k);
+      for (const h of DIALS) H[h] = lerp(from[h], to[h], k);
+      const dt = weight(T, H, group, time, wind, point, firm), hold = dt ? Math.exp(-dt * 13) : 0;
+      // He breathes, most plainly when he is still
+      const breath = Math.sin(time * 1.9) * (1 - point);
+      T.neck.y += 0.004 * breath; T.neck.z -= 0.003 * breath;
+      // The back is a curve from hips to neck: the hips turn one way, the chest the other, and the spine shares it out
       B.pelvis.position.copy(T.pelvis);
-      frameFrom(B.pelvis.quaternion, right, tmp.subVectors(T.chest, T.pelvis));
-      B.chest.position.subVectors(restV.chest, restV.pelvis).applyQuaternion(B.pelvis.quaternion).add(T.pelvis);
+      frameFrom(core, right, tmp.subVectors(T.chest, T.pelvis));
+      const turned = (q, y, r) => q.multiply(roll.setFromAxisAngle(TWIST, y)).multiply(roll.setFromAxisAngle(TILT, r));
+      turned(B.pelvis.quaternion.copy(core), H.hy, H.hr);
       frameFrom(B.chest.quaternion, right, tmp.subVectors(T.neck, T.chest));
+      turned(B.chest.quaternion, H.cy, H.cr);
+      B.spine.quaternion.copy(B.pelvis.quaternion).slerp(B.chest.quaternion, 0.5);
+      B.spine.position.subVectors(restV.spine, restV.pelvis).applyQuaternion(core).add(T.pelvis);
+      B.chest.position.subVectors(restV.chest, restV.spine).applyQuaternion(core.slerp(B.chest.quaternion, 0.35)).add(B.spine.position);
       B.head.position.subVectors(restV.neck, restV.chest).applyQuaternion(B.chest.quaternion).add(B.chest.position);
-      B.head.quaternion.setFromEuler(e.set(pitch, 0, 0));
+      B.head.quaternion.setFromEuler(e.set(pitch, H.yw, H.rl, 'YXZ'));
+      e.order = 'XYZ';
       joints.neck.copy(B.head.position);
       ['L', 'R'].forEach((s, n) => {
-        const [ua, fa, hd, th, sn, fo, ar, wr, k1, k2, f1, f2, t1, t2] = PARTS.map((x) => B[x + s]);
+        const [ua, fa, hd, th, sn, fo, ar, wr, cv, k1, k2, f1, f2, t1, t2] = PARTS.map((x) => B[x + s]);
         sh.subVectors(restV['sh' + s], restV.chest).applyQuaternion(B.chest.quaternion).add(B.chest.position);
         // The shoulder blade follows an arm raised overhead
         up.set(0, 1, 0).applyQuaternion(B.chest.quaternion);
         tmp.subVectors(T['ha' + s], sh);
         const far = Math.min(1, tmp.length() / 0.52);
-        sh.addScaledVector(tmp.normalize(), 0.032 * far * far * Math.max(0, tmp.dot(up)));
-        reachTo(sh, T['ha' + s], T['el' + s], dist('sh' + s, 'el' + s), dist('el' + s, 'ha' + s), el, ha);
+        sh.addScaledVector(tmp.normalize(), 0.05 * far * far * Math.max(0.25, tmp.dot(up)));
+        // and the collarbone carries the shoulder there
+        base.subVectors(restV['cl' + s], restV.chest).applyQuaternion(B.chest.quaternion).add(B.chest.position);
+        cv.position.copy(base);
+        aim(cv.quaternion, B.chest.quaternion, 'cl' + s, 'sh' + s, base, sh);
+        reachTo(sh, T['ha' + s], T['el' + s], dist('sh' + s, 'el' + s), dist('el' + s, 'ha' + s), el, ha, bent['a' + s], hold);
         pole.copy(d2); // the way the elbow points
         ua.position.copy(sh); fa.position.copy(el); hd.position.copy(ha);
         aim(ua.quaternion, B.chest.quaternion, 'sh' + s, 'el' + s, sh, el);
@@ -499,6 +654,9 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
         ar.position.copy(sh); ar.quaternion.copy(full);
         hinge(full, 'el' + s, 'ha' + s, el, ha, pole);
         const twist = (q, by) => q.copy(full).multiply(roll.setFromAxisAngle(axis, -m * H['ro' + s] * by));
+        // A bent arm bunches its muscle
+        const bend = 1 - Math.max(0, d1.subVectors(el, sh).normalize().dot(d2.subVectors(ha, el).normalize()));
+        ua.scale.z = ar.scale.z = 1 + 0.12 * bend; fa.scale.z = 1 + 0.06 * Math.max(bend, H['fi' + s]);
         twist(fa.quaternion, 0.2);
         twist(wr.quaternion, 0.8); wr.position.copy(el);
         twist(hd.quaternion, 1).multiply(roll.setFromAxisAngle(thumb, m * H['ex' + s]));
@@ -518,10 +676,18 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
         if (s === 'R') joints.web.copy(back).multiplyScalar(-0.034).applyQuaternion(wr.quaternion).add(ha);
         joints['ha' + s].copy(ha);
         sh.subVectors(restV['hip' + s], restV.pelvis).applyQuaternion(B.pelvis.quaternion).add(T.pelvis);
-        reachTo(sh, T['ft' + s], T['kn' + s], dist('hip' + s, 'kn' + s), dist('kn' + s, 'ft' + s), el, ha);
+        reachTo(sh, T['ft' + s], T['kn' + s], dist('hip' + s, 'kn' + s), dist('kn' + s, 'ft' + s), el, ha, bent['l' + s], hold);
+        knee.copy(d2); // the way the knee points
         th.position.copy(sh); sn.position.copy(el); fo.position.copy(ha);
         aim(th.quaternion, B.pelvis.quaternion, 'hip' + s, 'kn' + s, sh, el);
         aim(sn.quaternion, th.quaternion, 'kn' + s, 'ft' + s, el, ha);
+        // A knee only folds one way, so thigh and shin both turn to face it
+        hinge(full, 'hip' + s, 'kn' + s, sh, el, knee, FRONT);
+        th.quaternion.slerp(full, 0.55);
+        hinge(full, 'kn' + s, 'ft' + s, el, ha, knee, FRONT);
+        sn.quaternion.slerp(full, 0.85);
+        const fold = 1 - Math.max(0, d1.subVectors(el, sh).normalize().dot(d2.subVectors(ha, el).normalize()));
+        th.scale.set(1 + 0.05 * fold, 1, 1 + 0.07 * fold); sn.scale.set(1 + 0.04 * fold, 1, 1 + 0.06 * fold);
         flat.setFromEuler(e.set(0, s === 'L' ? 0.3 : -0.3, 0));
         fo.quaternion.copy(sn.quaternion).multiply(turn.setFromAxisAngle(right, 0.75)).slerp(flat, 1 - point);
         legs[n * 2].a.copy(sh); legs[n * 2].b.copy(el); legs[n * 2 + 1].a.copy(el); legs[n * 2 + 1].b.copy(ha);
