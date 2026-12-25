@@ -283,7 +283,7 @@ async function start() {
     requestAnimationFrame(frame);
     const raw = (now - last) / 1000;
     last = now;
-    if (document.hidden) return;
+    if (document.hidden || root.classList.contains('brief')) return; // nothing to see, so rest the graphics chip
     const dt = Math.min(raw, 0.05);
     watch(raw);
     if (game.on || tune.on) {

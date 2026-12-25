@@ -85,6 +85,8 @@ export const content = {
       },
     ],
   },
+  // The one-page summary for people in a hurry. Its facts come from the sections above and below.
+  quick: { button: 'Quick view', open: 'In a hurry? See the quick view', path: 'Experience and education', print: 'Print or save as PDF', close: 'Close' },
   game: {
     name: 'Endless swing',
     title: 'Your turn',

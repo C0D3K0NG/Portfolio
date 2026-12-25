@@ -83,6 +83,20 @@ if (asked > 0) {
 }
 $('#replay').addEventListener('click', () => history.replaceState(null, '', bare()));
 
+// The quick view. Its own address, #quick, can be sent to someone directly.
+const brief = $('#brief');
+const openBrief = () => { if (!brief.open) { brief.showModal(); root.classList.add('brief'); skipFilm(); } };
+const skipFilm = () => { if (!root.classList.contains('ready')) $('#skip').click(); };
+document.querySelectorAll('.quick').forEach((b) => b.addEventListener('click', openBrief));
+brief.querySelector('.shut').addEventListener('click', () => brief.close());
+brief.querySelector('.print').addEventListener('click', () => print());
+brief.addEventListener('close', () => {
+  root.classList.remove('brief');
+  if (location.hash === '#quick') history.replaceState(null, '', bare());
+});
+if (location.hash === '#quick') setTimeout(openBrief);
+addEventListener('hashchange', () => { if (location.hash === '#quick') openBrief(); });
+
 // Trying to scroll during the film points to the way out
 const skip = $('#skip');
 const nudge = () => { if (root.classList.contains('playing')) skip.classList.add('nudge'); };

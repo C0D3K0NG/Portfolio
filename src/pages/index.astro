@@ -5,7 +5,7 @@ import { csp } from '../csp.js';
 import { SUITS, TRIMS, WEATHERS, TIMES, FIRST } from '../intro/look.js';
 const base = import.meta.env.BASE_URL;
 const site = Astro.site ?? Astro.url, here = new URL(base, site).href, card = new URL(`${base}share.jpg`, site).href;
-const { name, share, role, loadingText, resumeUrl, origin, skills, projects, game, contact } = content;
+const { name, share, role, loadingText, resumeUrl, origin, skills, projects, game, quick, contact } = content;
 // The made-up network in the lab demo: name, position in percent, and for weak ones the flaw and its fix
 const hosts = [
   ['Router', 50, 14], ['Web server', 19, 33, 'Old software', 'Updated'], ['Laptop', 81, 31, 'Firewall is off', 'Firewall on'],
@@ -36,7 +36,7 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2314171d'/><path d='M6 22 26 13' stroke='%23ffa630' stroke-width='3'/></svg>" />
     <link rel="preload" href={`${import.meta.env.BASE_URL}hero.bin`} as="fetch" crossorigin="anonymous" />
     <title>{share.title}</title>
-    <noscript><style>#loader, #black { display: none !important; } #title { opacity: 1 !important; visibility: visible !important; } html { overflow: auto !important; } #controls, #copy, .cue, .desk, .yours { display: none !important; } #menu { opacity: 1 !important; visibility: visible !important; }</style></noscript>
+    <noscript><style>#loader, #black { display: none !important; } #title { opacity: 1 !important; visibility: visible !important; } html { overflow: auto !important; } #controls, #copy, .cue, .desk, .yours, .quick { display: none !important; } #menu { opacity: 1 !important; visibility: visible !important; }</style></noscript>
   </head>
   <body>
     <canvas id="stage" aria-hidden="true"></canvas>
@@ -44,6 +44,7 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
     <header id="title">
       <h1 class="name">{name}</h1>
       {role && <p>{role}</p>}
+      <button class="quick">{quick.open}</button>
     </header>
     <div id="black"></div>
     <div class="bar top"></div>
@@ -67,6 +68,7 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
       <button class="dress">Customise</button>
       <button id="replay" aria-label="Replay intro"><span>Replay<span class="wide"> intro</span></span></button>
       {resumeUrl && <a href={resumeUrl}>Résumé</a>}
+      <button class="quick">{quick.button}</button>
       <button id="skip">Skip intro</button>
     </div>
 
@@ -188,8 +190,29 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
         <a class="mail" href={`mailto:${contact.email}`}>{contact.email}</a>
         <button id="copy"><span aria-live="polite">Copy email address</span></button>
         <p class="links">{contact.links.map((l) => <a href={l.url} rel="me noopener" target="_blank">{l.text}</a>)}</p>
+        <button class="quick">{quick.button}</button>
       </section>
     </main>
+
+    <dialog id="brief" aria-label={quick.button}>
+      <header>
+        <h2>{share.title}</h2>
+        <p class="reach"><a href={`mailto:${contact.email}`}>{contact.email}</a>{contact.links.map((l) => <a href={l.url} rel="me noopener" target="_blank">{l.text}</a>)}</p>
+        <p class="tools"><button class="print">{quick.print}</button><button class="shut" autofocus>{quick.close}</button></p>
+      </header>
+      <p class="about">{origin.story.join(' ')}</p>
+      <div class="cols">
+        <section><h3>{projects.title}</h3>
+          {projects.items.map((p) => <><h4>{p.name}</h4><p>{p.text}</p><ul>{p.points.map((t) => <li>{t}</li>)}</ul></>)}
+        </section>
+        <section><h3>{quick.path}</h3>
+          {origin.path.map((s) => <><h4>{s.what}</h4><p><time>{s.when}.</time> {s.more}</p></>)}
+        </section>
+        <section><h3>{skills.title}</h3>
+          <dl>{skills.groups.map((g) => <div><dt>{g.name}</dt><dd>{g.items.join(', ')}</dd></div>)}</dl>
+        </section>
+      </div>
+    </dialog>
 
     <script>
       import '../intro/page.js';
@@ -415,6 +438,35 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
     .web-on:not(.no-gl) #skills h3 { top: calc(5.7rem + var(--big)); }
   }
 
+  /* The quick view: a plain bright page, easy to skim and to print */
+  #brief { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: clamp(1.1rem, 2.6vw, 2.4rem) clamp(1.1rem, 4vw, 4rem); overflow: auto; background: #eef2f9; color: #14213a; line-height: 1.42; }
+  #brief header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.8rem; }
+  #brief h2 { font-size: clamp(1.9rem, 3.4vw, 2.9rem); margin: 0; }
+  #brief .reach { display: flex; flex-wrap: wrap; gap: 0 1.3rem; } #brief .reach a { color: #14213a; font-weight: 600; padding: 0.55rem 0; text-underline-offset: 0.2em; text-decoration-color: #c9302f; text-decoration-thickness: 2px; } #brief .reach a:hover { color: #b3202a; }
+  #brief .tools { display: flex; gap: 0.5rem; margin-left: auto; }
+  #brief button { font: inherit; font-weight: 650; min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 6px; background: #14213a; color: #fff; cursor: pointer; } #brief button:hover { background: #2a4070; } #brief :focus-visible { outline-color: #1d4fd8; }
+  #brief .about { margin: 0.9rem 0 1.3rem; max-width: 78ch; font-size: 1.12rem; }
+  #brief .cols { display: grid; grid-template-columns: 1.15fr 1.1fr 0.9fr; gap: clamp(1.4rem, 3.4vw, 3.6rem); }
+  #brief h3 { color: #b3202a; font-size: 1.25rem; margin-bottom: 0.5rem; }
+  #brief h4 { font-size: 1.04rem; font-weight: 700; margin-top: 0.75rem; } #brief h3 + h4 { margin-top: 0; }
+  #brief ul { padding-left: 1.1rem; margin-top: 0.2rem; } #brief time { font-weight: 600; }
+  #brief dl { display: grid; gap: 0.5rem; } #brief dt { font-weight: 700; } #brief dd { margin: 0; }
+  #title .quick, .contact .quick { font: inherit; font-weight: 600; min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 5px; cursor: pointer; color: var(--text); background: rgb(5 8 15 / 0.62); transition: color 0.2s, background 0.2s; }
+  #title .quick { position: absolute; top: calc(50% + clamp(2.6rem, 7.6vw, 8rem)); pointer-events: auto; text-shadow: none; }
+  .contact .quick { background: #16233a; margin-top: 1.2rem; }
+  :is(#title, .contact) .quick:hover { color: var(--amber); background: rgb(5 8 15 / 0.9); }
+  .ready #controls .quick { display: none; }
+  @media (max-width: 960px) { #brief .cols { grid-template-columns: minmax(0, 1fr); } #brief .tools { margin-left: 0; } }
+  @media print {
+    @page { margin: 12mm; }
+    html, body { background: #fff !important; overflow: visible !important; }
+    body > :not(#brief) { display: none !important; }
+    #brief:not([open]) { display: block; }
+    #brief { position: static; height: auto; padding: 0; overflow: visible; background: #fff; font-size: 9.6pt; color: #000; }
+    #brief .tools { display: none; } #brief .cols { grid-template-columns: 1.15fr 1.1fr 0.9fr; gap: 7mm; } #brief section { break-inside: auto; }
+    #brief .reach a[target]::after { content: ' (' attr(href) ')'; font-weight: 400; font-size: 8pt; }
+  }
+
   /* The endless swing */
   main section.yours { min-height: 70svh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(2rem, 5vw, 6rem); align-items: center; background: #111a33; }
   .yours img { display: block; width: 100%; height: auto; border-radius: 14px; }
@@ -424,7 +476,7 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
   .big { margin: 1.8rem 0 0.8rem; }
   .big:hover, :is(.card, #tune) .go:hover { background: #ffbe66; }
   .playing #controls :is(.play, .dress), .no-gl .yours { display: none; }
-  .gaming, .tuning { overflow: hidden; }
+  .gaming, .tuning, .brief { overflow: hidden; }
   :is(.gaming, .tuning) :is(#title, #menu, .play, .dress, #replay, #skip) { visibility: hidden !important; }
   :is(.gaming, .tuning) #controls :not(#sound, #sound *) { display: none; }
   .gaming #controls { opacity: 1; visibility: visible; top: auto; bottom: clamp(0.75rem, 2vw, 1.5rem); }
