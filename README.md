@@ -8,6 +8,27 @@
 
 <p align="center"><img src=".github/media/thread.svg" width="100%" alt="" /></p>
 
+## About
+
+This is the personal developer portfolio of **Rajdeep Saha**, a computer science student from West Bengal, India, looking for opportunities in cybersecurity. It shows my projects, skills, experience and education.
+
+It is a personal project and not a business. Nothing is for sale, there are no ads, and the stars in the game are only points.
+
+| | |
+| --- | --- |
+| **Website** | [c0d3k0ng.github.io/Portfolio](https://c0d3k0ng.github.io/Portfolio/) |
+| **Status** | Finished and live |
+| **Email** | [1rajofficial0@gmail.com](mailto:1rajofficial0@gmail.com) |
+| **GitHub** | [C0D3K0NG](https://github.com/C0D3K0NG) |
+| **LinkedIn** | [Rajdeep Saha](https://www.linkedin.com/in/rajdeep-saha-b92452292/) |
+
+## Projects
+
+- **Network Vulnerability Assessment Lab:** a lab for finding weak spots before someone else does. I scanned local and virtual networks with open-source tools, found Linux misconfigurations, and wrote up a fix for each finding.
+- **SyncBoard:** a drawing board that several people can work on at the same moment, with live changes over WebSockets, control over who can do what, and Docker on Linux.
+
+Both have a small working demo on the site.
+
 ## Swing it yourself
 
 Hold left or right to fire a web at that wall. Let go to fly. Dodge the billboards, cranes, bridges and drones, and catch stars: they win back lives, and buy him new clothes. The avenue never ends.
@@ -16,7 +37,7 @@ Hold left or right to fire a web at that wall. Let go to fly. Dodge the billboar
 
 ## Skills, hung on a web
 
-Scroll and the web spins itself. Touch a skill to pluck its thread. With the sound on, each one plays its own note.
+Scroll and the web spins itself. Touch a skill to pluck its thread. With the sound on, each one plays its own note. On a phone he swings to a new building and fires a new web for each kind of skill.
 
 <p align="center"><img src=".github/media/skills.webp" width="100%" alt="The hero weaves a web and skill names light up along its threads" /></p>
 
@@ -53,8 +74,6 @@ Then open http://localhost:4321.
 
 Built with [Astro](https://astro.build) and [Three.js](https://threejs.org).
 
-## Say hello
-
-[LinkedIn](https://www.linkedin.com/in/rajdeep-saha-b92452292/) · [Email](mailto:1rajofficial0@gmail.com)
+## The hero
 
 The hero, his logo and his suit are my own design. Please don't reuse them without asking.
