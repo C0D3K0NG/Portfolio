@@ -2,6 +2,7 @@
 import { content } from '../content.js';
 import { secrets } from './secrets.js';
 import { SUITS, WEATHERS, TIMES } from './look.js';
+import { wallet, stars } from './wallet.js';
 
 const root = document.documentElement, $ = (s) => document.querySelector(s);
 const box = $('#term'), log = box.querySelector('.log'), form = box.querySelector('form'), input = form.querySelector('input');
@@ -24,6 +25,8 @@ const pick = (key, list) => (word) => {
   const name = word.toLowerCase(), id = Object.keys(list).find((k) => k === name || list[k][0].toLowerCase() === name), open = Object.keys(list).filter((k) => k !== 'aurora' || secrets.all);
   if (!terminal.scene) return say('The 3D city is not running here, so there is nothing to change.');
   if (!id || !open.includes(id)) return say(`${key} can be: ${open.join(', ')}. For example: ${key} ${open[1]}`);
+  const price = wallet.cost(key, id);
+  if (price) return say(`The ${id} ${key} costs ${stars(price)}, and you have ${wallet.stars}. Try it on in Customise, or type play to catch some.`);
   terminal.scene.set({ [key]: id });
   say(`${key} is now ${id}.`);
 };
@@ -42,6 +45,7 @@ const COMMANDS = {
   quick: ['everything on one page', () => press('#title .quick')],
   play: [game.name, () => press('#controls .play')],
   suit: ['change his suit, e.g. suit ghost', pick('suit', SUITS)],
+  stars: ['how many you can spend', () => say(`You have ${stars(wallet.stars)}. Catch them in the game, spend them in Customise.`)],
   weather: ['e.g. weather snow', pick('weather', WEATHERS)],
   time: ['e.g. time dawn', pick('time', TIMES)],
   secrets: ['what you have found', () => {
@@ -68,7 +72,7 @@ const COMMANDS = {
   date: ['', () => say(new Date().toString())],
   echo: ['', (words) => say(words)],
 };
-const SAME = { man: 'help', '?': 'help', commands: 'help', bio: 'about', experience: 'path', education: 'path', email: 'contact', hire: 'contact', resume: 'quick', cv: 'quick', game: 'play', dir: 'ls', cls: 'clear', quit: 'exit', q: 'exit', close: 'exit', balloon: 'pop', lightning: 'thunder' };
+const SAME = { wallet: 'stars', balance: 'stars', man: 'help', '?': 'help', commands: 'help', bio: 'about', experience: 'path', education: 'path', email: 'contact', hire: 'contact', resume: 'quick', cv: 'quick', game: 'play', dir: 'ls', cls: 'clear', quit: 'exit', q: 'exit', close: 'exit', balloon: 'pop', lightning: 'thunder' };
 
 // A plain question: look for a skill by name first, then for what it is about
 const ASK = [

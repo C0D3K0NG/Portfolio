@@ -1,10 +1,11 @@
 // The endless swing as the visitor meets it: controls, score, lives and the cards between runs.
 import * as THREE from 'three';
 import { createRun, HZ, LIVES } from './run.js';
+import { wallet, stars } from './wallet.js';
 
 const $ = (s) => document.querySelector(s), root = document.documentElement;
 const box = $('#game'), card = box.querySelector('.card'), go = box.querySelector('.go'), quit = box.querySelector('.quit');
-const title = card.querySelector('h2'), tell = card.querySelector('.tell'), tally = card.querySelector('.tally');
+const title = card.querySelector('h2'), tell = card.querySelector('.tell'), tally = card.querySelector('.tally'), shop = card.querySelector('.shop'), fund = card.querySelector('.fund');
 const score = box.querySelector('.score b'), starred = box.querySelector('.stars b'), lives = box.querySelector('.lives'), pauseBtn = box.querySelector('.pause');
 const touch = matchMedia('(pointer: coarse)').matches;
 const HOW = touch
@@ -16,6 +17,7 @@ const best = {
 };
 const showBest = () => document.querySelectorAll('.best').forEach((el) => (el.textContent = best.get() ? `Your best score: ${best.get().toLocaleString('en')}` : ''));
 showBest();
+const funds = () => (wallet.stars ? `You have ${stars(wallet.stars)} to spend in Customise.` : 'Stars you catch buy suits, trims and web colours in Customise.');
 
 export function createGame(audio, calm) {
   const run = createRun(), V = () => new THREE.Vector3();
@@ -46,6 +48,7 @@ export function createGame(audio, calm) {
     title.textContent = heading;
     tell.textContent = text;
     go.textContent = button;
+    fund.textContent = funds();
     card.hidden = false;
     pauseBtn.hidden = true;
     go.focus({ preventScroll: true });
@@ -110,6 +113,7 @@ export function createGame(audio, calm) {
 
   go.onclick = begin;
   quit.onclick = leave;
+  shop.onclick = async () => { await leave(); $('#controls .dress').click(); };
   pauseBtn.onclick = pause;
   document.querySelectorAll('.play').forEach((b) => b.addEventListener('click', enter));
   const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
@@ -173,7 +177,7 @@ export function createGame(audio, calm) {
         for (const e of run.step(want, 1 / HZ)) {
           if (mode !== 'play') continue;
           if (e === 'fire') audio.shot(-run.b.line.side);
-          else if (e === 'star' || e === 'life') { audio.play(e); if (e === 'life') flash('gain'); }
+          else if (e === 'star' || e === 'life') { audio.play(e); if (e === 'life') flash('gain'); else wallet.earn(); }
           else if (e === 'hit' || e === 'street') { audio.play('hit'); flash('hurt'); }
           else if (e === 'over') over = 0.45;
         }

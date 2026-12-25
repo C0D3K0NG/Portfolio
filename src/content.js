@@ -105,7 +105,7 @@ export const content = {
   game: {
     name: 'Endless swing',
     title: 'Your turn',
-    text: 'Take the web yourself. Swing down an avenue that never ends, dodge what is in the way and catch the stars.',
+    text: 'Take the web yourself. Swing down an avenue that never ends, dodge what is in the way and catch stars to spend on new suits, trims and web colours.',
     button: 'Play endless swing',
   },
   contact: {

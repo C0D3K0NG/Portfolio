@@ -10,7 +10,7 @@
 
 ## Swing it yourself
 
-Hold left or right to fire a web at that wall. Let go to fly. Dodge the billboards, cranes, bridges and drones, and catch stars to win back a life. The avenue never ends.
+Hold left or right to fire a web at that wall. Let go to fly. Dodge the billboards, cranes, bridges and drones, and catch stars: they win back lives, and buy him new clothes. The avenue never ends.
 
 <p align="center"><img src=".github/media/game.webp" width="100%" alt="Playing the endless swing game: the hero swings past billboards and drones above the traffic" /></p>
 
@@ -24,7 +24,7 @@ Scroll and the web spins itself. Touch a skill to pluck its thread. With the sou
 
 ## Also inside
 
-- **Make it yours:** change his suit, his web colours, the weather and the hour. The site remembers.
+- **Make it yours:** spend the stars you catch on suits, trims and web colours. The weather, the hour and one ghostly suit are free. The site remembers.
 - **Quick view:** everything on [one plain page](https://c0d3k0ng.github.io/Portfolio/#quick) that prints on one sheet.
 - **Seven secrets:** find them all to unlock one more suit. A terminal is one of them.
 - **A lab you can use:** scan a pretend network, find its three weak machines and fix them.
