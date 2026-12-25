@@ -462,13 +462,25 @@ async function start() {
     render(frozen ? 0.016 : dt);
   }
 
+  // The first section's lettering too: a browser prepares it on first sight, which froze the ride for a quarter of a second
+  // Done while the graphics chip builds the scenes, so it costs no waiting
+  const lettering = async () => {
+    const from = scrollY, first = $('.origin');
+    if (first && !from) {
+      const top = first.getBoundingClientRect().top, covers = [$('#loader'), $('#black')];
+      for (const c of covers) if (c) c.style.opacity = 0.997; // a solid cover would let the browser skip what is behind it
+      for (const at of [0.7, 0.35, 0, -0.35]) { scrollTo(0, top - innerHeight * at); await wait(160); }
+      scrollTo(0, from);
+      for (const c of covers) if (c) c.style.opacity = '';
+    }
+  };
   // Compile and draw every shot once behind the loader, so no cut stutters
   // Compiled for where they are really drawn, or every shader would be built a second time
   renderer.setRenderTarget(post?.target ?? null);
   await Promise.all([
     renderer.compileAsync(room.scene, room.camera),
     renderer.compileAsync(city.scene, city.camera),
-    document.fonts.ready,
+    document.fonts.ready.then(lettering),
   ]);
   renderer.setRenderTarget(null);
   mark('compiled');
@@ -484,15 +496,6 @@ async function start() {
   root.classList.remove('gaming');
   craft = null;
   post?.warm();
-  // The first section's lettering too: a browser prepares it on first sight, which froze the ride for a quarter of a second
-  const from = scrollY, first = $('.origin');
-  if (first && !from) {
-    const top = first.getBoundingClientRect().top, covers = [$('#loader'), $('#black')];
-    for (const c of covers) if (c) c.style.opacity = 0.997; // a solid cover would let the browser skip what is behind it
-    for (const at of [0.7, 0.35, 0, -0.35]) { scrollTo(0, top - innerHeight * at); await wait(160); }
-    scrollTo(0, from);
-    for (const c of covers) if (c) c.style.opacity = '';
-  }
   // Everything but the hero is ready by now. He is drawn once in each scene, so his arrival causes no hitch
   await arrived;
   progress = 0.85;

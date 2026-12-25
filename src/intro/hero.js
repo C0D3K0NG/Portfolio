@@ -160,7 +160,7 @@ const near = (a, b, ...p) => {
   const d = b.map((v, i) => v - a[i]), e = p.map((v, i) => v - a[i]), k = Math.min(1, Math.max(0, (d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
   return Math.hypot(e[0] - d[0] * k, e[1] - d[1] * k, e[2] - d[2] * k);
 };
-// The page asks for these three files in its head, so they are on their way before this code is
+// Asked for once this code is here, not in the page's head: there they slowed the code itself, and opened later
 export async function loadHero(base) {
   const tex = new THREE.TextureLoader();
   const [res, normal, ao] = await Promise.all([fetch(base + 'hero.bin'), tex.loadAsync(base + 'hero-normal-s.webp'), tex.loadAsync(base + 'hero-ao.webp')]);
