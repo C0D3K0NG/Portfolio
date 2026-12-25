@@ -7,6 +7,7 @@ import { createFinds } from './finds.js';
 import { createThread, createSplat } from './thread.js';
 import { createWeb, createWebShot } from './web.js';
 import { createRunway } from './runway.js';
+import { createSigns } from './signs.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
 import { paced } from './pace.js';
 import { AIR } from './look.js';
@@ -327,6 +328,8 @@ export function createCity(low, env) {
   const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), rt = new THREE.Vector3();
   const lean = new THREE.Quaternion(), basis = new THREE.Matrix4(), P1 = {}, P2 = {};
   const finds = createFinds(city, walls, flight, low);
+  const signs = createSigns(walls, flight, u, FOG);
+  scene.add(signs);
   let struck = 0, called = -9, calls = 0, clock = 0;
 
   function lightHero() {
@@ -479,7 +482,7 @@ export function createCity(low, env) {
   }
 
   return {
-    scene, camera, flight, web, setting, finds,
+    scene, camera, flight, web, setting, finds, signs,
     // One strike on demand, never closer together than two seconds
     strike() { if (clock - called > 2) { called = clock; calls++; } },
     onStrike: null,
@@ -511,6 +514,7 @@ export function createCity(low, env) {
       beacon.visible = Math.sin(time * 3) > -0.2;
       const riding = t >= 11.75 && !posed;
       if (riding) camera.userData.shot = 5;
+      signs.visible = riding && !game && !craft;
       hero.group.visible = game ? !game.flight.blink : !riding || scroll > 0.004;
       hero.group.quaternion.identity();
       thread.visible = loose.visible = false;

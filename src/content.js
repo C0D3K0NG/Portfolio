@@ -28,6 +28,15 @@ export const content = {
     output: ['$ node secret-identity.js', '✓ mask on   ✓ window open', '! responsibility: still great'],
     status: ['main*', '0 errors, 1 secret', '3:07 AM'],
   },
+  // The neon signs he swings past before Origin. big can be one line or two; keep them to a word or so each.
+  signs: [
+    { small: 'KRISHNAGAR', big: ['HELLO', 'CITY'], note: 'West Bengal' },
+    { small: 'STUDYING', big: ['COMPUTER', 'SCIENCE'], note: '2023 to now' },
+    { small: 'CAMPUS AMBASSADOR', big: ['GEEKS', 'FOR GEEKS'], note: 'since 2024' },
+    { small: 'NOW SHOWING', big: 'SYNCBOARD', note: 'one board, many hands' },
+    { small: 'NOW SHOWING', big: ['NETWORK', 'LAB'], note: 'finds weak spots first' },
+    { small: 'LOOKING FOR', big: ['CYBER', 'SECURITY'], note: 'opportunities' },
+  ],
   // Hung on the web. Each group lights up in turn; names appear exactly as typed here.
   skills: {
     title: 'Skills',
