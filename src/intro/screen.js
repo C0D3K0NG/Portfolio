@@ -27,12 +27,12 @@ export function createScreen() {
     const at = (i, r) => { const a = (i / n) * Math.PI * 2 - 1.45 + 0.09 * Math.sin(i * 5); return [cx + Math.cos(a) * r * 1.02, cy + Math.sin(a) * r]; };
     x.lineCap = 'round';
     for (let i = 0; i < Math.min(n, reach); i++) {
-      x.strokeStyle = '#8fa9cf'; x.lineWidth = 3;
+      x.strokeStyle = '#d99a3c'; x.lineWidth = 3;
       x.beginPath(); x.moveTo(cx, cy); x.lineTo(...at(i, 200)); x.stroke();
     }
     for (let j = 0; j < reach - n; j++) {
       const ring = Math.floor(j / n), r = 30 + ring * 31, i = j % n, a = at(i, r), b = at(i + 1, r);
-      x.strokeStyle = ring === 3 ? '#ff4b55' : ring === 5 ? '#4f7dff' : '#7690b8'; x.lineWidth = 3;
+      x.strokeStyle = ring === 3 ? '#ff4b55' : ring === 5 ? '#4f7dff' : '#c98a34'; x.lineWidth = 3;
       x.beginPath(); x.moveTo(...a); x.quadraticCurveTo(cx + ((a[0] + b[0]) / 2 - cx) * 0.82, cy + ((a[1] + b[1]) / 2 - cy) * 0.82, ...b); x.stroke();
     }
     if (!awake) return;

@@ -1,4 +1,4 @@
-// The web line: twisted silver strands with loose fibres, wound with one red and one blue
+// The web line: twisted gold strands with loose fibres, wound with one red and one blue
 // strand that throw small sparks. All of it moves in the vertex shader.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -55,14 +55,14 @@ export function createThread(low) {
       void main(){
         float grain = .75+.5*h(floor(vY*vLen*900.));
         float pulse = 1.+.9*pow(max(0.,.5+.5*sin(vY*vLen*1.3-uTime*9.)),12.);
-        vec3 deep = vec3(.13,.16,.21), hot = vec3(.78,.86,.98);
+        vec3 deep = vec3(.2,.095,.018), hot = vec3(1.15,.66,.17);
         vec3 c = mix(deep,hot,pow(max(0.,vFace),1.6))*grain*pulse;
-        c = mix(c, vec3(.42,.47,.55)*grain, vLoose);
+        c = mix(c, vec3(.62,.36,.1)*grain, vLoose);
         if(vTint > .5){
           // Coloured strands glow softly, with bright glints racing along them
           vec3 dye = vTint < 1.5 ? mix(vec3(1.,.035,.05),uA,uDyed) : mix(vec3(.06,.17,1.),uB,uDyed);
           float run = pow(max(0.,sin(vY*vLen*2.1-uTime*11.+vTint*2.4)),24.);
-          c = dye*(.45+.55*vFace)*grain+(dye*2.6+.25)*run;
+          c = dye*(.45+.55*vFace)*grain+(dye*2.6+vec3(.4,.21,.04))*run;
         }
         // A spent thread burns away from the loose end
         if(uFade < .999 && h(floor(vY*vLen*60.)+floor(vFace*4.)) > uFade*1.6-vY*.6) discard;
@@ -113,8 +113,8 @@ export function createThread(low) {
 // The web that bursts across the lens when the first line hits it. Lies in the camera's plane.
 export function createSplat() {
   const rnd = seeded(23), P = [], C = [], I = [];
-  const SILVER = [0.8, 0.88, 1], RED = [2.2, 0.08, 0.12], BLUE = [0.14, 0.4, 2.4];
-  // Two strands wound round each other, silver over red and blue
+  const GOLD = [1.2, 0.6, 0.1], RED = [2.2, 0.08, 0.12], BLUE = [0.14, 0.4, 2.4];
+  // Two strands wound round each other, gold over red and blue
   let twists = 0;
   const twist = (at, len, w) => {
     twists++;
@@ -124,8 +124,8 @@ export function createSplat() {
       const dx = u - m, dy = v - q, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, a = (len * k) / 0.0065 + s * Math.PI;
       const off = Math.sin(a) * w * 0.8, h = w * (0.42 + 0.14 * Math.cos(a)), z = Math.cos(a) * 0.0004, n = P.length / 3;
       P.push(x + nx * (off - h), y + ny * (off - h), z, x + nx * (off + h), y + ny * (off + h), z);
-      const spark = (len * k + twists * 0.037) % 0.11; // short glints of colour on a silver line
-      const dye = s === 0 || spark > 0.03 ? SILVER : (Math.floor((len * k + twists * 0.037) / 0.11) + twists) % 2 ? RED : BLUE, lit = 0.65 + 0.35 * Math.cos(a);
+      const spark = (len * k + twists * 0.037) % 0.11; // short glints of colour on a gold line
+      const dye = s === 0 || spark > 0.03 ? GOLD : (Math.floor((len * k + twists * 0.037) / 0.11) + twists) % 2 ? RED : BLUE, lit = 0.65 + 0.35 * Math.cos(a);
       for (let e = 0; e < 2; e++) C.push(dye[0] * lit, dye[1] * lit, dye[2] * lit);
       if (i) I.push(n - 2, n - 1, n, n, n - 1, n + 1);
     }
@@ -149,7 +149,7 @@ export function createSplat() {
     Object.assign(s.uniforms, dye);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${DYE}`).replace('#include <color_fragment>', `#include <color_fragment>
       if(uDyed > .5){
-        if(vColor.r > vColor.b*3.) diffuseColor.rgb = uA*vColor.r;
+        if(vColor.r > vColor.g*6.) diffuseColor.rgb = uA*vColor.r;
         else if(vColor.b > vColor.r*3.) diffuseColor.rgb = uB*vColor.b;
       }`);
   };

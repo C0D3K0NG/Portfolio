@@ -88,8 +88,8 @@ export function createWeb(low) {
         float a = vLen*95., s1 = sin(a)*.5, front = cos(a);
         float d1 = abs(vSide-s1), d2 = abs(vSide+s1), near = front > 0. ? d1 : d2;
         float body = max(smoothstep(.62,.1,near), smoothstep(.55,.1,min(d1,d2))*.55);
-        vec3 c = mix(vec3(.07,.09,.12), vec3(.5,.57,.68), body);
-        // Red and blue glints slide along the silver
+        vec3 c = mix(vec3(.12,.06,.014), vec3(.86,.49,.13), body);
+        // Red and blue glints slide along the gold
         float g = fract(vLen*.42-uTime*.07), turn = mod(floor(vLen*.42-uTime*.07),2.);
         vec3 dye = turn < .5 ? vec3(1.9,.07,.1) : vec3(.12,.36,2.1);
         c = mix(c, dye, smoothstep(.1,.05,abs(g-.5))*.85);
@@ -100,7 +100,7 @@ export function createWeb(low) {
         // Light runs outward from a plucked crossing, and along the growing tip
         float ring = length((vSpot-uPulse.xy)*uSize)-uPulse.z*3.4;
         c += vec3(1.6,.85,.3)*exp(-ring*ring*26.)*exp(-uPulse.z*3.2);
-        c += vec3(1.7,1.9,2.4)*smoothstep(.035,0.,uGrow-vBorn)*step(uGrow,1.);
+        c += vec3(2.2,1.15,.25)*smoothstep(.035,0.,uGrow-vBorn)*step(uGrow,1.);
         gl_FragColor = vec4(c*mix(.45,1.,vThin),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
