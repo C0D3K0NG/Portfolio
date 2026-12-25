@@ -5,6 +5,8 @@ import { clamp, ramp, seeded } from './util.js';
 export const ROW = 29, ROWS = 12, HZ = 120, LIVES = 3, STARS_PER_LIFE = 12;
 const G = 12.5, FIRE = 0.13, SNAP = 1.02; // a line lets go by itself past this angle
 const HERO = 0.65, REACH = 2.7; // how wide he is to a hurdle, and how far he can grab a star
+const CLOSE = 2.4, LOW = 13; // passing a hurdle this near, or the street this low, is worth something
+export const DARE = 15;
 
 // The buildings either side, in a pattern that repeats every ROWS rows. side: +1 is the left of the screen.
 export function avenue() {
@@ -87,22 +89,31 @@ export function parts(h, t) {
     const sway = Math.sin(t * 1.3 + h.phase) * 2;
     return [[h.side * 7, h.y, h.z, 26, 1.6, 1.6], [-h.side * 3 + sway, h.y - 11, h.z, 4.6, 4.6, 4.6]];
   }
+  if (h.kind === 'lift') return [[h.side * 10.5, h.y + Math.sin(t * 0.75 + h.phase) * 8, h.z, 13, 2.2, 2.6]]; // window cleaners, up and down one wall
+  if (h.kind === 'firewall') return [[Math.sin(t * 0.55 + h.phase) * 6.5, h.y, h.z, 7, 25, 0.8]]; // a sheet of light that slides from side to side
+  if (h.kind === 'copter') {
+    const x = Math.sin(t * 0.5 + h.phase) * 7, y = h.y + Math.sin(t * 1.1 + h.phase) * 1.2;
+    return [[x, y, h.z, 6.4, 2.8, 2.6], [x, y + 2, h.z, 10, 0.3, 9]];
+  }
   if (h.kind === 'bridge') return [[0, h.y, h.z, 42, 5, 6]];
   return [[h.side * 10.5, h.y, h.z, 19, h.tall, 1.2]]; // a billboard
 }
-function strikes(b, h, t) {
-  if (Math.abs(h.z - b.z) > 6) return false;
-  return parts(h, t).some(([x, y, z, w, hi, d]) => Math.max(0, Math.abs(b.x - x) - w / 2) ** 2 + Math.max(0, Math.abs(b.y - y) - hi / 2) ** 2 + Math.max(0, Math.abs(b.z - z) - d / 2) ** 2 < HERO * HERO);
+// How much air there is between him and a hurdle
+function gap(b, h, t) {
+  if (Math.abs(h.z - b.z) > 6) return Infinity;
+  return Math.sqrt(Math.min(...parts(h, t).map(([x, y, z, w, hi, d]) => Math.max(0, Math.abs(b.x - x) - w / 2) ** 2 + Math.max(0, Math.abs(b.y - y) - hi / 2) ** 2 + Math.max(0, Math.abs(b.z - z) - d / 2) ** 2)));
 }
+const strikes = (b, h, t) => gap(b, h, t) < HERO;
 
 export function createRun(seed = 1) {
   const body = () => ({ x: 0, y: 74, z: 0, vx: 0, vy: 5, vz: 23, t: 0, rope: 0, line: null, last: null, lane: 0, load: 0, held: 0, ready: true });
-  const g = { b: body(), hurdles: [], stars: [], from: 0, lives: LIVES, caught: 0, safe: 0, state: 'demo', slow: 1 };
-  let rnd = seeded(seed), nextAt = 0, before = '', plan = null, bank = 0;
+  const g = { b: body(), hurdles: [], stars: [], from: 0, lives: LIVES, caught: 0, safe: 0, state: 'demo', slow: 1, near: 0, skims: 0, past: {}, knock: 0 };
+  let rnd = seeded(seed), nextAt = 0, before = '', plan = null, bank = 0, low = false;
 
   function begin(state, s) {
     rnd = seeded(s);
-    Object.assign(g, { state, from: g.b.z, lives: LIVES, caught: 0, safe: g.b.t + 1.5, slow: 1, hurdles: [], stars: [] });
+    Object.assign(g, { state, from: g.b.z, lives: LIVES, caught: 0, safe: g.b.t + 1.5, slow: 1, hurdles: [], stars: [], near: 0, skims: 0, past: {}, knock: g.b.z });
+    low = false;
     nextAt = g.b.z + 125;
     before = '';
     plan = null;
@@ -113,11 +124,11 @@ export function createRun(seed = 1) {
   // Hurdles come one at a time, further apart than one swing needs, and never the same kind twice running
   function build() {
     while (nextAt < g.b.z + 460) {
-      const far = nextAt - g.from, kinds = ['sign', 'sign', far > 250 && 'drone', far > 420 && 'crane', far > 650 && 'bridge'].filter((k) => k && (k !== before || k === 'sign'));
+      const far = nextAt - g.from, kinds = ['sign', 'sign', far > 150 && 'lift', far > 250 && 'drone', far > 340 && 'firewall', far > 480 && 'crane', far > 620 && 'bridge', far > 700 && 'copter'].filter((k) => k && (k !== before || k === 'sign'));
       const kind = kinds[Math.floor(rnd() * kinds.length)], side = rnd() < 0.5 ? 1 : -1;
       before = kind;
-      g.hurdles.push({ kind, side, z: nextAt, y: { sign: 50, drone: 48, crane: 62, bridge: 38 }[kind] + rnd() * { sign: 16, drone: 20, crane: 10, bridge: 9 }[kind], tall: 17 + rnd() * 9,
-        x: 0, span: 3 + rnd() * 4, rate: 0.9 + rnd() * 0.5, phase: rnd() * 6.28, face: Math.floor(rnd() * 8), hit: false });
+      g.hurdles.push({ kind, side, z: nextAt, y: { sign: 50, drone: 48, crane: 62, bridge: 38, lift: 48, firewall: 50, copter: 50 }[kind] + rnd() * { sign: 16, drone: 20, crane: 10, bridge: 9, lift: 14, firewall: 14, copter: 16 }[kind], tall: 17 + rnd() * 9,
+        x: 0, span: 3 + rnd() * 4, rate: 0.9 + rnd() * 0.5, phase: rnd() * 6.28, face: Math.floor(rnd() * 8), hit: false, air: Infinity, gone: false });
       const gap = Math.max(64, 98 - far * 0.012) + rnd() * 18;
       // A string of stars between hurdles, along the line a good swing would take
       if (rnd() < 0.8) {
@@ -182,9 +193,21 @@ export function createRun(seed = 1) {
       events.push('star');
       if (++bank >= STARS_PER_LIFE) { bank = 0; if (g.lives < LIVES) { g.lives++; events.push('life'); } }
     }
+    for (const h of g.hurdles) {
+      if (h.gone) continue;
+      if (b.z - h.z <= 6) { h.air = Math.min(h.air, gap(b, h, b.t)); continue; }
+      h.gone = true;
+      if (h.hit) continue;
+      g.past[h.kind] = (g.past[h.kind] ?? 0) + 1;
+      if (h.air < CLOSE) { g.near++; events.push('near'); }
+    }
+    if (b.y < LOW && b.y > 5) low = true;
+    else if (b.y > LOW + 2 && low) { low = false; g.skims++; events.push('skim'); }
     const street = b.y < 5, wall = b.t > g.safe && g.hurdles.find((h) => !h.hit && strikes(b, h, b.t));
     if (street || wall) {
       if (wall) wall.hit = true;
+      low = false;
+      g.knock = b.z;
       if (b.line) { b.last = { ...b.line, end: b.t, ox: b.x, oy: b.y, oz: b.z }; b.line = null; b.rope = 0; }
       b.ready = false;
       // Thrown clear, with a moment to recover
@@ -202,5 +225,5 @@ export function createRun(seed = 1) {
     pilot, build, step, pace,
   });
   const metres = () => Math.max(0, Math.floor(gone()));
-  return Object.defineProperties(g, { metres: { get: metres }, score: { get: () => metres() + g.caught * 25 } });
+  return Object.defineProperties(g, { metres: { get: metres }, clean: { get: () => Math.max(0, Math.floor(g.b.z - g.knock)) }, score: { get: () => metres() + g.caught * 25 + (g.near + g.skims) * DARE } });
 }

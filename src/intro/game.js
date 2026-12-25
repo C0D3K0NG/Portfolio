@@ -1,12 +1,14 @@
 // The endless swing as the visitor meets it: controls, score, lives and the cards between runs.
 import * as THREE from 'three';
-import { createRun, HZ, LIVES } from './run.js';
+import { createRun, HZ, LIVES, DARE } from './run.js';
+import { createGoals } from './goals.js';
 import { wallet, stars } from './wallet.js';
 
 const $ = (s) => document.querySelector(s), root = document.documentElement;
 const box = $('#game'), card = box.querySelector('.card'), go = box.querySelector('.go'), quit = box.querySelector('.quit');
 const title = card.querySelector('h2'), tell = card.querySelector('.tell'), tally = card.querySelector('.tally'), shop = card.querySelector('.shop'), fund = card.querySelector('.fund');
 const score = box.querySelector('.score b'), starred = box.querySelector('.stars b'), lives = box.querySelector('.lives'), pauseBtn = box.querySelector('.pause');
+const todo = card.querySelector('.goals'), note = box.querySelector('.note');
 const touch = matchMedia('(pointer: coarse)').matches;
 const HOW = touch
   ? 'Hold the left or right side of the screen to fire a web at that wall. Let go to fly.'
@@ -20,7 +22,7 @@ showBest();
 const funds = () => (wallet.stars ? `You have ${stars(wallet.stars)} to spend in Customise.` : 'Stars you catch buy suits, trims and web colours in Customise.');
 
 export function createGame(audio, calm) {
-  const run = createRun(), V = () => new THREE.Vector3();
+  const run = createRun(), goals = createGoals(), V = () => new THREE.Vector3();
   const was = V(), eye = V(), ev = V(), tgt = V();
   const flight = { game: true, calm, p: V(), v: V(), eye, aim: V(), line: null, last: null, loose: null, next: null, load: 0, bank: 0, time: 0, blink: false };
   const lines = new WeakMap();
@@ -42,9 +44,35 @@ export function createGame(audio, calm) {
   };
   const release = () => { held.left = held.right = false; fingers.clear(); };
 
-  function deal(name, heading, text, button) {
+  // Three small goals on the card, with how far this run has come
+  function plan(played) {
+    todo.replaceChildren(...goals.list(played ? run : null).map((g) => {
+      const li = document.createElement('li'), pay = document.createElement('span');
+      li.classList.toggle('done', g.done);
+      li.textContent = g.text;
+      pay.textContent = g.done ? 'Done' : g.at ? `${g.at.toLocaleString('en')} of ${g.need.toLocaleString('en')}` : `+${stars(g.pay)}`;
+      li.append(pay);
+      return li;
+    }));
+    todo.hidden = !todo.children.length;
+  }
+  // One short line near the top, gone in a moment. A finished goal is never pushed aside by a close call
+  let until = 0;
+  function say(text, big) {
+    if (!big && performance.now() < until) return;
+    if (big) until = performance.now() + 2200;
+    note.textContent = text;
+    note.classList.remove('on', 'won');
+    void note.offsetWidth;
+    note.classList.add('on');
+    note.classList.toggle('won', !!big);
+  }
+
+  function deal(name, heading, text, button, played) {
+    plan(played);
     mode = name;
     release();
+    note.classList.remove('on');
     title.textContent = heading;
     tell.textContent = text;
     go.textContent = button;
@@ -54,7 +82,7 @@ export function createGame(audio, calm) {
     go.focus({ preventScroll: true });
   }
   function begin() {
-    if (mode !== 'pause') { run.start(); over = 0; }
+    if (mode !== 'pause') { run.start(); goals.begin(); over = 0; until = 0; note.classList.remove('on'); }
     release();
     mode = 'play';
     tally.textContent = '';
@@ -63,13 +91,13 @@ export function createGame(audio, calm) {
     box.classList.add('live');
     document.activeElement?.blur();
   }
-  const pause = () => { if (mode === 'play') deal('pause', 'Paused', HOW, 'Carry on'); };
+  const pause = () => { if (mode === 'play') deal('pause', 'Paused', HOW, 'Carry on', true); };
   function finish() {
     const s = run.score, top = best.get(), n = run.caught;
     if (s > top) best.set(s);
     showBest();
     tally.textContent = `Score ${s.toLocaleString('en')}. ${s > top ? (top ? `That beats your old best of ${top.toLocaleString('en')}.` : 'Your first score to beat.') : `Your best is ${top.toLocaleString('en')}.`}`;
-    deal('card', s > top && top ? 'New best' : 'Good run', `You swung ${run.metres.toLocaleString('en')} metres and caught ${n} ${n === 1 ? 'star' : 'stars'}.`, 'Swing again');
+    deal('card', s > top && top ? 'New best' : 'Good run', `You swung ${run.metres.toLocaleString('en')} metres and caught ${n} ${n === 1 ? 'star' : 'stars'}.`, 'Swing again', true);
     run.demo();
   }
 
@@ -89,6 +117,7 @@ export function createGame(audio, calm) {
     eye.set(0, 72, run.b.z - 7);
     ev.set(0, 0, 24);
     run.demo();
+    goals.begin();
     tally.textContent = best.get() ? `Your best score is ${best.get().toLocaleString('en')}.` : '';
     deal('card', 'Endless swing', HOW, 'Start');
     await sleep(160);
@@ -179,10 +208,17 @@ export function createGame(audio, calm) {
           if (e === 'fire') audio.shot(-run.b.line.side);
           else if (e === 'star' || e === 'life') { audio.play(e); if (e === 'life') flash('gain'); else wallet.earn(); }
           else if (e === 'hit' || e === 'street') { audio.play('hit'); flash('hurt'); }
+          else if (e === 'near' || e === 'skim') { audio.play('near'); say(`${e === 'near' ? 'Close call' : 'Street skim'} +${DARE}`); }
           else if (e === 'over') over = 0.45;
         }
       }
       if (run.state === 'play') run.build();
+      if (mode === 'play' && run.state === 'play') for (const g of goals.check(run)) {
+        wallet.earn(g.pay);
+        audio.play('life');
+        flash('gain');
+        say(`${g.text}: done. +${stars(g.pay)}`, true);
+      }
       const b = run.b, k = spare * HZ;
       flight.p.set(b.x, b.y, b.z);
       if (was.distanceToSquared(flight.p) < 4) flight.p.lerpVectors(was, flight.p, k);

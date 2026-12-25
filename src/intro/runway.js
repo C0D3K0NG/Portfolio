@@ -4,7 +4,7 @@ import { avenue, parts, ROW, ROWS } from './run.js';
 import { topOff, capMeshes, mark } from './roofs.js';
 import { seeded } from './util.js';
 
-const LENGTH = ROW * ROWS, MAX = 72, MAX_STARS = 48;
+const LENGTH = ROW * ROWS, MAX = 110, MAX_STARS = 48;
 // The billboards. Three short lines each: small, big, small.
 const SIGNS = [
   ['#e2323f', '#fff', 'OPEN ALL NIGHT', 'COFFEE', 'he never sleeps'],
@@ -69,7 +69,7 @@ export function createRunway(low, u, cityMat, haze, streetPlan) {
   boxes.forEach((b, i) => blocks[0].setMatrixAt(i, m4.makeScale(b.w, b.h, b.d).setPosition(b.x, (b.y || 0) + b.h / 2, b.z)));
   for (const m of blocks.slice(1)) { m.instanceMatrix = blocks[0].instanceMatrix; m.count = boxes.length; }
 
-  // Hurdles: one draw call. look: 0 billboard, 1 steel boom, 2 cable, 3 crate, 4 bridge, 5 drone, 6 rotor
+  // Hurdles: one draw call. look: 0 billboard, 1 steel boom, 2 cable, 3 crate, 4 bridge, 5 drone, 6 rotor, 7 firewall, 8 helicopter, 9 window lift, 10 searchlight
   const hg = new THREE.BoxGeometry(1, 1, 1), look = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2);
   look.setUsage(THREE.DynamicDrawUsage);
   hg.setAttribute('look', look);
@@ -115,7 +115,26 @@ export function createRunway(low, u, cityMat, haze, streetPlan) {
           c = vec3(.09,.1,.13)*(.8+.6*vN.y+.5*front);
           if(front > .5) c += vec3(3.,.1,.07)*smoothstep(.36,.12,length(d))*(.6+.4*sin(uTime*9.));
           if(front > .5 && abs(d.x) > .95) c = warn;
-        } else c = vec3(.55,.62,.72);
+        } else if(k < 6.5) c = vec3(.55,.62,.72);
+        else if(k < 7.5){
+          // A net of red light, with packets running through it
+          vec2 g = vec2(vL.x,vL.y), a = abs(fract(g/1.25)-.5)*1.25; float line = max(smoothstep(.56,.61,a.x),smoothstep(.56,.61,a.y));
+          float run = smoothstep(.75,1.,sin(vL.y*1.4-uTime*7.+floor(vL.x/1.25)*2.3)), edge = step(rim,.35);
+          float haze = step(.72,fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.99,78.23)))*43758.5));
+          if(max(line,edge)+haze*.6 < .5) discard;
+          c = mix(vec3(.55,.03,.03),vec3(2.4,.22,.12),max(line*(.55+.9*run),edge*1.2));
+        } else if(k < 8.5){
+          float up = vL.y/vS.y;
+          c = mix(vec3(.72,.74,.78),vec3(.07,.1,.26),step(up,.42))*(.45+.35*vN.y+.35*front);
+          if(vK.y > .5 && abs(vN.y) < .5 && up > .45 && up < .9 && fract(vL.x/1.7) > .1) c = vec3(.03,.06,.08)+vec3(.5,.36,.2)*.3*up;
+          if(vK.y > .5 && abs(up-.42) < .04) c = vec3(1.2,.2,.1);
+        } else if(k < 9.5){
+          // An open deck with a rail round it, lit by its own lamps
+          float deck = step(vL.y,.6);
+          if(abs(vN.y) < .5 && deck < .5 && vL.y < vS.y-.2 && fract(across/1.3) > .1) discard;
+          c = deck > .5 ? warn : vec3(1.,.78,.4)*.8;
+          if(vN.y > .5) c = vec3(.4,.3,.18);
+        } else c = vec3(2.2,2.1,1.7);
         float dist = distance(cameraPosition,vW);
         c = haze(c, dist*.6, vW.y);
         gl_FragColor = vec4(c,1.);
@@ -155,6 +174,24 @@ export function createRunway(low, u, cityMat, haze, streetPlan) {
           put(0, h.face, ...a);
           for (const dy of [-0.32, 0.32]) put(2, 0, h.side * 14, h.y + h.tall * dy, h.z + 1.2, 16, 0.4, 0.4); // brackets back to the wall
         } else if (h.kind === 'bridge') put(4, 0, ...a);
+        else if (h.kind === 'lift') {
+          put(9, 0, ...a);
+          for (const dx of [-5, 5]) put(2, 0, a[0] + dx, (a[1] + 104) / 2, a[2], 0.1, 104 - a[1], 0.1); // ropes from the roof
+          for (const dx of [-3, 2]) { put(8, 0, a[0] + dx, a[1] + 0.35, a[2], 0.55, 1.5, 0.5); put(3, 0, a[0] + dx, a[1] + 1.3, a[2], 0.42, 0.42, 0.42); } // two people hard at work
+        } else if (h.kind === 'firewall') {
+          put(7, 0, ...a);
+          for (const s of [-1, 1]) put(5, 0, a[0], a[1] + s * (a[4] / 2 + 0.4), a[2], a[3] + 0.8, 0.8, 1.2);
+        } else if (h.kind === 'copter') {
+          const way = Math.cos(run.b.t * 0.5 + h.phase) > 0 ? 1 : -1, [x, y, z] = a;
+          put(8, 1, x + way * 0.6, y, z, 4.4, 2.6, 2.4); put(8, 1, x + way * 2.9, y - 0.35, z, 1.2, 1.6, 1.9); // cabin and nose
+          put(8, 0, x - way * 2.9, y + 0.5, z, 3.4, 0.6, 0.5); put(8, 0, x - way * 4.5, y + 1, z, 0.7, 1.9, 0.2); // tail
+          for (const dz of [-1, 1]) put(2, 0, x + way * 0.6, y - 1.75, z + dz, 4.4, 0.14, 0.14);
+          put(2, 0, x + way * 0.3, y + 1.6, z, 0.3, 0.8, 0.3);
+          const spin = run.b.t * 23;
+          put(6, 0, b[0], b[1], z, 0.5 + 9.5 * Math.abs(Math.cos(spin)), 0.08, 0.35 + 8.6 * Math.abs(Math.sin(spin)) * 0.06);
+          put(6, 0, b[0], b[1] + 0.02, z, 0.35 + 9.5 * Math.abs(Math.sin(spin)) * 0.06, 0.08, 0.5 + 8.5 * Math.abs(Math.sin(spin)));
+          put(10, 0, x + way * 1.6, y - 1.45, z - 0.9, 0.5, 0.4, 0.5);
+        }
         else if (h.kind === 'crane') {
           put(1, 0, ...a);
           put(2, 0, b[0], (h.y + b[1]) / 2 + 1, h.z, 0.14, h.y - b[1] - 2, 0.14);
