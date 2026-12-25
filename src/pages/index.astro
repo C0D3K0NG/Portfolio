@@ -514,6 +514,8 @@ const ART = {
   /* Phones: one kind of skill at a time, large, with a row of bars to show the way */
   .web-on:not(.no-gl) #skills.solo {
     height: 980svh; /* six stops of 130, and two for sliding in and out */
+    /* Night air behind the heading, the name and the bars, so they read just as well while he swings past lit windows */
+    .pin::before { content: ''; position: absolute; left: 0; right: 0; top: 0; will-change: transform; height: calc(var(--big) + 12.5rem); pointer-events: none; background: linear-gradient(rgb(5 8 15 / 0.94), rgb(5 8 15 / 0.86) 52%, rgb(5 8 15 / 0.6) 76%, rgb(5 8 15 / 0.2) 92%, transparent); }
     .hint { display: none; }
     h3 { font-size: 1.45rem; transition: opacity 0.08s; }
     h3.on { transition: opacity 0.25s 0.1s, transform 0.25s 0.1s; } /* the old name is gone before the new one comes */
@@ -529,6 +531,7 @@ const ART = {
     @media (min-aspect-ratio: 11/10) { /* on its side: names on the left with him, words on the right */
       h3 { max-width: none; font-size: 1.2rem; white-space: nowrap; }
       ul { font-size: 1.15rem; }
+      .pin::before { right: auto; width: 44vw; height: 78%; background: radial-gradient(ellipse 100% 74% at 0 26%, rgb(5 8 15 / 0.92), rgb(5 8 15 / 0.78) 42%, rgb(5 8 15 / 0.25) 74%, transparent); }
       .steps { left: calc(clamp(1.25rem, 5vw, 5rem) - 0.2rem); right: auto; width: 31vw; top: calc(clamp(3rem, 12svh, 7rem) + var(--big) + 2.9rem); }
     }
   }
