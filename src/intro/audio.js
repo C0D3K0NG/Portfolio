@@ -181,6 +181,10 @@ export function createAudio() {
       fired.add(id);
       thwip(side);
     },
+    // In the game every web is heard
+    shot(side) {
+      if (on && ctx.state === 'running') thwip(side);
+    },
     // The skills web is strung like a harp: every thread has its own note
     pluck(k) {
       if (!on) return;

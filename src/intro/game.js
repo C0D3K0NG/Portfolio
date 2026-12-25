@@ -172,7 +172,7 @@ export function createGame(audio, calm) {
         const want = mode !== 'play' || this.bot ? run.pilot(this.bot ? 2 : 1) : over ? 0 : hold();
         for (const e of run.step(want, 1 / HZ)) {
           if (mode !== 'play') continue;
-          if (e === 'fire') audio.web('game ' + run.b.line.side, -run.b.line.side);
+          if (e === 'fire') audio.shot(-run.b.line.side);
           else if (e === 'star' || e === 'life') { audio.play(e); if (e === 'life') flash('gain'); }
           else if (e === 'hit' || e === 'street') { audio.play('hit'); flash('hurt'); }
           else if (e === 'over') over = 0.45;
