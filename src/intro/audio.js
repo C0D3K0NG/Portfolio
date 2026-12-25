@@ -1,12 +1,13 @@
 import { createMusic } from './music.js';
+import { createShots } from './shots.js';
 import { real, HIT } from './pace.js';
 
 const FILM = 0.8, AFTER = 0.3; // how loud the music is during the intro and after it
 
-// The music is a file; rain, thunder and webs are made in the browser. Off until the visitor turns it on.
+// Music, thunder and webs are recordings; rain and the rest are made in the browser. Off until the visitor turns it on.
 export function createAudio() {
   const WET = { storm: 1, drizzle: 0.45, clear: 0, snow: 0 }; // how much rain is heard
-  let ctx, master, noise, rainGain, music, wet, sky = 'storm';
+  let ctx, master, noise, rainGain, music, shots, wet, sky = 'storm';
   let mode = null, zero = 0;
 
   function init() {
@@ -19,6 +20,7 @@ export function createAudio() {
     limiter.attack.value = 0.003;
     master.connect(limiter).connect(ctx.destination);
     music = createMusic(ctx, master);
+    shots = createShots(ctx, master);
     // Pause with the picture when the tab is hidden
     document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
     noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
@@ -70,9 +72,11 @@ export function createAudio() {
     o.start(now);
     o.stop(now + len);
   }
+  // Stands in for the recording until it has loaded.
   // Thunder in three parts: a torn crack, the boom, then rumble rolling off the buildings.
   // Distant strikes lose the crack and arrive late, as sound does.
   function storm(near) {
+    if (shots.thunder(near)) return;
     const at = ctx.currentTime + (1 - near) * 2.2 + 0.04, out = ctx.createGain();
     out.gain.value = 0.35 + 0.65 * near;
     const dull = ctx.createBiquadFilter();
@@ -114,9 +118,11 @@ export function createAudio() {
     land: () => { burst('lowpass', 420, 55, 0.8, 0.4, 0.003); tone('sine', 96, 42, 0.5, 0.32); },
     rush: () => burst('bandpass', 300, 2600, 0.6, 1.3, 0.7),
   };
+  // Stands in for the recorded shots until they have loaded.
   // A web leaving his wrist: a click, a tight rising hiss, then the line singing as it runs out.
   // It comes from the side he fires to, and no two are quite the same.
   function thwip(side) {
+    if (shots.web(side)) return;
     const at = ctx.currentTime + 0.01, vary = 0.92 + Math.random() * 0.16;
     const out = ctx.createStereoPanner(), body = ctx.createGain();
     out.pan.value = side * 0.45;
