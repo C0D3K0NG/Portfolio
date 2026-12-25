@@ -154,7 +154,7 @@ export function createWeb(low) {
   let view = { fov: 45, cx: 0, cy: 0, rx: 1, ry: 1 }, hung = [], shown = 0, pulse = 9;
   const m4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), tint = new THREE.Color();
   return {
-    group, nodes,
+    group, nodes, alone: false, // alone: only the chosen words are shown
     get view() { return view; },
     get grow() { return u.uGrow.value; },
     // Fit the web to the window. cx, cy, rx, ry are in screen units from -1 to 1
@@ -191,7 +191,7 @@ export function createWeb(low) {
       u.uTime.value = time;
       u.uGrow.value = grow * 1.04;
       u.uPix.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, innerHeight);
-      veil.material.opacity = 0.62 * ramp(grow, 0, 0.5);
+      veil.material.opacity = (this.alone ? 0.74 : 0.62) * ramp(grow, 0, 0.5);
       const { x: sx, y: sy } = u.uSize.value, P = pos.array;
       for (let i = 0, k = 0; i < PX.length; i++, k += 3) {
         const A = PA[i], B = PB[i], m = PM[i], on = PH[i];
@@ -202,7 +202,7 @@ export function createWeb(low) {
       pos.needsUpdate = true;
       hung.forEach((n, i) => {
         const on = ramp(u.uGrow.value, nodes[n].born, nodes[n].born + 0.05), lit = active(i);
-        const r = Math.max(0.0001, on * (lit ? 0.042 : 0.03) * (view.tall ? 0.85 : 1));
+        const r = Math.max(0.0001, on * (lit ? 0.042 : this.alone ? 0 : 0.03) * (view.tall ? 0.85 : 1));
         beads.setMatrixAt(i, m4.makeScale(r, r * 1.15, r).setPosition(v3.set(nodes[n].x * sx + D[n * 3], nodes[n].y * sy + D[n * 3 + 1], D[n * 3 + 2])));
         beads.setColorAt(i, lit ? tint.setRGB(2.4, 1.15, 0.3) : tint.setRGB(0.42, 0.5, 0.6));
       });

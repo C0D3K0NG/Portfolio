@@ -165,7 +165,7 @@ async function start() {
 
   root.classList.add('web-on');
   await document.fonts.ready;
-  const craftEl = $('#skills'), skills = createSkills(craftEl, city.web, city.camera, audio);
+  const craftEl = $('#skills'), skills = createSkills(craftEl, city.web, city.camera, audio, reduced);
   const game = createGame(audio, reduced), tune = createTune(city, audio, reduced);
   Object.assign(terminal, { scene: tune, city });
   secrets.onFind(() => audio.play('life'));
@@ -223,6 +223,11 @@ async function start() {
     room.camera.fov = w < h ? 58 : 38;
     room.camera.updateProjectionMatrix();
     skills.layout();
+    measure();
+  }
+  // Where the 3D sections begin on the page
+  function measure() {
+    const h = innerHeight;
     craftTop = craftEl.getBoundingClientRect().top + scrollY;
     craftEnd = craftTop + craftEl.offsetHeight - h; // by then the next section covers it
     craftRun = Math.max(1, craftEl.offsetHeight - h * 2);
@@ -232,7 +237,7 @@ async function start() {
   addEventListener('resize', resize);
   resize();
   // The page grows and shrinks a little as pictures and fonts arrive
-  new ResizeObserver(() => { endTop = endEl.getBoundingClientRect().top + scrollY; frameKey = ''; }).observe($('main'));
+  new ResizeObserver(measure).observe($('main'));
 
   /* ---------- One clock drives every shot ---------- */
   let frozen = false, t = 0, time = 0, playing = false, last = 0, scroll = 0, finished = false;

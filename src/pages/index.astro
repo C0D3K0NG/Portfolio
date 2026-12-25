@@ -143,6 +143,7 @@ const ART = {
               <ul>{g.items.map((s) => <li><span>{s}</span></li>)}</ul>
             </div>
           ))}
+          <div class="steps" role="group" aria-label="Kinds of skill">{skills.groups.map((g) => <button aria-label={g.name}></button>)}</div>
         </div>
       </section>
       <section class="projects" id="projects" tabindex="-1">
@@ -447,7 +448,7 @@ const ART = {
   /* Skills: a plain list first, hung on the web once the scene is running */
   h3 { font-size: clamp(1.25rem, 2vw, 1.7rem); font-weight: 650; font-stretch: 112%; line-height: 1.2; color: var(--amber); }
   #skills ul { list-style: none; padding: 0; margin: 0.5rem 0 2rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-size: 1.15rem; }
-  .hint { display: none; }
+  .hint, .steps { display: none; }
   .web-on:not(.no-gl) #skills {
     --big: clamp(2.6rem, 5vw, 5rem); background: none; padding: 0; height: 560svh;
     .pin { position: sticky; top: 0; height: 100svh; overflow: hidden; touch-action: pan-y; }
@@ -464,6 +465,25 @@ const ART = {
     li.on { opacity: 1; visibility: visible; }
     li.dim span { color: #8b98ae; }
     li.held span { color: #14100a; background: var(--amber); }
+  }
+  /* Phones: one kind of skill at a time, large, with a row of bars to show the way */
+  .web-on:not(.no-gl) #skills.solo {
+    .hint { display: none; }
+    h3 { font-size: 1.45rem; }
+    .steps { position: absolute; left: 1.05rem; right: 1.05rem; top: calc(6.2rem + var(--big)); display: flex; opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }
+    &.named .steps { opacity: 1; visibility: visible; }
+    .steps button { flex: 1; height: 44px; padding: 0 0.2rem; border: 0; background: none; cursor: pointer; }
+    .steps button::before { content: ''; display: block; height: 4px; border-radius: 2px; background: rgb(200 215 235 / 0.32); transition: background 0.25s; }
+    .steps button.past::before { background: rgb(255 194 94 / 0.55); }
+    .steps button[aria-current]::before { background: var(--amber); }
+    ul { font-size: clamp(1.15rem, 5.4vw, 1.6rem); }
+    li span { background: rgb(5 8 15 / 0.9); padding: 0.24em 0.7em 0.32em; }
+    li.dim { opacity: 0; pointer-events: none; transition-duration: 0.18s; }
+    @media (min-aspect-ratio: 11/10) { /* on its side: names on the left with him, words on the right */
+      h3 { max-width: none; font-size: 1.2rem; white-space: nowrap; }
+      ul { font-size: 1.15rem; }
+      .steps { left: calc(clamp(1.25rem, 5vw, 5rem) - 0.2rem); right: auto; width: 31vw; top: calc(clamp(3rem, 12svh, 7rem) + var(--big) + 2.9rem); }
+    }
   }
   /* The web stays put while the projects slide up over it */
   .web-on:not(.no-gl) .projects { position: relative; z-index: 1; margin-top: -100svh; }

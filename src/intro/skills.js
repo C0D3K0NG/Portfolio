@@ -6,7 +6,7 @@ import { ramp, clamp, lerp, seeded } from './util.js';
 
 const TOUR = [SPUN + 0.03, 0.94]; // each group lights in turn over this stretch of scroll
 
-export function createSkills(root, web, camera, audio) {
+export function createSkills(root, web, camera, audio, still) {
   const pin = root.querySelector('.pin'), hint = root.querySelector('.hint');
   const groups = [...root.querySelectorAll('.group')].map((el, g) => ({ el, g, title: el.querySelector('h3') }));
   const items = groups.flatMap(({ el, g }) => [...el.querySelectorAll('li')].map((li) => ({ li, g, n: 0, tilt: 0, spin: 0 })));
@@ -21,9 +21,14 @@ export function createSkills(root, web, camera, audio) {
   }
   const apart = (x, y) => Math.abs(((x - y + Math.PI * 5) % (Math.PI * 2)) - Math.PI);
 
+  const steps = [...root.querySelectorAll('.steps button')];
+  let solo = false; // phones show one group at a time
+
   // Give every word a crossing in its own slice, with none overlapping
   function layout() {
     const W = root.clientWidth, H = innerHeight, v = web.fit(W / H), rnd = seeded(7), gap = 5;
+    solo = web.alone = (v.tall || H <= 500) && !still; // upright, or a phone on its side
+    root.classList.toggle('solo', solo);
     const px = web.nodes.map((n) => [(v.cx + n.x * v.rx + 1) * W / 2, (1 - v.cy - n.y * v.ry) * H / 2]);
     for (const i of items) { i.w = i.li.offsetWidth; i.h = i.li.offsetHeight; }
     const walls = ['#menu', '#controls'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]);
@@ -36,6 +41,7 @@ export function createSkills(root, web, camera, audio) {
       });
       i.own = i.can.filter((n) => apart(web.nodes[n].a, groups[i.g].mid) <= groups[i.g].half);
     }
+    if (solo) return spread(W, H, px, box, clash);
     let best = null;
     for (let t = 0; t < 500; t++) {
       const put = [], order = [...items].sort((p, q) => q.w - p.w + (rnd() - 0.5) * 60);
@@ -58,6 +64,41 @@ export function createSkills(root, web, camera, audio) {
     root.dataset.misfits = best.bad;
   }
 
+  // One group at a time: down the web in reading order, stepping from side to side
+  function spread(W, H, px, box, clash) {
+    const bars = steps[0].getBoundingClientRect().top - root.querySelector('.pin').getBoundingClientRect().top + 22, upright = web.view.tall;
+    const top = upright ? bars : 60, foot = H * (upright ? 0.76 : 0.8), sides = upright ? [0.33, 0.67] : [0.55, 0.8];
+    const him = upright ? [0, H * 0.7, W * 0.42, H] : [0, 0, W * 0.4, H]; // where he hangs
+    let bad = 0;
+    for (const { g } of groups) {
+      const mine = items.filter((i) => i.g === g), put = [];
+      mine.forEach((i, k) => {
+        const y = lerp(top + 20, foot - i.h, mine.length > 1 ? k / (mine.length - 1) : 0.5), x = W * sides[(mine.length - k) % 2];
+        const far = (n) => Math.hypot(px[n][0] - x, (px[n][1] - y) * 1.6);
+        const open = i.can.filter((n) => { const b = box(i, n); return b[1] > top && !clash(b, him) && !put.some((o) => clash(b, o)); });
+        if (!open.length) bad++;
+        i.n = (open.length ? open : i.can).reduce((a, n) => (far(n) < far(a) ? n : a));
+        put.push(box(i, i.n));
+      });
+    }
+    web.hang(items.map((i) => i.n));
+    root.dataset.misfits = bad;
+  }
+  // Scrolls to a group. The page stays the only thing that decides what is shown
+  function visit(g) {
+    const run = Math.max(1, root.offsetHeight - innerHeight * 2), p = lerp(TOUR[0], TOUR[1], (clamp(g, 0, groups.length - 1) + 0.5) / groups.length);
+    scrollTo({ top: root.getBoundingClientRect().top + scrollY + p * run, behavior: 'smooth' });
+  }
+  steps.forEach((b, g) => { b.onclick = () => visit(g); });
+  let from = null;
+  root.addEventListener('pointerdown', (e) => { from = solo && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
+  root.addEventListener('pointerup', (e) => {
+    if (!from || lit < 0) return;
+    const dx = e.clientX - from.x, dy = e.clientY - from.y;
+    from = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) visit(lit + (dx < 0 ? 1 : -1));
+  });
+
   /* ---------- Touch ---------- */
   let held = null, lit = -1, p = 0;
   const nudge = { x: 0, y: 0 }, want = { x: 0, y: 0 };
@@ -72,7 +113,10 @@ export function createSkills(root, web, camera, audio) {
   };
   for (const i of items) {
     i.li.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { held = i; play(i); } });
-    i.li.addEventListener('pointerleave', () => { if (held === i) held = null; });
+    // A finger covers the word, so it stays lit a moment after the touch
+    i.li.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') { if (held === i) held = null; } else setTimeout(() => { if (held === i) held = null; }, 700);
+    });
     i.li.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') held = i; play(i); });
   }
   root.addEventListener('pointerdown', (e) => { if (!e.target.closest('li')) held = null; });
@@ -99,14 +143,22 @@ export function createSkills(root, web, camera, audio) {
     aim(scroll, dt) {
       p = scroll;
       const k = (p - TOUR[0]) / (TOUR[1] - TOUR[0]);
-      lit = held ? held.g : k >= 0 && k < 1 ? Math.floor(k * groups.length) : -1;
+      const was = lit;
+      if (solo) lit = clamp(Math.floor(k * groups.length), 0, groups.length - 1);
+      else lit = held ? held.g : k >= 0 && k < 1 ? Math.floor(k * groups.length) : -1;
+      if (solo && was !== lit) {
+        steps.forEach((b, g) => { b.classList.toggle('past', g < lit); if (g === lit) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+        // The web shivers as the next words drop onto it
+        if (p > SPUN && dt > 0) for (const i of items) if (i.g === lit) { web.pluck(i.n, 0, -0.5, -1.2); i.spin += i.n % 2 ? 2.5 : -2.5; }
+      }
       const soft = dt > 0 ? 1 - Math.exp(-dt * 9) : 1;
-      glow = lerp(glow, lit < 0 ? 0 : 1, soft);
+      glow = lerp(glow, lit < 0 || solo ? 0 : 1, soft);
       if (lit >= 0) { mid = groups[lit].mid; half = groups[lit].half; }
       web.sector(mid, half, glow);
       nudge.x = lerp(nudge.x, want.x, soft * 0.35);
       nudge.y = lerp(nudge.y, want.y, soft * 0.35);
-      for (const s of groups) s.title.classList.toggle('on', s.g === lit);
+      for (const s of groups) s.title.classList.toggle('on', s.g === lit && (!solo || p > 0.12));
+      root.classList.toggle('named', p > 0.12);
       hint.classList.toggle('on', lit < 0 && p > SPUN);
       root.classList.toggle('arrived', p > 0.0);
     },
