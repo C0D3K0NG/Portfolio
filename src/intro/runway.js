@@ -39,7 +39,7 @@ function atlas() {
   return t;
 }
 
-export function createRunway(low, u, cityMat, haze) {
+export function createRunway(low, u, cityMat, haze, streetPlan) {
   const group = new THREE.Group(), rnd = seeded(41), boxes = [];
   for (const b of avenue()) boxes.push(b);
   const wide = low ? 3 : 5;
@@ -55,7 +55,7 @@ export function createRunway(low, u, cityMat, haze) {
     if (rnd() > 0.5) boxes.push({ x: b.x + b.w * 0.2, z: b.z, w: 0.18, d: 0.18, h: 7 + rnd() * 9, y: b.h, plain: true });
   }
   const geo = new THREE.BoxGeometry(1, 1, 1), m4 = new THREE.Matrix4();
-  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => (b.plain ? -1 : rnd()))), 1));
+  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => (b.seed = b.plain ? -1 : rnd()))), 1));
   const blocks = [0, 1, 2].map((i) => {
     const m = new THREE.InstancedMesh(geo, cityMat, i ? 0 : boxes.length);
     m.frustumCulled = false;
@@ -136,7 +136,7 @@ export function createRunway(low, u, cityMat, haze) {
   group.visible = false;
   things.count = stars.count = 0;
   return {
-    group,
+    group, plan: streetPlan(boxes, ROW, ROWS, 0),
     update(run, time) {
       const first = Math.floor((run.b.z - 70) / LENGTH);
       blocks.forEach((m, i) => { m.position.z = (first + i) * LENGTH; m.updateMatrixWorld(); });

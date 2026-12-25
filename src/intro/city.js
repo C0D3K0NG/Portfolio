@@ -29,6 +29,28 @@ const FOG = `
     return mix(f, c, exp(-d*.0062));
   }`;
 
+// Shops at street level. The walls and the pavement in front of them ask the same question, so the light on the ground matches the window
+const SHOP = `
+  float sh(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+  vec3 shop(float along, float seed){
+    float id = floor(along/5.5), k = sh(vec2(id*3.1,seed*57.));
+    vec3 w = k > .86 ? vec3(.35,.75,1.) : k > .72 ? vec3(1.,.3,.2) : mix(vec3(1.,.6,.28), vec3(1.,.85,.62), fract(k*7.));
+    return w*step(.4,k);
+  }`;
+// Where every building stands: one dot of a tiny picture for each block, holding its shift, half width, half depth and seed
+export function streetPlan(boxes, cell, rows, from) {
+  const COLS = 17, data = new Float32Array(COLS * rows * 4);
+  for (const b of boxes) {
+    const gx = Math.round(b.x / cell), gz = Math.round(b.z / cell) - from, i = ((gz * COLS) + gx + 8) * 4;
+    if (b.y || b.plain || !gx || Math.abs(gx) > 8 || gz < 0 || gz >= rows || data[i + 1] >= b.w / 2) continue; // the widest one is the one that meets the ground
+    data.set([b.x - gx * cell, b.w / 2, b.d / 2, b.seed], i);
+  }
+  const t = new THREE.DataTexture(data, COLS, rows, THREE.RGBAFormat, THREE.FloatType);
+  t.wrapT = THREE.RepeatWrapping;
+  t.needsUpdate = true;
+  return { map: t, grid: new THREE.Vector3(cell, rows, from) };
+}
+
 export function createCity(low, env) {
   const scene = new THREE.Scene();
   scene.environment = env;
@@ -124,6 +146,7 @@ export function createCity(low, env) {
       varying vec3 vL, vN, vW; flat varying float vS; uniform float uTime, uFlash; uniform vec3 uBolt, uBounce;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       ${FOG}
+      ${SHOP}
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
       void main(){
@@ -142,7 +165,17 @@ export function createCity(low, env) {
         #endif
         vec3 tint = mix(vec3(1.,.93,.86), vec3(.8,.96,1.05), fract(vS*5.3));
         vec3 c = light*stain*tint;
-        if(vS>=0. && abs(vN.y)<.5){
+        if(vS>=0. && abs(vN.y)<.5 && vL.y<5.){
+          // The ground floor: shop windows under a canopy, on a dark stone foot
+          float f = fract(p.x/5.5)*5.5, a = max(fwidth(p.x),.02), b = max(fwidth(p.y),.02);
+          float win = smoothstep(.35-a,.35+a,f)*smoothstep(5.15+a,5.15-a,f)*smoothstep(.55-b,.55+b,p.y)*smoothstep(3.5+b,3.5-b,p.y);
+          vec3 w = shop(p.x,vS);
+          float bars = 1.-.7*close*smoothstep(.07,.03,abs(abs(f-2.75)-.8));
+          c *= .5+.5*smoothstep(0.,1.4,p.y);
+          c = mix(c, (w*(.5+.4*smoothstep(.4,3.4,p.y))+vec3(.012,.02,.024))*bars, win);
+          c += w*.5*smoothstep(3.75-b,3.75+b,p.y)*smoothstep(4.35+b,4.35-b,p.y)*smoothstep(.7,1.,f)*smoothstep(4.8,4.5,f); // the sign above
+          c *= 1.-.6*smoothstep(4.6-b,4.6+b,p.y);
+        } else if(vS>=0. && abs(vN.y)<.5){
           vec2 cell = vec2(mix(1.7,2.7,fract(vS*7.)), 3.4);
           vec2 g = p/cell, id = floor(g), f = fract(g), aa = fwidth(g);
           vec2 lo = vec2(.15,.22), hi = vec2(.85,.8);
@@ -199,36 +232,81 @@ export function createCity(low, env) {
     m4.makeScale(b.w, b.h, b.d).setPosition(b.x, (b.y || 0) + b.h / 2, b.z);
     city.setMatrixAt(i, m4);
   });
-  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => (b.plain ? -1 : rnd()))), 1));
+  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => (b.seed = b.plain ? -1 : rnd()))), 1));
   city.frustumCulled = false;
   scene.add(city);
-  const runway = createRunway(low, u, cityMat, FOG);
+  const runway = createRunway(low, u, cityMat, FOG, streetPlan);
   scene.add(runway.group);
 
-  // Wet street with traffic smeared into reflections
+  // Wet street: kerbs, pavements that meet every wall, and traffic smeared into reflections
+  const plan = streetPlan(boxes, 29, 21, -3);
+  u.uPlan = { value: plan.map };
+  u.uGrid = { value: plan.grid };
   const street = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 1200),
     new THREE.ShaderMaterial({
       uniforms: u,
       vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `
-        varying vec3 vW; uniform float uTime, uFlash;
+        varying vec3 vW; uniform float uTime, uFlash; uniform sampler2D uPlan; uniform vec3 uGrid;
+        ${SHOP}
+        float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+          return mix(mix(sh(i),sh(i+vec2(1,0)),f.x), mix(sh(i+vec2(0,1)),sh(i+vec2(1,1)),f.x), f.y); }
         float h(float p){ return fract(sin(p*91.7)*43758.5453); }
         ${FOG}
         void main(){
-          vec3 c = vec3(.03,.022,.018);
-          float lane = floor(vW.x/3.), side = sign(vW.x);
-          if(abs(vW.x)<12.){
-            float z = vW.z/16. + side*uTime*(.7+.3*h(lane)) + h(lane)*9.;
+          float ax = abs(vW.x), side = sign(vW.x), px = max(length(fwidth(vW.xz)),.01), fine = 1.-smoothstep(.12,.7,px);
+          #ifdef LIGHT
+          float worn = .95;
+          #else
+          float worn = .7+.55*n(vW.xz*.35)*(.75+.5*n(vW.xz*2.1));
+          #endif
+          // Street lamps along both kerbs: round pools that spill over road and pavement alike
+          float zl = (fract(vW.z/28.56)-.5)*28.56;
+          vec3 lamp = vec3(.27,.13,.05)*(exp(-dot(vec2((ax-11.)/6.5,zl/6.5),vec2((ax-11.)/6.5,zl/6.5)))+.12);
+          vec3 c;
+          if(ax<12.){
+            c = vec3(.024,.021,.021)*worn+lamp*worn;
+            // Lane lines, and a pair down the middle
+            float lx = abs(fract(vW.x/3.+.5)-.5)*3., line = smoothstep(.09+px,.09,lx)*step(1.5,ax)*step(ax,10.5)*step(.55,fract(vW.z/7.));
+            line = max(line, smoothstep(.07+px,.07,abs(ax-.22)));
+            c += vec3(.1,.085,.06)*line*fine;
+            c *= 1.-.55*smoothstep(11.2,12.,ax); // water in the gutter
+            // Each car: a dark body with its lamps at one end, throwing light along the wet road
+            float lane = floor(vW.x/3.), z = vW.z/16. + side*uTime*(.7+.3*h(lane)) + h(lane)*9. + .28;
             #ifdef LIGHT
             float on = step(.76,h(floor(z)+lane*7.));
             #else
             float on = step(.45,h(floor(z)+lane*7.));
             #endif
-            float f = fract(z), x = abs(fract(vW.x/3.)-.5);
-            float car = smoothstep(.34,.0,x)*smoothstep(.0,.04,f)*exp(-f*7.);
-            c += on*car*(side>0. ? vec3(1.9,.2,.07) : vec3(1.5,1.2,.85));
-            c += vec3(.2,.095,.035)*pow(.5+.5*sin(vW.z*.22),3.)*(.4+.6*smoothstep(12.,7.,abs(vW.x)));
+            if(on>.5 && ax<10.6){
+              float f = fract(z)-.28, x = abs(fract(vW.x/3.)-.5)*3., m = (f+.14)*16.; // metres from the middle of the car
+              vec3 tail = vec3(1.9,.2,.07), head = vec3(1.5,1.2,.85), ink = side>0. ? tail : head;
+              float in1 = smoothstep(px+.05,0.,max(x-.92,abs(m)-2.2)), under = exp(-max(max(x-.9,abs(m)-2.2),0.)*2.2);
+              c *= 1.-.7*under;
+              float glass = smoothstep(px+.05,0.,max(x-.7,abs(abs(m+.15*side)-1.15)-.32));
+              vec3 body = mix(vec3(.05,.05,.056), vec3(.1,.03,.028), step(.75,h(floor(z)*3.+lane)))+lamp*.9;
+              c = mix(c, mix(body, vec3(.012,.016,.02), glass), in1);
+              float beam = smoothstep(.75,.0,abs(x-.55))*smoothstep(.0,.03,f)*exp(-f*7.);
+              c += ink*beam;
+              float dots = smoothstep(.3+px*.5,.1,abs(x-.62));
+              c += ink*1.3*dots*smoothstep(.22+px,.08,abs(m-2.15));
+              c += (side>0. ? head*.7 : tail*.6)*dots*smoothstep(.18+px,.06,abs(m+2.15));
+            }
+          } else {
+            // Pavement, right up to the wall of whichever building stands here
+            vec2 cell = vec2(max(floor(ax/uGrid.x+.5),1.)*side, floor(vW.z/uGrid.x+.5));
+            vec4 b = texture2D(uPlan, vec2((clamp(cell.x,-8.,8.)+8.5)/17., (cell.y-uGrid.z+.5)/uGrid.y));
+            vec2 q = vW.xz-cell*uGrid.x-vec2(b.x,0.), e = abs(q)-b.yz;
+            float d = max(max(e.x,e.y),0.), away = length(max(e,0.));
+            float along = e.x>e.y ? q.y+b.z : q.x+b.y;
+            vec2 slab = abs(fract(vW.xz/1.5)-.5)*1.5;
+            float joint = smoothstep(.05+px,.05,.75-max(slab.x,slab.y))*fine;
+            c = vec3(.062,.053,.047)*worn*(1.-.45*joint)*(.9+.2*sh(floor(vW.xz/1.5))*fine)+lamp*1.15*worn;
+            c = mix(vec3(.12,.1,.085)+lamp, c, smoothstep(12.3,12.3+px+.05,ax)); // the kerb stone catches the light
+            c *= mix(1., .32+.68*smoothstep(0.,3.6,away), step(.1,b.y)); // the wall keeps the sky off the ground beside it
+            float mid = smoothstep(0.,.7,fract(along/5.5))*smoothstep(1.,.3,fract(along/5.5))*1.6;
+            c += shop(along,b.w)*step(.1,b.y)*step(0.,max(e.x,e.y))*mid*exp(-d*.55)*.34*worn;
           }
           gl_FragColor = vec4(haze(c, distance(cameraPosition,vW), 0.),1.);
           #include <tonemapping_fragment>
@@ -549,6 +627,9 @@ export function createCity(low, env) {
       runway.group.visible = !!game;
       if (game) runway.update(game.run, time);
       street.position.z = game ? game.run.b.z + 450 : 250;
+      const under = game ? runway.plan : plan; // the pavement follows whichever buildings are showing
+      u.uPlan.value = under.map;
+      u.uGrid.value = under.grid;
       const strike = storm(show ? 99 : t, time);
       if ((t >= 11.75 || show) && clouds !== 'storm') strike.id = strike.power = 0;
       clock = time;
