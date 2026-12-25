@@ -4,6 +4,7 @@ export const content = {
   // The browser tab, search results and the preview when the link is shared (picture: public/share.jpg)
   share: {
     title: 'Rajdeep Saha',
+    tab: 'Rajdeep Saha | Computer science and cybersecurity', // the browser tab and the headline in search results
     text: 'Computer science student looking for opportunities in cybersecurity. Swing through the city to see my work.',
     picture: 'A hooded hero in black and gold dives past lit windows at night, above the name RAJDEEP',
   },

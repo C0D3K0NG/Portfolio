@@ -6,6 +6,11 @@ import { SUITS, TRIMS, WEATHERS, TIMES, FIRST, PRICES } from '../intro/look.js';
 const base = import.meta.env.BASE_URL;
 const site = Astro.site ?? Astro.url, here = new URL(base, site).href, card = new URL(`${base}share.jpg`, site).href;
 const { name, share, role, loadingText, resume, origin, skills, projects, game, quick, contact } = content;
+// The same facts as the page, in the form search engines read
+const about = {
+  '@context': 'https://schema.org', '@type': 'ProfilePage', url: here, name: share.tab, image: card,
+  mainEntity: { '@type': 'Person', name: share.title, url: here, description: origin.story[0], email: `mailto:${contact.email}`, sameAs: contact.links.map((l) => l.url), knowsAbout: ['Cybersecurity', ...skills.groups.flatMap((g) => g.items)] },
+};
 // The made-up network in the lab demo: name, position in percent, and for weak ones the flaw and its fix
 const hosts = [
   ['Router', 50, 14], ['Web server', 19, 33, 'Old software', 'Updated'], ['Laptop', 81, 31, 'Firewall is off', 'Firewall on'],
@@ -43,8 +48,11 @@ const ART = {
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={share.picture} />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2314171d'/><path d='M6 22 26 13' stroke='%23ffa630' stroke-width='3'/></svg>" />
-    <title>{share.title}</title>
+    <link rel="icon" href={`${base}icon.svg`} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={`${base}icon-180.png`} />
+    <link rel="manifest" href={`${base}site.webmanifest`} />
+    <script is:inline type="application/ld+json" set:html={JSON.stringify(about)} />
+    <title>{share.tab}</title>
     <noscript><style>#loader, #black { display: none !important; } #title { opacity: 1 !important; visibility: visible !important; } html { overflow: auto !important; } #controls, #copy, .cue, .desk, .yours, .quick { display: none !important; } #menu { opacity: 1 !important; visibility: visible !important; }</style></noscript>
   </head>
   <body>
