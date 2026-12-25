@@ -424,6 +424,7 @@ async function start() {
   }
   root.classList.remove('gaming');
   craft = null;
+  post?.warm();
   // Everything but the hero is ready by now. He is drawn once in each scene, so his arrival causes no hitch
   await arrived;
   progress = 0.85;

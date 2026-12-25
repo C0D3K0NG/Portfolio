@@ -201,6 +201,8 @@ export function createPost(renderer) {
       optics.uFocus.value = focus; optics.uAperture.value = aperture; optics.uKeep.value = keep;
       last.copy(now); was.copy(at); camera = cam; shot = cam.userData.shot;
     },
+    // Draw every pass once, for the target it is really used with, so a later change of quality has nothing left to build
+    warm() { F.tGlow.value = up[0].texture; pass(lens, half); pass(plain, half); pass(final, done); pass(smooth, null); pass(swift, null); },
     render(world, cam) {
       renderer.setRenderTarget(scene);
       renderer.render(world, cam);
