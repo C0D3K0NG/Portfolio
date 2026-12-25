@@ -116,14 +116,18 @@ export function createCity(low, env) {
       if (h > 80) boxes.push({ x: gx * 29, z: gz * 29, w: w * 0.6, d: d * 0.6, h: h + 9 + rnd() * 12 });
     }
   }
-  boxes.push({ x: 0, z: low ? 400 : 540, w: 44, d: 30, h: 210 }); // tower closing the avenue
+  boxes.push({ x: 0, z: 540, w: 44, d: 30, h: 210 }); // tower closing the avenue
   // Nearest first, so the graphics chip can skip whatever is hidden behind
   boxes.sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z));
+  if (low) {
+    const more = seeded(23);
+    for (let gz = 13; gz <= 17; gz++) for (let gx = -3; gx <= 3; gx++) if (gx) boxes.push({ x: gx * 29, z: gz * 29, w: 17 + more() * 8, d: 18 + more() * 8, h: Math.abs(gx) === 1 ? 102 + more() * 24 : 50 + more() * 75 });
+  }
   // Rooftop clutter, cornices and setbacks. A seed of -1 means "no windows".
   const towers = boxes.length;
   const walls = boxes.filter((b) => b.w >= 17 && Math.abs(b.x) > 20 && Math.abs(b.x) < 35)
     .map((b) => ({ side: Math.sign(b.x), face: b.x - Math.sign(b.x) * b.w / 2, z: b.z, d: b.d, h: b.h }));
-  for (const b of boxes.slice(1, low ? 90 : 300)) {
+  for (const b of boxes.slice(1, low ? 150 : 300)) {
     boxes.push({ x: b.x, z: b.z, w: b.w + 1, d: b.d + 1, h: 1.1, y: b.h - 0.4, plain: true });
     if (b.w < 14) continue;
     boxes.push({ x: b.x, z: b.z, w: b.w + 0.7, d: b.d + 0.7, h: 0.6, y: 9 + rnd() * 5, plain: true });
@@ -390,9 +394,9 @@ export function createCity(low, env) {
   add(new THREE.CylinderGeometry(1.5, 1.5, 2.8, 20), 6, TOP + 2.6, -14);
   add(new THREE.ConeGeometry(1.7, 1, 20), 6, TOP + 4.5, -14);
   for (const [x, z] of [[5, -13], [7, -13], [5, -15], [7, -15]]) add(B(0.14, 2.4, 0.14), x, TOP, z);
-  add(new THREE.CylinderGeometry(0.03, 0.05, 7, 6), -5, TOP + 5, -12);
+  add(new THREE.CylinderGeometry(0.03, 0.05, 7, 6), -8.6, TOP + 5, -12);
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: '#ff3a20' }));
-  beacon.position.set(-5, TOP + 8.5, -12);
+  beacon.position.set(-8.6, TOP + 8.5, -12);
   scene.add(beacon);
 
   const rain = createRain(low, u.uFlash);
@@ -619,8 +623,14 @@ export function createCity(low, env) {
     const join = live ? 1 : ramp(s, 0, 0.075);
     camera.position.lerpVectors(still[0], f.eye, join);
     look.lerpVectors(still[1], f.aim, join);
-    // A narrow screen sees less to the sides, so there the camera turns to keep him in frame
-    look.lerp(p, join * clamp((1.25 - camera.aspect) / 0.6) * (live ? 0.3 : 0.84));
+    // A narrow screen sees less to the sides, so there the camera follows him across
+    const slim = join * clamp((1.25 - camera.aspect) / 0.6);
+    if (live) look.lerp(p, slim * 0.3);
+    else if (slim) {
+      // and stands further back, straight behind him, so the street and the skyline stay in the picture and not just the nearest wall
+      camera.position.lerp(a.set(p.x * 0.975, f.eye.y + 1.1, f.eye.z - 3.3), slim);
+      look.lerp(a.set(p.x * 0.95, p.y + v.y * 0.05 - 0.3, p.z + 12), slim);
+    }
     camera.position.y += Math.sin(time * 0.6) * 0.3 * (1 - join);
     if (live) camera.fov = 60 + (live.calm ? 0 : clamp((v.length() - 22) / 22) * 9) + (camera.aspect < 1 ? 12 : 0);
     else camera.fov = 52 + join * (2 + clamp((v.length() - 16) / 16) * 11) + (camera.aspect < 1 ? 10 * join : 0);

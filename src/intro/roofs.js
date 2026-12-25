@@ -22,7 +22,7 @@ export function topOff(boxes, rnd) {
   const caps = { point: [], tank: [] }, crowns = boxes.filter((b) => !b.plain && !b.y && b.w < 15.5);
   const tall = new Set(crowns.map((b) => `${Math.round(b.x / 29)},${Math.round(b.z / 29)}`));
   const roof = (b, top, high, gold) => caps.point.push({ x: b.x, z: b.z, w: b.w + 0.8, d: b.d + 0.8, h: high, y: top, plain: true, gold });
-  const lamp = (x, y, z) => boxes.push({ x, z, w: 0.5, d: 0.5, h: 0.5, y, light: true, plain: true });
+  const lamp = (x, y, z) => boxes.push({ x, z, w: 0.34, d: 0.34, h: 0.34, y, light: true, plain: true });
   const mast = (b, y, h) => { boxes.push({ x: b.x, z: b.z, w: 0.26, d: 0.26, h, y, plain: true }); lamp(b.x, y + h, b.z); };
   for (const b of crowns) {
     const kind = rnd(), gold = rnd() > 0.45;
