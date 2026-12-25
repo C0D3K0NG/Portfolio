@@ -132,7 +132,7 @@ export function createCity(low, env) {
         vec2 p = abs(vN.y)>.5 ? vL.xz : vec2(abs(vN.x)>.5 ? vL.z : vL.x, vL.y);
         float px = length(fwidth(p));
         float close = 1.-smoothstep(.05,.4,px);
-        float stain = .72+.4*n(p*vec2(.5,.09)+vS*30.) + (n(p*5.)-.5)*.3*close;
+        float stain = .72+.4*n(p*vec2(.5,.09)+vS*30.) + (close > 0. ? (n(p*5.)-.5)*.3*close : 0.);
         vec3 tint = mix(vec3(1.,.93,.86), vec3(.8,.96,1.05), fract(vS*5.3));
         vec3 c = light*stain*tint;
         if(vS>=0. && abs(vN.y)<.5){
@@ -146,23 +146,29 @@ export function createCity(low, env) {
           c *= 1.+close*(pier*.45+lip*.8-smoothstep(.1,.0,abs(f.y-.77))*.7);
           float r = h(id+vS*91.);
           float lit = step(.77-step(.76,h(vec2(id.y,vS*13.)))*.22, r);
-          vec3 w = mix(vec3(1.,.66,.36), vec3(1.,.86,.66), h(id*1.7+vS));
-          if(h(id+9.1) > .78) w = vec3(.5,.82,.9);
           // A little room behind the glass: ceiling light, blinds, someone's furniture
           vec2 q = (f-lo)/(hi-lo);
-          vec3 T = abs(vN.x)>.5 ? vec3(V.z,V.y,abs(V.x)) : vec3(V.x,V.y,abs(V.z));
-          vec2 back = q-T.xy/max(T.z,.25)*.32;
-          float room = .45+.55*smoothstep(-.1,1.,back.y);
-          room *= .55+.45*step(0.,back.x)*step(back.x,1.);
-          room *= 1.-.6*step(back.y,.3*h(id+3.))*step(.5,h(id*2.+floor(back.x*3.)));
-          room *= 1.-.72*step(1.-h(id+6.)*.75,q.y)*(.8+.2*sin(q.y*90.)*close);
-          room = mix(.62, room, close);
-          float bright = (.2+.8*h(id+4.))*.95;
+          vec3 glow = vec3(0.);
+          if(lit*mask > 0.){ // only where a lit window can be seen
+            vec3 w = mix(vec3(1.,.66,.36), vec3(1.,.86,.66), h(id*1.7+vS));
+            if(h(id+9.1) > .78) w = vec3(.5,.82,.9);
+            float room = .62;
+            if(close > 0.){
+              vec3 T = abs(vN.x)>.5 ? vec3(V.z,V.y,abs(V.x)) : vec3(V.x,V.y,abs(V.z));
+              vec2 back = q-T.xy/max(T.z,.25)*.32;
+              room = .45+.55*smoothstep(-.1,1.,back.y);
+              room *= .55+.45*step(0.,back.x)*step(back.x,1.);
+              room *= 1.-.6*step(back.y,.3*h(id+3.))*step(.5,h(id*2.+floor(back.x*3.)));
+              room *= 1.-.72*step(1.-h(id+6.)*.75,q.y)*(.8+.2*sin(q.y*90.)*close);
+              room = mix(.62, room, close);
+            }
+            // Distant windows burn hotter, so they open into discs of light when out of focus
+            glow = w*(.2+.8*h(id+4.))*.95*room*(1.+1.6*smoothstep(35.,190.,distance(cameraPosition,vW)));
+          }
           float fres = pow(1.-abs(dot(V,vN)),4.);
           vec3 glass = vec3(.008,.02,.026)+fres*vec3(.05,.12,.14)+street*vec3(.05,.022,.01);
           float mull = 1.-.75*close*smoothstep(.03,.015,abs(q.x-.5));
-          // Distant windows burn hotter, so they open into discs of light when out of focus
-          c = mix(c, (lit*w*bright*room*(1.+1.6*smoothstep(35.,190.,distance(cameraPosition,vW)))+glass)*mull, mask);
+          c = mix(c, (glow+glass)*mull, mask);
         }
         c = haze(c, distance(cameraPosition,vW), vW.y);
         gl_FragColor = vec4(c,1.);

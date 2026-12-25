@@ -247,7 +247,7 @@ const ART = {
     --night: #05080f;
     --text: #e8edf6;
     --mute: #9aa8bf;
-    --amber: #ffa630;
+    --amber: #ffa630; --rope: repeating-linear-gradient(160deg, #ffc25e 0px 4px, #c98322 4px 5px, #ffc25e 5px 9px, #c98322 9px 10px, #ffc25e 10px 14px, #c98322 14px 15px, #e2323f 15px 19px, #c98322 19px 20px, #ffc25e 20px 24px, #c98322 24px 25px, #ffc25e 25px 29px, #c98322 29px 30px, #ffc25e 30px 34px, #c98322 34px 35px, #ffc25e 35px 39px, #c98322 39px 40px, #3b6cff 40px 44px, #c98322 44px 45px, #ffc25e 45px 49px, #c98322 49px 50px); --rope-x: repeating-linear-gradient(110deg, #ffc25e 0px 4px, #c98322 4px 5px, #ffc25e 5px 9px, #c98322 9px 10px, #ffc25e 10px 14px, #c98322 14px 15px, #e2323f 15px 19px, #c98322 19px 20px, #ffc25e 20px 24px, #c98322 24px 25px, #ffc25e 25px 29px, #c98322 29px 30px, #ffc25e 30px 34px, #c98322 34px 35px, #ffc25e 35px 39px, #c98322 39px 40px, #3b6cff 40px 44px, #c98322 44px 45px, #ffc25e 45px 49px, #c98322 49px 50px);
     --bar: max(0px, calc((100svh - 100vw / 2.39) / 2));
     color-scheme: dark;
   }
@@ -296,8 +296,8 @@ const ART = {
   #menu a:focus-visible { outline-offset: -4px; }
   #menu::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%); background: rgb(5 8 15 / 0.94); opacity: 0; transition: opacity 0.3s; }
   .reading #menu::before { opacity: 1; }
-  #menu::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: 0.7rem; height: 2px; pointer-events: none;
-    background: linear-gradient(90deg, var(--amber) calc(var(--at) * 100%), rgb(190 205 228 / 0.42) calc(var(--at) * 100%)); }
+  #menu::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: 0.66rem; height: 3px; pointer-events: none;
+    background: linear-gradient(90deg, transparent calc(var(--at) * 100%), #4b4437 calc(var(--at) * 100%)), var(--rope-x); border-radius: 2px; }
   #menu .him { position: absolute; bottom: 0; left: calc(10% + 80% * var(--at)); width: 1.65rem; height: 1.65rem; margin-left: -0.825rem; pointer-events: none; }
   .him .hood { fill: #10141d; stroke: var(--amber); stroke-width: 1.8; } .him .eyes { fill: #fff; }
   .playing #menu { opacity: 0; visibility: hidden; }
@@ -323,8 +323,8 @@ const ART = {
   main { position: relative; pointer-events: none; } main > section { pointer-events: auto; } /* the empty ride lets clicks through to the title behind it */
   .ride { height: 440svh; }
   .cue { position: absolute; top: calc(100svh - 8.2rem); left: 0; right: 0; text-align: center; font-size: 1.15rem; font-weight: 600; text-shadow: 0 1px 14px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.8s; }
-  .cue::after { content: ''; display: block; width: 3px; height: 4rem; margin: 0.7rem auto 0; transform-origin: top; background: repeating-linear-gradient(165deg, #dfe8f6 0 7px, #e2323f 7px 11px, #dfe8f6 11px 18px, #3b6cff 18px 22px); animation: drop 2.2s cubic-bezier(0.3, 0, 0.2, 1) infinite; }
-  @keyframes drop { 0% { transform: scaleY(0); } 55%, 80% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+  .cue::after { content: ''; display: block; width: 3px; height: 4rem; margin: 0.7rem auto 0; transform-origin: top; background: var(--rope); animation: drop 2.2s cubic-bezier(0.3, 0, 0.2, 1) infinite; }
+  @keyframes drop { 0% { clip-path: inset(0 0 100%); } 55%, 80% { clip-path: inset(0); opacity: 1; } 100% { clip-path: inset(0); opacity: 0; } }
   .ready .cue { opacity: 1; }
   main section { min-height: 100svh; background: var(--night); padding: clamp(5rem, 16vh, 10rem) clamp(1.25rem, 9vw, 9rem); }
   main section p { max-width: 46ch; font-size: 1.15rem; color: var(--mute); }
@@ -339,7 +339,7 @@ const ART = {
   .origin .story h2 + p { font-size: clamp(1.3rem, 1.9vw, 1.7rem); line-height: 1.4; color: var(--text); max-width: 30ch; }
   /* His thread runs down the years, drawn by the scroll */
   .path { list-style: none; padding: 0.3rem 0 1rem 2.4rem; position: relative; display: grid; gap: clamp(2.6rem, 9vh, 5rem); }
-  .path::before { content: ''; position: absolute; left: 0.45rem; top: 0; bottom: 0; width: 3px; transform-origin: top; transform: scaleY(var(--drawn, 1)); background: repeating-linear-gradient(165deg, #dfe8f6 0 7px, #e2323f 7px 11px, #dfe8f6 11px 18px, #3b6cff 18px 22px); }
+  .path::before { content: ''; position: absolute; left: 0.45rem; top: 0; bottom: 0; width: 3px; transform-origin: top; clip-path: inset(0 -8px calc((1 - var(--drawn, 1)) * 100%) -8px); background: var(--rope); border-radius: 2px; box-shadow: 0 0 7px rgb(255 166 48 / 0.4); }
   .path li { position: relative; }
   .path li::before { content: ''; position: absolute; left: -2.35rem; top: 0.42rem; width: 0.85rem; height: 0.85rem; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 5px var(--night); transition: transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
   .path h3 { color: var(--text); margin: 0.1rem 0 0.3rem; }
@@ -368,7 +368,7 @@ const ART = {
   .project ul { list-style: none; padding: 0; }
   .points { margin: 1.4rem 0; display: grid; gap: 0.75rem; color: #b3c0d6; font-size: 1.05rem; line-height: 1.4; }
   .points li { padding-left: 1.6rem; position: relative; }
-  .points li::before { content: ''; position: absolute; left: 0; top: 0.68em; width: 1rem; height: 3px; background: repeating-linear-gradient(105deg, #dfe8f6 0 4px, #e2323f 4px 7px, #dfe8f6 7px 11px, #3b6cff 11px 14px); }
+  .points li::before { content: ''; position: absolute; left: 0; top: 0.68em; width: 1rem; height: 3px; border-radius: 2px; background: linear-gradient(110deg, #ffc25e 30%, #e2323f 30% 44%, #ffc25e 44% 64%, #3b6cff 64% 78%, #ffc25e 78%); }
   .tools { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; color: var(--amber); font-weight: 600; }
   @media (min-width: 821px) and (min-height: 640px) {
     .project { position: sticky; top: 4.8rem; min-height: min(calc(100svh - 6.4rem), 52rem); box-shadow: 0 -18px 40px rgb(5 8 15 / 0.7); }
@@ -385,7 +385,7 @@ const ART = {
   .lab line { stroke: #3c4d6e; stroke-width: 2; vector-effect: non-scaling-stroke; transition: stroke 0.6s; }
   .lab .twist { stroke: #e2323f; stroke-dasharray: 6 18; opacity: 0; transition: opacity 0.6s; }
   /* Once everything is mended the cables turn into his thread */
-  .lab.clear line { stroke: #dfe8f6; } .lab.clear .twist { opacity: 1; stroke: #e2323f; } .lab.clear .twist:nth-of-type(4n) { stroke: #3b6cff; }
+  .lab.clear line { stroke: #ffc25e; } .lab.clear .twist { opacity: 1; stroke: #e2323f; } .lab.clear .twist:nth-of-type(4n) { stroke: #3b6cff; }
   .lab .beam { position: absolute; top: 0; bottom: 0; left: -9rem; width: 9rem; opacity: 0; pointer-events: none; background: linear-gradient(90deg, transparent, rgb(79 134 255 / 0.34)); border-right: 2px solid #8fb2ff; transition: opacity 0.3s; }
   .host { --tone: #7587a8; position: absolute; transform: translate(-50%, -50%); width: 7.4rem; min-height: 44px; padding: 0.55rem 0.4rem; display: grid; justify-items: center; gap: 0.1rem; font: inherit; line-height: 1.2; color: var(--text); background: #101b31; border: 2px solid var(--tone); border-radius: 9px; transition: border-color 0.3s, background 0.3s, transform 0.3s; }
   .host b { font-size: 0.98rem; font-weight: 650; } .host small { font-size: 0.82rem; color: #a9b7cf; }

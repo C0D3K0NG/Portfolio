@@ -9,6 +9,6 @@
     @keyframes slide { from { transform: translateX(20px); } to { transform: translateX(910px); } }
     @media (prefers-reduced-motion: reduce) { .r, .b, .him { animation: none; } .him { transform: translateX(465px); } }
   </style>
-  <path class="t" stroke="#9fb0cc" d="M4 22H956" /><path class="t r" d="M4 22H956" /><path class="t b" d="M4 22H956" />
+  <path class="t" stroke="#ffb84d" d="M4 22H956" /><path class="t r" d="M4 22H956" /><path class="t b" d="M4 22H956" />
   <g class="him"><g transform="translate(0 6) scale(1.35)"><path fill="#10141d" stroke="#ffa630" stroke-width="1.6" d="M12 1C6 5 3.5 10 4 15.5 4.4 20 8 23 12 23s7.6-3 8-7.5C20.5 10 18 5 12 1Z" /><path fill="#fff" d="M10.8 16.5C7.5 16 6.3 13.5 6.5 11 9 12 10.7 13.8 10.8 16.5ZM13.2 16.5C16.5 16 17.7 13.5 17.5 11 15 12 13.3 13.8 13.2 16.5Z" /></g></g>
 </svg>

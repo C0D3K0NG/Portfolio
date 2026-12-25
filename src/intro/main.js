@@ -284,7 +284,7 @@ async function start() {
 
   // Step quality down if a device cannot hold a smooth rate. If a step brings no gain,
   // the rate is capped elsewhere, so go back up and look again later.
-  let tried = 0, rest = 1.5; // the first moments are always uneven
+  let tried = 0, rest = 1.5, retry = 12; // the first moments are always uneven
   const recent = [];
   function watch(dt) {
     if (dt > 0.25) return;
@@ -295,7 +295,8 @@ async function start() {
     if (tried && avg > tried * 0.92) {
       level--;
       tried = 0;
-      rest = 12;
+      rest = retry;
+      retry *= 3; // every change is a small hitch, so look again less and less often
       resize();
     } else if (avg > (level < CRISP ? 1 / 50 : 1 / 34) && level < LEVELS.length - 1) {
       tried = avg;
@@ -305,8 +306,38 @@ async function start() {
     } else tried = 0;
   }
 
+  // An even beat. Drawing flat out on a fast screen makes frames land after one, two or three
+  // refreshes at random, which looks like stutter, and leaves the browser no time to scroll the page.
+  // So draw on every nth refresh, slow enough to be kept up: 72 a second on a 144 Hz screen, 60 on a 60 Hz one.
+  let period = 0, every = 1, extra = 0, tick = 0, drawn = 0, late = 0, hold = 15;
+  const ticks = [];
+  function beat(now) {
+    const gap = now - tick;
+    tick = now;
+    if (gap > 2 && gap < 60 && ticks.push(gap) >= 60) {
+      ticks.sort((a, b) => a - b);
+      period = ticks[12]; // late frames only ever make a gap longer
+      ticks.length = 0;
+      every = Math.max(1, Math.ceil(10.8 / period - 0.05));
+      if (extra && period * (every + 1) > 25) extra = 0; // never below 40 a second by choice
+    }
+    if (!period) return true;
+    const due = every + extra;
+    if (now - last < (due - 0.5) * period) return false;
+    if (now - last > 250) return true; // back from another tab
+    drawn++;
+    if (now - last > (due + 0.5) * period) late++;
+    if (drawn * due * period > 1500) {
+      if (!extra && late > drawn * 0.2 && period * (every + 1) <= 25) { extra = 1; hold = 15; }
+      else if (extra && (hold -= 1.5) <= 0 && !late) { extra = 0; }
+      drawn = late = 0;
+    }
+    return true;
+  }
+
   function frame(now) {
     requestAnimationFrame(frame);
+    if (!beat(now)) return;
     const raw = (now - last) / 1000;
     last = now;
     if (document.hidden || root.classList.contains('brief')) return; // nothing to see, so rest the graphics chip
@@ -459,7 +490,8 @@ async function start() {
       seek(s) { frozen = true; playing = false; finished = false; t = s; time = s; root.classList.remove('ready'); root.classList.add('playing'); },
       play(s) { frozen = false; play(s); },
       cost: (s) => probe(s, 25), // real ms per frame, ignoring any refresh-rate cap
-      game, tune,
+      game, tune, city, room, post, renderer,
+      get beat() { return { period, every, extra }; },
       setLevel(n) { level = n; resize(); rest = 1e9; },
       get state() { return { t, level, low, scroll, finished, web: craft?.p, calls: renderer.info.render.calls }; },
     };

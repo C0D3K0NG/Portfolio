@@ -63,6 +63,9 @@ export function createPost(renderer) {
       gl_FragColor = vec4(sum/total,1.);
     }`, { ...optics, tScene: { value: scene.texture }, uTexel: { value: new THREE.Vector2() }, uAspect: { value: 1 }, uTaps: { value: 14 } });
 
+  // With the lens off, the half-size picture only feeds the glow: one look per pixel is enough
+  const plain = make('varying vec2 vUv; uniform sampler2D tIn; void main(){ gl_FragColor = vec4(texture2D(tIn,vUv).rgb,1.); }', { tIn: { value: scene.texture } });
+
   // Glow: shrink step by step, then grow back, adding each size on the way
   const shrink = make(`
     varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uTexel; uniform float uFirst;
@@ -127,6 +130,41 @@ export function createPost(renderer) {
       gl_FragColor = vec4(c+n*.02,1.);
     }`, { tIn: { value: done.texture }, uTexel: { value: new THREE.Vector2() }, uTime: { value: 0 } });
 
+  // Grading and edge smoothing in one go, for when the lens is off: same sums, but one full-size picture less to write and read back
+  const swift = make(`
+    varying vec2 vUv; uniform sampler2D tScene, tGlow; uniform vec2 uTexel; uniform float uTime, uSplit, uExposure;
+    vec3 glow; float gain;
+    vec3 film(vec3 c){ c = (max(c,0.)+glow)*gain; return sqrt(clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.)); }
+    vec3 S(vec2 uv){ return film(texture2D(tScene,uv).rgb); }
+    float Y(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
+    void main(){
+      vec2 o = vUv-.5; float r = dot(o,o); vec2 off = o*r*uSplit;
+      glow = texture2D(tGlow,vUv).rgb*.42; gain = uExposure*(1.-r*.75);
+      vec3 mid = texture2D(tScene,vUv).rgb, c = film(mid); float m = Y(c);
+      float a = Y(S(vUv+vec2(-1.,-1.)*uTexel)), b = Y(S(vUv+vec2(1.,-1.)*uTexel)), d = Y(S(vUv+vec2(-1.,1.)*uTexel)), e = Y(S(vUv+uTexel));
+      float lo = min(m,min(min(a,b),min(d,e))), hi = max(m,max(max(a,b),max(d,e)));
+      vec3 tint = film(vec3(texture2D(tScene,vUv-off).r,mid.g,texture2D(tScene,vUv+off).b))-c;
+      if(hi-lo > max(.028,hi*.1)){
+        vec2 dir = vec2((d+e)-(a+b),(a+d)-(b+e));
+        dir = clamp(dir/(min(abs(dir.x),abs(dir.y))+max((a+b+d+e)*.03125,.0078)),-8.,8.)*uTexel;
+        vec3 A = .5*(S(vUv-dir/6.)+S(vUv+dir/6.)), B = A*.5+.25*(S(vUv-dir*.5)+S(vUv+dir*.5));
+        float l = Y(B); c = l < lo || l > hi ? A : B;
+      }
+      c = max(c+tint,0.);
+      c = clamp(c+clamp((Y(c)-(a+b+d+e)*.25)*.45,-.07,.07),0.,1.);
+      c = pow(c,vec3(2./2.2));
+      float l = dot(c, vec3(.2126,.7152,.0722));
+      c += (1.-smoothstep(0.,.45,l))*vec3(-.012,.008,.014)*smoothstep(0.,.08,l);
+      c *= mix(vec3(1.), vec3(1.06,1.,.9), smoothstep(.35,.95,l));
+      c = mix(c, c*c*(3.-2.*c), .3);
+      c = mix(vec3(dot(c, vec3(.2126,.7152,.0722))), c, .9);
+      float n = fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5;
+      gl_FragColor = vec4(c+n*.02,1.);
+    }`, {
+    tScene: { value: scene.texture }, tGlow: final.material.uniforms.tGlow, uTexel: smooth.material.uniforms.uTexel, uTime: smooth.material.uniforms.uTime,
+    uSplit: final.material.uniforms.uSplit, uExposure: final.material.uniforms.uExposure,
+  });
+
   const L = lens.material.uniforms, D = shrink.material.uniforms, G = grow.material.uniforms, F = final.material.uniforms, E = smooth.material.uniforms;
   const pass = (quad, target) => { renderer.setRenderTarget(target); quad.render(renderer); };
   const now = new THREE.Matrix4(), last = new THREE.Matrix4(), at = new THREE.Vector3(), was = new THREE.Vector3();
@@ -140,7 +178,7 @@ export function createPost(renderer) {
     setSize(w, h, samples, taps) {
       if (scene.samples !== samples) { scene.samples = samples; scene.dispose(); }
       scene.setSize(w, h);
-      done.setSize(w, h);
+      done.setSize(taps ? w : 1, taps ? h : 1);
       const by = (rt, k) => rt.setSize(Math.max(1, Math.round(w / k)), Math.max(1, Math.round(h / k)));
       by(half, 2);
       down.forEach((rt, i) => by(rt, 4 << i));
@@ -166,7 +204,8 @@ export function createPost(renderer) {
     render(world, cam) {
       renderer.setRenderTarget(scene);
       renderer.render(world, cam);
-      pass(lens, half);
+      renderer.autoClear = false; // every pass below paints its whole target
+      pass(F.uLens.value ? lens : plain, half);
       let from = half;
       down.forEach((rt, i) => {
         D.tIn.value = from.texture; D.uTexel.value.set(1 / from.width, 1 / from.height); D.uFirst.value = i ? 0 : 1;
@@ -180,8 +219,8 @@ export function createPost(renderer) {
         from = up[i];
       }
       F.tGlow.value = from.texture;
-      pass(final, done);
-      pass(smooth, null);
+      if (F.uLens.value) { pass(final, done); pass(smooth, null); } else pass(swift, null);
+      renderer.autoClear = true;
     },
   };
 }
