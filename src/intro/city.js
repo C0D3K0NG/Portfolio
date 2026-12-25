@@ -6,6 +6,7 @@ import { createRain, createBolts, storm, strikeAt } from './weather.js';
 import { createFinds } from './finds.js';
 import { createThread, createSplat, createBurst } from './thread.js';
 import { createWeb, createWebShot } from './web.js';
+import { CAR, createCars } from './cars.js';
 import { topOff, capMeshes, mark } from './roofs.js';
 import { createRunway } from './runway.js';
 import { createSigns } from './signs.js';
@@ -170,7 +171,7 @@ export function createCity(low, env) {
         float kind = fract(vS*23.); bool glassy = vS>=0. && kind>.32 && kind<=.5, deco = kind>.5 && kind<=.7, band = kind>.7 && kind<=.84, brick = vS>=0. && kind>.84;
         if(glassy) tint *= vec3(.62,.8,.92);
         if(brick){
-          tint *= vec3(1.6,.78,.56);
+          tint *= vec3(1.36,.8,.64);
           if(close>0.){ vec2 k = vec2(p.x/.62+.5*step(.5,fract(p.y/.62)),p.y/.31); vec2 e = abs(fract(k)-.5); tint *= 1.+close*(.3*(h(floor(k))-.5)-.35*smoothstep(.42,.5,max(e.x,e.y))); }
         }
         if(deco) tint *= vec3(1.3,1.18,1.);
@@ -274,7 +275,7 @@ export function createCity(low, env) {
         ${SHOP}
         float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
           return mix(mix(sh(i),sh(i+vec2(1,0)),f.x), mix(sh(i+vec2(0,1)),sh(i+vec2(1,1)),f.x), f.y); }
-        float h(float p){ return fract(sin(p*91.7)*43758.5453); }
+        ${CAR}
         ${FOG}
         void main(){
           float ax = abs(vW.x), side = sign(vW.x), px = max(length(fwidth(vW.xz)),.01), fine = 1.-smoothstep(.12,.7,px);
@@ -295,26 +296,25 @@ export function createCity(low, env) {
             c += vec3(.1,.085,.06)*line*fine;
             c *= 1.-.55*smoothstep(11.2,12.,ax); // water in the gutter
             // Each car: a dark body with its lamps at one end, throwing light along the wet road
-            float lane = floor(vW.x/3.), z = vW.z/16. + side*uTime*(.7+.3*h(lane)) + h(lane)*9. + .28;
-            #ifdef LIGHT
-            float on = step(.76,h(floor(z)+lane*7.));
-            #else
-            float on = step(.45,h(floor(z)+lane*7.));
-            #endif
-            if(on>.5 && ax<10.6){
+            float lane = floor(vW.x/3.), z = vW.z/16.+carFlow(lane,uTime), go = step(abs(lane+.5),3.);
+            if(carOn(floor(z),lane)>.5){
               float f = fract(z)-.28, x = abs(fract(vW.x/3.)-.5)*3., m = (f+.14)*16.; // metres from the middle of the car
               vec3 tail = vec3(1.9,.2,.07), head = vec3(1.5,1.2,.85), ink = side>0. ? tail : head;
               float in1 = smoothstep(px+.05,0.,max(x-.92,abs(m)-2.2)), under = exp(-max(max(x-.9,abs(m)-2.2),0.)*2.2);
               c *= 1.-.7*under;
               float glass = smoothstep(px+.05,0.,max(x-.7,abs(abs(m+.15*side)-1.15)-.32));
-              vec3 body = mix(vec3(.05,.05,.056), vec3(.1,.03,.028), step(.75,h(floor(z)*3.+lane)))+lamp*.9;
+              vec3 body = carPaint(floor(z),lane)*(.6+3.*lamp.r);
               c = mix(c, mix(body, vec3(.012,.016,.02), glass), in1);
               float beam = smoothstep(.75,.0,abs(x-.55))*smoothstep(.0,.03,f)*exp(-f*7.);
-              c += ink*beam;
+              c += ink*beam*go;
               float dots = smoothstep(.3+px*.5,.1,abs(x-.62));
+              dots *= go;
               c += ink*1.3*dots*smoothstep(.22+px,.08,abs(m-2.15));
               c += (side>0. ? head*.7 : tail*.6)*dots*smoothstep(.18+px,.06,abs(m+2.15));
             }
+            // and the headlamps of whatever is coming the other way, on the road before it
+            float before = (1.-fract(z))*16.; // metres to the start of the next car's space
+            if(side>0. && go>.5 && before<9.) c += vec3(.5,.4,.27)*carOn(floor(z)+1.,lane)*exp(-before*.42)*smoothstep(1.3,.2,abs(abs(fract(vW.x/3.)-.5)*3.-.5));
           } else {
             // Pavement, right up to the wall of whichever building stands here
             vec2 cell = vec2(max(floor(ax/uGrid.x+.5),1.)*side, floor(vW.z/uGrid.x+.5));
@@ -341,6 +341,9 @@ export function createCity(low, env) {
   street.rotation.x = -Math.PI / 2;
   street.position.z = 250;
   scene.add(street);
+  const cars = createCars(low, u, FOG);
+  twin(cars.mesh.material, cars.light);
+  scene.add(cars.mesh);
 
   // Rooftop: parapet and a few silhouettes behind the hero
   const concrete = (light) => {
