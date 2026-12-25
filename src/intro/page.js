@@ -7,7 +7,7 @@ const seen = new IntersectionObserver((list) => {
     if (e.isIntersecting) e.target.classList.add('seen');
   }
 }, { threshold: 0.3 });
-document.querySelectorAll('.path li').forEach((el) => seen.observe(el));
+document.querySelectorAll('.path li, .before').forEach((el) => seen.observe(el));
 
 const root = document.documentElement, $ = (s) => document.querySelector(s);
 const path = $('.path'), menu = $('#menu'), links = [...menu.querySelectorAll('a')], cut = $('#cut');

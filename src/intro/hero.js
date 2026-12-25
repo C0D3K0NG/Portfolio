@@ -372,7 +372,7 @@ function suitMaterial(u, light) {
         float wear = sn(vR*8.), fine = .5;
         if(full){ wear = wear*.6+sn(vR*29.)*.4; fine = sn(vR*340.); }
         float weave = sin((vR.x+vR.y)*1250.)*sin((vR.y-vR.x+vR.z)*1250.);
-        bool bare = uCivil > .5 && id==0;
+        bool bare = uCivil > .5 && id<=1; // the hood too: with no cloak over it, its hem is plain cotton
         float ao = bare ? 1. : texture2D(tAO,vT).r, bump = 0., rough = .85, metal = 0., wetk = .5, lit = 0.;
         vec3 col = vec3(.02);
         if(id==0){          // close-fitting suit with stitched panels
@@ -391,6 +391,7 @@ function suitMaterial(u, light) {
           col *= 1.+.5*(full ? smoothstep(.35,.65,sn(vR*vec3(5.,3.,5.))) : .5)*step(1.02,q.y); bump += weave*.3*near; }
         } else if(id==1||id==2){ // hood and mantle: heavy cloth
           col = vec3(.0165,.016,.0185); bump = (fine*.8+weave*.6)*near; rough = .95; wetk = .18;
+          if(bare){ float fold = abs(sn(vR*vec3(13.,8.,13.)+sn(vR*9.)*1.6)-.5)*2.; col = vec3(.026,.027,.032)*(.7+.5*fold); bump = smoothstep(0.,.5,fold)*4.+fine*.5*near; col *= 1.-.4*smoothstep(.0055,.002,abs(vR.x)); wetk = 0.; }
         } else if(id==3){ col = vec3(.014,.0135,.015); bump = fine*.4*near; rough = .5+.2*wear; wetk = .8; }
         else if(id==4){ col = vec3(.0125,.0125,.014); bump = (fine*.4+weave*.2)*near; rough = .55; wetk = .7; }
         else if(id==5){     // mask: fine cloth, panels radiating from the brow

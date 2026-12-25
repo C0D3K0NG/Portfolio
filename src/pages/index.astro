@@ -142,6 +142,7 @@ const ART = {
           <p class="label">{origin.label}</p>
           <h2>{origin.title}</h2>
           {origin.story.map((p) => <p class="lines">{p.split(' ').map((w) => <><span>{w}</span>{' '}</>)}</p>)}
+          <img class="before" src={`${import.meta.env.BASE_URL}desk.webp`} width="1440" height="696" loading="lazy" alt="Before the suit: he works at his desk at night in a hoodie, a web on his screen, his hooded reflection in the rainy window" />
         </div>
         <ol class="path">
           {origin.path.map((s) => <li><div><p class="when">{s.when}</p><h3>{s.what}</h3><p>{s.more}</p></div>{ART[s.art] && <svg class="art" viewBox="0 0 120 90" aria-hidden="true">{ART[s.art].map(([kind, d]) => <path class={kind} d={d} pathLength="1" />)}</svg>}</li>)}
@@ -363,6 +364,13 @@ const ART = {
   .web-on:not(.no-gl) :is(.origin, .yours)::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9rem; height: calc(9rem + 1px); pointer-events: none; background: linear-gradient(var(--night), rgb(5 8 15 / 0.6) 40%, transparent); }
   .web-on:not(.no-gl) .origin, main section.yours, main section.contact { position: relative; }
   .origin .story { position: sticky; top: 16vh; }
+  .before { display: none; }
+  /* The night it began, sunk into the dark below the story. It takes whatever room the screen has left */
+  @media (min-width: 821px) and (min-height: 640px) {
+    .origin .story { top: 5.6rem; height: calc(100svh - 6.4rem); max-height: 52rem; display: flex; flex-direction: column; }
+    .before { display: block; flex: 1; min-height: 0; width: calc(100% + 3rem); max-width: none; margin: 1.2rem 0 0 -3rem; object-fit: cover; object-position: 50% 78%; mask: linear-gradient(90deg, transparent, #000 16%, #000 80%, transparent), linear-gradient(transparent, #000 20%, #000 84%, transparent); mask-composite: intersect; }
+    .js .before { opacity: 0; transition: opacity 1.4s 0.2s; } .js .before.seen { opacity: 1; }
+  }
   .origin .story p + p { margin-top: 1rem; }
   .origin .story h2 + p { font-size: clamp(1.3rem, 1.9vw, 1.7rem); line-height: 1.4; color: var(--text); max-width: 30ch; }
   /* His thread runs down the years, drawn by the scroll */
