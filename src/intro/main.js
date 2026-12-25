@@ -484,6 +484,15 @@ async function start() {
   root.classList.remove('gaming');
   craft = null;
   post?.warm();
+  // The first section's lettering too: a browser prepares it on first sight, which froze the ride for a quarter of a second
+  const from = scrollY, first = $('.origin');
+  if (first && !from) {
+    const top = first.getBoundingClientRect().top, covers = [$('#loader'), $('#black')];
+    for (const c of covers) if (c) c.style.opacity = 0.997; // a solid cover would let the browser skip what is behind it
+    for (const at of [0.7, 0.35, 0, -0.35]) { scrollTo(0, top - innerHeight * at); await wait(160); }
+    scrollTo(0, from);
+    for (const c of covers) if (c) c.style.opacity = '';
+  }
   // Everything but the hero is ready by now. He is drawn once in each scene, so his arrival causes no hitch
   await arrived;
   progress = 0.85;
