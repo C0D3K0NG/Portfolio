@@ -6,6 +6,7 @@ import { createRain, createBolts, storm, strikeAt } from './weather.js';
 import { createFinds } from './finds.js';
 import { createThread, createSplat, createBurst } from './thread.js';
 import { createWeb, createWebShot } from './web.js';
+import { topOff, capMeshes, mark } from './roofs.js';
 import { createRunway } from './runway.js';
 import { createSigns } from './signs.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
@@ -131,6 +132,7 @@ export function createCity(low, env) {
     }
     if (rnd() > 0.55) boxes.push({ x: b.x + b.w * 0.2, z: b.z, w: 0.18, d: 0.18, h: 7 + rnd() * 9, y: b.h, plain: true });
   }
+  const caps = topOff(boxes, seeded(77));
   const geo = new THREE.BoxGeometry(1, 1, 1);
   const cityMat = new THREE.ShaderMaterial({
     uniforms: u,
@@ -164,8 +166,18 @@ export function createCity(low, env) {
         float stain = .72+.4*n(p*vec2(.5,.09)+vS*30.) + (close > 0. ? (n(p*5.)-.5)*.3*close : 0.);
         #endif
         vec3 tint = mix(vec3(1.,.93,.86), vec3(.8,.96,1.05), fract(vS*5.3));
+        // Five kinds of building: plain, glass, stone with tall slots, long bands of window, and brick
+        float kind = fract(vS*23.); bool glassy = vS>=0. && kind>.32 && kind<=.5, deco = kind>.5 && kind<=.7, band = kind>.7 && kind<=.84, brick = vS>=0. && kind>.84;
+        if(glassy) tint *= vec3(.62,.8,.92);
+        if(brick){
+          tint *= vec3(1.6,.78,.56);
+          if(close>0.){ vec2 k = vec2(p.x/.62+.5*step(.5,fract(p.y/.62)),p.y/.31); vec2 e = abs(fract(k)-.5); tint *= 1.+close*(.3*(h(floor(k))-.5)-.35*smoothstep(.42,.5,max(e.x,e.y))); }
+        }
+        if(deco) tint *= vec3(1.3,1.18,1.);
         vec3 c = light*stain*tint;
-        if(vS>=0. && abs(vN.y)<.5 && vL.y<5.){
+        if(vS<-2.5) c = vec3(2.6,.16,.08)*(.25+.75*smoothstep(.2,.9,sin(uTime*2.2+vW.x*.31+vW.z*.17)));
+        else if(vS<-1.5) c += vec3(.62,.33,.12)*(.16+.6*exp(-vL.y*.3))*(1.-.85*step(.8,vN.y))*(.35+.65*smoothstep(.12,.3,abs(fract(p.x/1.3)-.5))); // lamps along the foot of the crown, between its ribs
+        if(vS>=0. && abs(vN.y)<.5 && vW.y<5.){
           // The ground floor: shop windows under a canopy, on a dark stone foot
           float f = fract(p.x/5.5)*5.5, a = max(fwidth(p.x),.02), b = max(fwidth(p.y),.02);
           float win = smoothstep(.35-a,.35+a,f)*smoothstep(5.15+a,5.15-a,f)*smoothstep(.55-b,.55+b,p.y)*smoothstep(3.5+b,3.5-b,p.y);
@@ -177,19 +189,28 @@ export function createCity(low, env) {
           c *= 1.-.6*smoothstep(4.6-b,4.6+b,p.y);
         } else if(vS>=0. && abs(vN.y)<.5){
           vec2 cell = vec2(mix(1.7,2.7,fract(vS*7.)), 3.4);
+          if(glassy) cell.x = 1.55;
           vec2 g = p/cell, id = floor(g), f = fract(g), aa = fwidth(g);
           vec2 lo = vec2(.15,.22), hi = vec2(.85,.8);
+          if(glassy){ lo = vec2(.035,.05); hi = vec2(.965,.9); }
+          else if(deco){ lo = vec2(.29,.14); hi = vec2(.71,.9); }
+          else if(band){ lo = vec2(-.2,.36); hi = vec2(1.2,.82); }
+          else if(brick){ lo = vec2(.27,.2); hi = vec2(.73,.72); }
           vec2 e = smoothstep(lo-aa,lo+aa,f)*(1.-smoothstep(hi-aa,hi+aa,f));
-          float mask = mix(e.x*e.y, .4, clamp(max(aa.x,aa.y)*1.4-.3,0.,1.));
+          float mask = mix(e.x*e.y, min((min(hi.x,1.)-max(lo.x,0.))*(hi.y-lo.y),.5), clamp(max(aa.x,aa.y)*1.4-.3,0.,1.));
           // Piers between windows, a lip above each and a shadow line under the slab
           float pier = smoothstep(.12,.03,min(f.x,1.-f.x)), lip = smoothstep(.06,.0,abs(f.y-.84));
-          c *= 1.+close*(pier*.45+lip*.8-smoothstep(.1,.0,abs(f.y-.77))*.7);
+          if(glassy) c *= .8+.5*close*pier;
+          else if(deco) c *= mix(.62,1.4,smoothstep(.3-aa.x,.22,min(f.x,1.-f.x))*(1.-clamp(aa.x*1.5-.2,0.,1.))); // stone ribs that run the full height
+          else if(band) c *= 1.+close*lip*.9;
+          else c *= 1.+close*(pier*.45+lip*.8-smoothstep(.1,.0,abs(f.y-.77))*.7);
           float r = h(id+vS*91.);
           #ifdef LIGHT
           float lit = step(.88-step(.84,h(vec2(id.y,vS*13.)))*.16, r); // half as many people still up
           #else
           float lit = step(.77-step(.76,h(vec2(id.y,vS*13.)))*.22, r);
           #endif
+          if(glassy||band) lit *= step(.45,h(vec2(id.y,vS*37.))+.35*step(.8,h(vec2(floor(id.x/3.),id.y+vS*7.)))); // offices go dark a floor at a time
           // A little room behind the glass: ceiling light, blinds, someone's furniture
           vec2 q = (f-lo)/(hi-lo);
           vec3 glow = vec3(0.);
@@ -215,7 +236,7 @@ export function createCity(low, env) {
           }
           float fres = pow(1.-abs(dot(V,vN)),4.);
           vec3 glass = vec3(.008,.02,.026)+fres*vec3(.05,.12,.14)+street*vec3(.05,.022,.01);
-          float mull = 1.-.75*close*smoothstep(.03,.015,abs(q.x-.5));
+          float mull = 1.-(glassy ? 0. : .75)*close*smoothstep(.03,.015,abs(q.x-.5));
           c = mix(c, (glow+glass)*mull, mask);
         }
         c = haze(c, distance(cameraPosition,vW), vW.y);
@@ -232,8 +253,9 @@ export function createCity(low, env) {
     m4.makeScale(b.w, b.h, b.d).setPosition(b.x, (b.y || 0) + b.h / 2, b.z);
     city.setMatrixAt(i, m4);
   });
-  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => (b.seed = b.plain ? -1 : rnd()))), 1));
+  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => mark(b, rnd))), 1));
   city.frustumCulled = false;
+  city.add(...capMeshes(caps, cityMat));
   scene.add(city);
   const runway = createRunway(low, u, cityMat, FOG, streetPlan);
   scene.add(runway.group);

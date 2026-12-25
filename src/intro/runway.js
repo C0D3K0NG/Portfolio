@@ -1,6 +1,7 @@
 // What the endless swing looks like: a repeating avenue, the hurdles and the stars.
 import * as THREE from 'three';
 import { avenue, parts, ROW, ROWS } from './run.js';
+import { topOff, capMeshes, mark } from './roofs.js';
 import { seeded } from './util.js';
 
 const LENGTH = ROW * ROWS, MAX = 72, MAX_STARS = 48;
@@ -54,12 +55,14 @@ export function createRunway(low, u, cityMat, haze, streetPlan) {
     boxes.push({ x: b.x, z: b.z, w: b.w + 0.7, d: b.d + 0.7, h: 0.6, y: 9 + rnd() * 5, plain: true });
     if (rnd() > 0.5) boxes.push({ x: b.x + b.w * 0.2, z: b.z, w: 0.18, d: 0.18, h: 7 + rnd() * 9, y: b.h, plain: true });
   }
+  const caps = topOff(boxes, seeded(78));
   const geo = new THREE.BoxGeometry(1, 1, 1), m4 = new THREE.Matrix4();
-  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => (b.seed = b.plain ? -1 : rnd()))), 1));
+  geo.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(boxes.map((b) => mark(b, rnd))), 1));
   const blocks = [0, 1, 2].map((i) => {
     const m = new THREE.InstancedMesh(geo, cityMat, i ? 0 : boxes.length);
     m.frustumCulled = false;
     m.renderOrder = i; // nearest first
+    m.add(...capMeshes(caps, cityMat));
     group.add(m);
     return m;
   });
