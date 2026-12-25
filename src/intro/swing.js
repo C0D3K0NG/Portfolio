@@ -6,7 +6,7 @@ import { clamp, ramp } from './util.js';
 
 const HZ = 120, G = 9.81, FIRE = 0.2;
 // The nearest real wall to a wished-for point: lines only ever hold on to a building
-function grab(walls, side, y, z, out) {
+export function grab(walls, side, y, z, out) {
   let best = null, cost = Infinity;
   for (const w of walls) {
     if (w.side !== side) continue;

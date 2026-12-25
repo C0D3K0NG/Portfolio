@@ -19,7 +19,7 @@ function places() {
   const end = root.scrollHeight - innerHeight;
   return parts.map((el) => {
     let y = topOf(el);
-    if (el.id === 'skills' && root.matches('.web-on:not(.no-gl)') && !still) y += (el.offsetHeight - innerHeight * 2) * 0.385;
+    if (el.id === 'skills' && root.matches('.web-on:not(.no-gl)') && !still) y += (el.offsetHeight - innerHeight * 2) * (el.classList.contains('solo') ? 0.11 : 0.385);
     return el.id === 'contact' ? end : Math.min(y, end);
   });
 }

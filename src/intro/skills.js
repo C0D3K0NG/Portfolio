@@ -28,6 +28,7 @@ export function createSkills(root, web, camera, audio, still) {
   function layout() {
     const W = root.clientWidth, H = innerHeight, v = web.fit(W / H), rnd = seeded(7), gap = 5;
     solo = web.alone = (v.tall || H <= 500) && !still; // upright, or a phone on its side
+    web.stops = solo ? groups.length : 0; // a new web for each
     root.classList.toggle('solo', solo);
     const px = web.nodes.map((n) => [(v.cx + n.x * v.rx + 1) * W / 2, (1 - v.cy - n.y * v.ry) * H / 2]);
     for (const i of items) { i.w = i.li.offsetWidth; i.h = i.li.offsetHeight; }
@@ -84,11 +85,23 @@ export function createSkills(root, web, camera, audio, still) {
     web.hang(items.map((i) => i.n));
     root.dataset.misfits = bad;
   }
-  // Scrolls to a group. The page stays the only thing that decides what is shown
+  // Scrolls to a group in time for him to swing there. The page stays the only thing that decides what is shown
+  let trip = 0;
   function visit(g) {
-    const run = Math.max(1, root.offsetHeight - innerHeight * 2), p = lerp(TOUR[0], TOUR[1], (clamp(g, 0, groups.length - 1) + 0.5) / groups.length);
-    scrollTo({ top: root.getBoundingClientRect().top + scrollY + p * run, behavior: 'smooth' });
+    g = clamp(g, 0, groups.length - 1);
+    const id = ++trip, run = Math.max(1, root.offsetHeight - innerHeight * 2), top = root.getBoundingClientRect().top + scrollY;
+    const to = top + ((g + 0.66) / groups.length) * run, gap = (1.1 * run) / groups.length;
+    // From far away he skips ahead, so it is always one swing and never five in a blur
+    const from = Math.abs(to - scrollY) > gap ? to - Math.sign(to - scrollY) * gap : scrollY, began = performance.now();
+    const step = (now) => {
+      if (id !== trip) return;
+      const k = clamp((now - began) / 1700);
+      scrollTo({ top: from + (to - from) * (k * k * (3 - 2 * k)), behavior: 'instant' });
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
+  for (const e of ['wheel', 'touchstart', 'keydown']) addEventListener(e, () => { trip++; }, { passive: true }); // the visitor always wins
   steps.forEach((b, g) => { b.onclick = () => visit(g); });
   let from = null;
   root.addEventListener('pointerdown', (e) => { from = solo && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
@@ -145,12 +158,10 @@ export function createSkills(root, web, camera, audio, still) {
       p = scroll;
       const k = (p - TOUR[0]) / (TOUR[1] - TOUR[0]);
       const was = lit;
-      if (solo) lit = clamp(Math.floor(k * groups.length), 0, groups.length - 1);
+      if (solo) lit = clamp(Math.floor(p * groups.length), 0, groups.length - 1);
       else lit = held ? held.g : k >= 0 && k < 1 ? Math.floor(k * groups.length) : -1;
       if (solo && was !== lit) {
         steps.forEach((b, g) => { b.classList.toggle('past', g < lit); if (g === lit) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
-        // The web shivers as the next words drop onto it
-        if (p > SPUN && dt > 0) for (const i of items) if (i.g === lit) { web.pluck(i.n, 0, -0.5, -1.2); i.spin += i.n % 2 ? 2.5 : -2.5; }
       }
       const soft = dt > 0 ? 1 - Math.exp(-dt * 9) : 1;
       glow = lerp(glow, lit < 0 || solo ? 0 : 1, soft);
@@ -158,8 +169,8 @@ export function createSkills(root, web, camera, audio, still) {
       web.sector(mid, half, glow);
       nudge.x = lerp(nudge.x, want.x, soft * 0.35);
       nudge.y = lerp(nudge.y, want.y, soft * 0.35);
-      for (const s of groups) s.title.classList.toggle('on', s.g === lit && (!solo || p > 0.12));
-      root.classList.toggle('named', p > 0.12);
+      for (const s of groups) s.title.classList.toggle('on', s.g === lit && (!solo || p > 0.02));
+      root.classList.toggle('named', p > 0.02);
       hint.classList.toggle('on', lit < 0 && p > SPUN);
       root.classList.toggle('arrived', p > 0.0);
     },

@@ -45,7 +45,7 @@ export function createFinds(scene, walls, flight, low) {
       secrets.find(id);
     },
     // on: the title view or the ride is what the visitor is looking at
-    update(camera, time, on, scroll) {
+    update(camera, time, on, scroll, away) {
       now = time;
       if (tall.v !== camera.aspect < 1) {
         // Phones see a narrow strip, so there he sits further down the avenue and is a bigger cat
@@ -61,7 +61,7 @@ export function createFinds(scene, walls, flight, low) {
       const wide = time - startled < 1.2;
       for (const p of pupils) p.scale.y = wide ? 0.1 : time % 5.3 < 0.13 ? 0.006 : 0.062;
       tail.rotation.z = Math.sin(time * 1.3) * 0.16 + (wide ? Math.sin(time * 16) * 0.3 : 0);
-      balloon.visible = !popped;
+      balloon.visible = !popped && !away; // he swings right past it on phones, and it would loom behind the webs
       balloon.position.set(home.x + Math.sin(time * 0.5) * 0.35, home.y + Math.sin(time * 0.8) * 0.3, home.z);
       balloon.rotation.z = Math.sin(time * 0.7) * 0.08;
       camera.updateMatrixWorld();

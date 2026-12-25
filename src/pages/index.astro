@@ -481,8 +481,10 @@ const ART = {
   }
   /* Phones: one kind of skill at a time, large, with a row of bars to show the way */
   .web-on:not(.no-gl) #skills.solo {
+    height: 980svh; /* six stops of 130, and two for sliding in and out */
     .hint { display: none; }
-    h3 { font-size: 1.45rem; }
+    h3 { font-size: 1.45rem; transition: opacity 0.08s; }
+    h3.on { transition: opacity 0.25s 0.1s, transform 0.25s 0.1s; } /* the old name is gone before the new one comes */
     .steps { position: absolute; left: 1.05rem; right: 1.05rem; top: calc(6.2rem + var(--big)); display: flex; opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }
     &.named .steps { opacity: 1; visibility: visible; }
     .steps button { flex: 1; height: 44px; padding: 0 0.2rem; border: 0; background: none; cursor: pointer; }

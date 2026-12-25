@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createRoom } from './room.js';
 import { createCity } from './city.js';
+import { firedBy } from './web.js';
 import { loadHero } from './hero.js';
 import { createPost } from './post.js';
 import { createAudio } from './audio.js';
@@ -433,7 +434,10 @@ async function start() {
         const p = reduced ? 1 : clamp((scrollY - craftTop) / craftRun, -1, 1), old = craft?.p;
         craft ??= { p, active: skills.active, nudge: skills.nudge };
         craft.p = reduced ? 1 : craft.p + (p - craft.p) * (1 - Math.exp(-dt * FOLLOW));
-        if (old < 0.1 && craft.p >= 0.1) audio.web('skills', 0.4);
+        if (city.web.stops) {
+          const shots = firedBy(craft.p, city.web.stops);
+          if (old !== undefined && shots > firedBy(old, city.web.stops)) audio.web('skills ' + shots, 0.4);
+        } else if (old < 0.1 && craft.p >= 0.1) audio.web('skills', 0.4);
         scroll = 1;
       } else craft = null;
       if (scrollY > endTop - innerHeight) {
@@ -472,7 +476,7 @@ async function start() {
   for (const warm of [2, 4, 8, 11.4, 14, 14.8]) {
     t = warm;
     if (warm === 14) root.classList.add('gaming'); else root.classList.remove('gaming'); // the game's scene once as well
-    craft = warm === 14.8 ? { p: 0.5, active: skills.active, nudge: skills.nudge } : null;
+    craft = warm === 14.8 ? { p: city.web.stops ? 0.11 : 0.5, active: skills.active, nudge: skills.nudge } : null;
     render();
     mark('warm-' + warm);
     await wait(16);

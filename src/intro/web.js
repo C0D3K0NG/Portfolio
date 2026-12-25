@@ -2,12 +2,33 @@
 // Every crossing is a small weight on springs, so a pluck really travels along the threads.
 import * as THREE from 'three';
 import { mixPose, stretch, POSES } from './hero.js';
+import { grab } from './swing.js';
 import { ramp, lerp, clamp, seeded } from './util.js';
 
 const SPOKES = 16, RINGS = 9, HUB = SPOKES * RINGS, STEP = 1 / 120;
 const DEPTH = 7; // metres from the lens to the web
 const BASE = new THREE.Vector3(0, 60, 150); // where the camera stands in the avenue
 export const HIT = 0.135, SPUN = 0.36; // scroll at which the shot lands, and the web is complete
+
+
+/* ---------- Phones: six stops down the avenue, a new web at each ---------- */
+const START = 0.035; // the shot's own clock when he has just caught his line
+const GO = 0.8, CAUGHT = 0.2, READY = 0.54; // parts of a stop: he leaves, he has arrived, the web is whole
+const SPOT = [[0, 60], [5, 66], [-5, 58], [4, 68], [-5, 61], [3, 70]]; // across and up; each stop is one block further on
+const standAt = (k, out) => out.set(BASE.x + SPOT[k % SPOT.length][0], SPOT[k % SPOT.length][1], BASE.z + 29 * k);
+// Where the scroll has brought him: the stop, the shot's clock, how far the web has wound in, and the swing between stops
+function stopAt(p, n) {
+  const x = p * n, k = clamp(Math.floor(x), 0, n - 1), f = x - k, more = k < n - 1;
+  const go = k && f < CAUGHT ? (f + 1 - GO) / (1 - GO + CAUGHT) : more && f > GO ? (f - GO) / (1 - GO + CAUGHT) : -1;
+  const s = x <= 0 ? x * 0.36 : k === 0 ? (f / 0.5) * SPUN : f < CAUGHT ? START : lerp(START, SPUN, (f - CAUGHT) / (READY - CAUGHT));
+  return { k, s: Math.min(s, SPUN + 0.02), go, from: go < 0 ? k : f < CAUGHT ? k - 1 : k, left: more ? ramp(f, 0.7, 0.82) : 0 };
+}
+// Lines fired by this point of the scroll, for the sound
+export function firedBy(p, n) {
+  let c = 0;
+  for (let k = 0; k < n; k++) c += (p * n >= k + (k ? 0.268 : 0.139)) + (k < n - 1 && p * n >= k + 0.84);
+  return c;
+}
 
 export function createWeb(low) {
   const rnd = seeded(41);
@@ -151,6 +172,8 @@ export function createWeb(low) {
     }
   }
 
+  const spot = BASE.clone();
+  const settleIn = () => group.position.set(spot.x - view.cx * view.half * view.aspect, spot.y + view.cy * view.half, spot.z + DEPTH);
   let view = { fov: 45, cx: 0, cy: 0, rx: 1, ry: 1 }, hung = [], shown = 0, pulse = 9;
   const m4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), tint = new THREE.Color();
   return {
@@ -163,9 +186,11 @@ export function createWeb(low) {
       const wide = clamp((aspect - 1.1) / 0.5);
       view = tall ? { tall, fov, half, aspect, cx: 0, cy: 0.06, rx: 0.86, ry: 0.56 } : { tall, fov, half, aspect, cx: lerp(0.36, 0.34, wide), cy: 0.04, rx: 0.56, ry: 0.8 };
       u.uSize.value.set(view.rx * half * aspect, view.ry * half);
-      group.position.set(BASE.x - view.cx * half * aspect, BASE.y + view.cy * half, BASE.z + DEPTH);
+      settleIn();
       return view;
     },
+    stops: 0, roll: 0, // stops: how many webs he spins; 0 is one web for everything
+    stand(at) { spot.copy(at); settleIn(); },
     hang: (list) => { hung = list; beads.count = list.length; },
     // A push at a crossing, in metres per second
     pluck(n, x, y, z, reach = 0.16) {
@@ -213,32 +238,134 @@ export function createWeb(low) {
 }
 
 /* ---------- The shot: he swings in on a line, fires, and stays to watch ---------- */
-export function createWebShot(web, { camera, hero, thread, loose, key, pos, look, lightHero }) {
+export function createWebShot(web, { walls, camera, hero, thread, loose, key, pos, look, lightHero }) {
   const up = new THREE.Vector3(), fwd = new THREE.Vector3(), rt = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
   const basis = new THREE.Matrix4(), lean = new THREE.Quaternion(), wind = new THREE.Vector3(), pull = new THREE.Vector3(), P = {}, eye = new THREE.Vector3();
   const ROPE = 9, SHOULDER = new THREE.Vector3(-0.19, 0.42, 0.04);
   let was = 0;
-  return (p, dt, time, { active = () => false, nudge = { x: 0, y: 0 } } = {}) => {
-    const v = web.view, near = v.tall ? 6.5 : 5.3, half = Math.tan((v.fov * Math.PI) / 360) * near;
-    // He arrives on the end of his line and settles, still swaying a little
+  const here = new THREE.Vector3(), gone0 = new THREE.Vector3(), next = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), pivA = new THREE.Vector3(), pivB = new THREE.Vector3(), wall = new THREE.Vector3();
+  const turn = new THREE.Quaternion(), before = new THREE.Vector3(), vel = new THREE.Vector3(), F = {}, F2 = {}, Y = new THREE.Vector3(0, 1, 0);
+  const rise = (x, keys) => { for (let i = 1; i < keys.length; i++) if (x <= keys[i][0]) return lerp(keys[i - 1][1], keys[i][1], ramp(x, keys[i - 1][0], keys[i][0])); return 0; };
+
+  // Hanging from his line at a stop: where he is, how he is turned, and his pose
+  function hang(base, p, time, v, half, near, out, pivot) {
     const come = 1 - ramp(p, -0.2, 0.06);
     const swing = come * 0.62 - 0.1 * Math.sin(ramp(p, 0, 0.2) * Math.PI) * (1 - come) + Math.sin(time * 0.95) * 0.022;
     const hx = (v.tall ? -0.6 : -0.5) * half * v.aspect, hy = (v.tall ? -0.79 : -0.42) * half;
     // On a narrow screen the line leans away to the wall, clear of the title and the web
     const tilt = v.tall ? 0.26 : 0;
-    const pivot = a.set(BASE.x - hx + Math.sin(tilt) * ROPE, BASE.y + hy + Math.cos(tilt) * ROPE, BASE.z + near);
-    pos.set(pivot.x - Math.sin(tilt - swing) * ROPE, pivot.y - Math.cos(tilt - swing) * ROPE, pivot.z);
-    up.subVectors(pivot, pos).normalize();
+    pivot.set(base.x - hx + Math.sin(tilt) * ROPE, base.y + hy + Math.cos(tilt) * ROPE, base.z + near);
+    out.set(pivot.x - Math.sin(tilt - swing) * ROPE, pivot.y - Math.cos(tilt - swing) * ROPE, pivot.z);
+    up.subVectors(pivot, out).normalize();
     const yaw = 0.62 + Math.sin(time * 0.5) * 0.07 - come * 0.5;
     fwd.set(-Math.sin(yaw), 0, Math.cos(yaw));
     rt.crossVectors(up, fwd).normalize();
     fwd.crossVectors(rt, up);
+    turn.setFromRotationMatrix(basis.makeBasis(rt, up, fwd));
+    mixPose(POSES.hangL, POSES.driveL, clamp(come * 1.2 + 0.25 + 0.12 * Math.sin(time * 0.95)), P);
+    return swing;
+  }
+
+  // From one stop to the next: he lets go, swings on a line to the far wall, and catches the next one
+  function cross(go, from, dt, time, v, half, near, nudge) {
+    standAt(from, gone0); standAt(from + 1, next);
+    const first = go < 0.5;
+    if (first) { hang(next, START, time, v, half, near, B, pivB); hang(gone0, SPUN, time, v, half, near, A, pivA); }
+    else { hang(gone0, SPUN, time, v, half, near, A, pivA); hang(next, START, time, v, half, near, B, pivB); }
+    // P and turn now hold the stop he is nearest to
+    const dip = rise(go, [[0, 0], [0.15, 0.8], [0.46, -3], [0.8, 1.5], [1, 0]]);
+    pos.lerpVectors(A, B, ramp(go, 0.05, 0.95));
+    pos.y += dip;
+    pos.x -= Math.sin(Math.PI * ramp(go, 0.05, 0.95)) * 1.6;
+    grab(walls, -1, Math.max(A.y, B.y) + 21, lerp(A.z, B.z, 0.62), wall);
+
+    const held = ramp(go, 0.19, 0.3) * (1 - ramp(go, 0.64, 0.76)), rest = first ? 1 - ramp(go, 0.02, 0.16) : ramp(go, 0.85, 1);
+    up.copy(Y).lerp(a.subVectors(wall, pos).normalize(), held * 0.8).normalize();
+    fwd.set((B.x - A.x) / 29 - 0.05, 0, 1).normalize();
+    rt.crossVectors(up, fwd).normalize();
+    fwd.crossVectors(rt, up);
+    hero.group.quaternion.setFromRotationMatrix(basis.makeBasis(rt, up, fwd)).slerp(turn, rest);
     hero.group.position.copy(pos);
-    hero.group.quaternion.setFromRotationMatrix(basis.makeBasis(rt, up, fwd));
+    lean.copy(hero.group.quaternion).invert();
+    // The same shapes as the ride: arch, cast, hang and drive, tuck over the top, reach
+    mixPose(POSES.soar, POSES.tuck, ramp(go, 0.66, 0.74) * (1 - ramp(go, 0.76, 0.84)), F);
+    mixPose(F, POSES.cast, ramp(go, 0.05, 0.13) * (1 - ramp(go, 0.62, 0.72)), F);
+    mixPose(POSES.hang, POSES.drive, ramp(Math.atan2(pos.z - wall.z, wall.y - pos.y), -0.5, 0.2), F2);
+    mixPose(F, F2, held, F);
+    mixPose(F, POSES.castL, ramp(go, 0.74, 0.82), F);
+    mixPose(F, P, rest, F);
+    if (dt > 0) vel.lerp(d.subVectors(pos, before).divideScalar(dt), 1 - Math.exp(-dt * 14));
+    wind.copy(vel).multiplyScalar(-0.42).add(d.set(1, 0, 0)).clampLength(0, 11).applyQuaternion(lean);
+    hero.update(F, F, 0, { wind, gravity: pull.set(0, -9.81, 0).applyQuaternion(lean).multiplyScalar(0.6 + held), time });
+    hero.setGlow(2.6 + 1.6 * held);
+    hero.group.visible = true;
+
+    const hand = (s, k, out) => out.lerpVectors(hero.joints['ha' + s], hero.joints['grip' + s], k).applyQuaternion(hero.group.quaternion).add(pos);
+    const L = loose.material.uniforms, T = thread.material.uniforms;
+    L.uSag.value = L.uWhip.value = T.uSag.value = T.uWhip.value = 0;
+    if (go < 0.34) { // the old line falls back to its wall and burns out
+      const drop = ramp(go, 0.05, 0.36);
+      a.subVectors(A, pivA).normalize().lerp(Y, -drop * 0.6).normalize().multiplyScalar(ROPE - 1).add(pivA);
+      stretch(loose, pivA, d.copy(hand('L', 1, b)).lerp(a, ramp(go, 0.03, 0.08)), 0.012);
+      L.uSag.value = 1.4 * Math.sin(drop * Math.PI); L.uFade.value = 1 - ramp(go, 0.12, 0.33);
+      loose.visible = true;
+    } else if (go > 0.76) { // the next one leaves his left wrist
+      const out = clamp((go - 0.76) / 0.08);
+      hand('L', ramp(go, 0.83, 0.9), a);
+      stretch(loose, a, b.lerpVectors(a, pivB, 1 - (1 - out) ** 2), 0.012);
+      L.uWhip.value = 0.8 * (1 - out); L.uFade.value = 1;
+      loose.visible = true;
+    }
+    if (go > 0.1 && go < 0.82) { // the swing itself, from his right hand to the far wall
+      const out = clamp((go - 0.1) / 0.09), off = ramp(go, 0.68, 0.74);
+      hand('R', ramp(go, 0.18, 0.24), a);
+      if (off > 0) a.lerp(d.copy(wall).add(b.set(1, -16, 2)), off * 0.5);
+      stretch(thread, a, b.lerpVectors(a, wall, 1 - (1 - out) ** 2), 0.014);
+      T.uWhip.value = 1.2 * (1 - out); T.uSag.value = out < 1 ? 1.4 * out : 1.4 * Math.exp(-(go - 0.19) * 40) + 2 * off;
+      T.uFade.value = 1 - ramp(go, 0.68, 0.81);
+      thread.visible = true;
+    }
+
+    // The camera trails a little behind him, dips with him, and is waiting over his shoulder when he lands
+    const k = ramp(go, 0.1, 1), mid = Math.sin(Math.PI * ramp(go, 0, 1));
+    here.lerpVectors(gone0, next, k);
+    eye.set(-0.62 * half * v.aspect * 0.55, v.tall ? -1.1 : -0.35, v.tall ? 0.9 : 1.5).multiplyScalar(k);
+    camera.position.set(here.x - eye.x - nudge.x * 0.22 + Math.sin(time * 0.4) * 0.04, here.y + eye.y + dip * 0.45 + nudge.y * 0.14 + Math.sin(time * 0.53) * 0.03, here.z + eye.z);
+    look.copy(camera.position); look.z += 10;
+    look.lerp(pos, 0.42 * mid);
+    camera.fov = v.fov + 9 * mid;
+    web.roll = clamp((B.x - A.x) * 0.012, -0.07, 0.07) * mid;
+    return camera.position.distanceTo(pos);
+  }
+
+  return (p, dt, time, { active = () => false, nudge = { x: 0, y: 0 } } = {}) => {
+    const v = web.view, near = v.tall ? 6.5 : 5.3, half = Math.tan((v.fov * Math.PI) / 360) * near;
+    const at = web.stops ? stopAt(p, web.stops) : null;
+    web.roll = 0;
+    if (at) { p = at.s; standAt(at.k, here); } else here.copy(BASE);
+    web.stand(here);
+    const left = at?.left ?? 0, spun = () => {
+      web.group.visible = p > -0.05 && left < 1 && !(at?.go > 0.12);
+      if (web.group.visible || web.grow > 0) web.update(web.group.visible ? clamp((p - HIT) / (SPUN - HIT)) * (1 - left) : 0, dt, time, camera, active); // unseen, it can rest
+    };
+    if (at?.go >= 0) {
+      const focus = cross(at.go, at.from, dt, time, v, half, near, nudge);
+      before.copy(pos);
+      spun();
+      key.position.set(pos.x - 4, pos.y + 5, pos.z - 5);
+      camera.userData.shot = 6;
+      camera.userData.speed = 0;
+      lightHero();
+      return focus;
+    }
+    // He arrives on the end of his line and settles, still swaying a little
+    const come = 1 - ramp(p, -0.2, 0.06), pivot = pivA, swing = hang(here, p, time, v, half, near, pos, pivot);
+    vel.set(0, 0, 0); before.copy(pos);
+    hero.group.position.copy(pos);
+    hero.group.quaternion.copy(turn);
     lean.copy(hero.group.quaternion).invert();
 
     // Right arm: up to the web, fire, a small kick, then rest
-    mixPose(POSES.hangL, POSES.driveL, clamp(come * 1.2 + 0.25 + 0.12 * Math.sin(time * 0.95)), P);
     const aim = ramp(p, 0.035, 0.1) * (1 - ramp(p, 0.27, 0.36));
     web.at(web.nodes.length - 1, b);
     const kick = p > 0.1 ? Math.exp(-(p - 0.1) * 60) * ramp(p, 0.1, 0.106) : 0;
@@ -271,15 +398,14 @@ export function createWebShot(web, { camera, hero, thread, loose, key, pos, look
       thread.visible = true;
     }
 
-    web.group.visible = p > -0.05;
-    if (web.group.visible || web.grow > 0) web.update(clamp((p - HIT) / (SPUN - HIT)), dt, time, camera, active); // unseen, it can rest
+    spun();
 
     // Over his shoulder at first, then back to take in the whole web
     const back = ramp(p, 0.02, 0.32);
     eye.set(lerp(-0.62 * half * v.aspect * 0.55, 0, back), lerp(v.tall ? -1.1 : -0.35, 0, back), lerp(v.tall ? 0.9 : 1.5, 0, back));
     camera.userData.shot = 6;
     camera.userData.speed = 0;
-    camera.position.set(BASE.x - eye.x - nudge.x * 0.22 + Math.sin(time * 0.4) * 0.04, BASE.y + eye.y + nudge.y * 0.14 + Math.sin(time * 0.53) * 0.03, BASE.z + eye.z);
+    camera.position.set(here.x - eye.x - nudge.x * 0.22 + Math.sin(time * 0.4) * 0.04, here.y + eye.y + nudge.y * 0.14 + Math.sin(time * 0.53) * 0.03, here.z + eye.z);
     look.copy(camera.position); look.z += 10;
     camera.fov = v.fov;
     key.position.set(pos.x - 4, pos.y + 5, pos.z - 5);

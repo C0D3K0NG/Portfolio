@@ -341,7 +341,7 @@ export function createCity(low, env) {
 
   const web = createWeb(low);
   scene.add(web.group);
-  const webShot = createWebShot(web, { camera, hero, thread, loose, key, pos, look, lightHero });
+  const webShot = createWebShot(web, { walls, camera, hero, thread, loose, key, pos, look, lightHero });
 
   // The dressing room: he stands on his ledge and the camera walks round him
   function rooftop(show, time) {
@@ -623,12 +623,12 @@ export function createCity(low, env) {
         lightHero();
         this.subject = camera.position.distanceTo(pos);
       } else if (game) roll = ride(1, time, game.flight);
-      else if (craft) this.subject = webShot(craft.p, craft.dt, time, craft);
+      else if (craft) { this.subject = webShot(craft.p, craft.dt, time, craft); roll = web.roll; }
       else roll = ride(clamp(scroll), time);
       camera.lookAt(look);
       if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();
-      finds.update(camera, time, riding && !game && !craft, scroll);
+      finds.update(camera, time, riding && !game && !craft, scroll, !!craft && web.stops > 0);
       const hit = riding || posed ? 0 : clamp((t - 11.34) / 0.12);
       splat.visible = hit > 0;
       if (hit > 0) {
