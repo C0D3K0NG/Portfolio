@@ -24,10 +24,12 @@ It is a personal project and not a business. Nothing is for sale, there are no a
 
 ## Projects
 
-- **Network Vulnerability Assessment Lab:** a lab for finding weak spots before someone else does. I scanned local and virtual networks with open-source tools, found Linux misconfigurations, and wrote up a fix for each finding.
-- **SyncBoard:** a drawing board that several people can work on at the same moment, with live changes over WebSockets, control over who can do what, and Docker on Linux.
+- **[Neuromo](https://github.com/C0D3K0NG/Neuromo):** a focus timer that notices when you nod off. It follows the face through the webcam, measures how open the eyes are, and sounds an alarm. Python, Flask, OpenCV and MediaPipe.
+- **[Packet Store](https://github.com/C0D3K0NG/Packet-Store):** a private place for notes, with a six-digit code at the door. Next.js, TypeScript and PostgreSQL. [Open it](https://packet-store.vercel.app)
+- **[SecureShare](https://github.com/C0D3K0NG/Secure-Share):** send a file that is encrypted in the browser, through a link that runs out. React, Flask and Supabase. [Open it](https://secureshare-web.vercel.app/)
+- **[Morphy](https://github.com/C0D3K0NG/Morphy):** tell it your mood and it finds you a film. JavaScript, Express and Gemini AI.
 
-Both have a small working demo on the site.
+Each has a small working demo on the site. Also built: a network vulnerability assessment lab, and SyncBoard, a live shared board.
 
 ## Swing it yourself
 
@@ -48,8 +50,7 @@ Scroll and the web spins itself. Touch a skill to pluck its thread. With the sou
 - **Make it yours:** spend the stars you catch on suits, trims and web colours. The weather, the hour and one ghostly suit are free. The site remembers.
 - **Quick view:** everything on [one plain page](https://c0d3k0ng.github.io/Portfolio/#quick) that prints on one sheet.
 - **Seven secrets:** find them all to unlock one more suit. A terminal is one of them.
-- **A lab you can use:** scan a pretend network, find its three weak machines and fix them.
-- **A shared drawing board:** sketch with a simulated teammate, or take away their pen.
+- **Four demos you can use:** wake a sleepy face, unlock a wall of notes, encrypt a message for real, and find a film for your mood. Nothing is sent or kept.
 - **Real swinging:** gravity, momentum and a rope that can only pull. Nothing is a canned animation.
 - **Made for modest laptops:** it measures the graphics chip and drops effects before it drops sharpness.
 - **Everyone gets in:** it works by keyboard, respects reduced motion, and stays readable without 3D or JavaScript.

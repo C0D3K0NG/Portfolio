@@ -39,7 +39,7 @@ const COMMANDS = {
   }],
   about: [`who ${first} is`, () => origin.story.forEach((s) => say(s))],
   skills: ['languages and tools', () => skills.groups.forEach((g) => say([g.name.padEnd(22), g.items.join(', ')], 'row'))],
-  projects: ['what he has built', () => projects.items.forEach((p) => { say(p.name, 'head'); say(p.text); p.points.forEach((t) => say(`- ${t}`)); })],
+  projects: ['what he has built', () => projects.items.forEach((p) => { say(p.name, 'head'); say(p.text); p.points.forEach((t) => say(`- ${t}`)); }) ?? projects.more.items.forEach((p) => { say(p.name, 'head'); say(p.text); })],
   path: ['experience and education', () => origin.path.forEach((s) => { say(`${s.when}: ${s.what}`, 'head'); say(s.more); })],
   contact: ['how to reach him', () => { say(['Email: ', { text: contact.email, url: `mailto:${contact.email}` }]); contact.links.forEach((l) => say([`${l.text}: `, { text: l.url, url: l.url }])); }],
   quick: ['everything on one page', () => press('#title .quick')],
@@ -83,7 +83,7 @@ const SAME = { wallet: 'stars', balance: 'stars', man: 'help', '?': 'help', comm
 // A plain question: look for a skill by name first, then for what it is about
 const ASK = [
   [/hire|contact|email|mail|reach|talk to|linkedin|github|social/, 'contact'],
-  [/project|built|build|made|portfolio|syncboard|vulnerab/, 'projects'],
+  [/project|built|build|made|portfolio|syncboard|vulnerab|neuromo|packet|secure ?share|morphy/, 'projects'],
   [/stud|school|college|degree|educat|cgpa|grade|experience|work|job|ambassador|intern/, 'path'],
   [/skill|language|tool|tech|stack|know|code|program/, 'skills'],
   [/resume|cv|summary/, 'quick'], [/game|bored|fun/, 'play'], [/secret|hidden|easter/, 'secrets'],
@@ -94,7 +94,7 @@ function answer(line) {
   for (const g of skills.groups) for (const s of g.items) {
     const k = s.toLowerCase();
     if (k.includes(' ') || k.includes('/') ? low.includes(k) : words.includes(k)) {
-      const used = projects.items.filter((p) => [p.text, ...p.points, ...p.tools].join(' ').toLowerCase().split(/[^a-z0-9+#]+/).includes(k)).map((p) => p.name);
+      const used = [...projects.items, ...projects.more.items].filter((p) => [p.text, ...(p.points ?? []), ...(p.tools ?? [])].join(' ').toLowerCase().split(/[^a-z0-9+#]+/).includes(k)).map((p) => p.name);
       return say(`Yes, ${s} is one of his skills (${g.name.toLowerCase()}).${used.length ? ` He used it in: ${used.join(' and ')}.` : ''}`);
     }
   }

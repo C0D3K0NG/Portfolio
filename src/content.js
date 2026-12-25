@@ -42,8 +42,8 @@ export const content = {
     { small: 'KRISHNAGAR', big: ['HELLO', 'CITY'], note: 'West Bengal' },
     { small: 'STUDYING', big: ['COMPUTER', 'SCIENCE'], note: '2023 to now' },
     { small: 'CAMPUS AMBASSADOR', big: ['GEEKS', 'FOR GEEKS'], note: 'Dec 2024 to Jan 2025' },
-    { small: 'NOW SHOWING', big: 'SYNCBOARD', note: 'one board, many hands' },
-    { small: 'NOW SHOWING', big: ['NETWORK', 'LAB'], note: 'finds weak spots first' },
+    { small: 'NOW SHOWING', big: 'NEUROMO', note: 'keeps you awake' },
+    { small: 'NOW SHOWING', big: ['SECURE', 'SHARE'], note: 'locked before it leaves' },
     { small: 'LOOKING FOR', big: ['CYBER', 'SECURITY'], note: 'opportunities' },
   ],
   // Hung on the web. Each group lights up in turn; names appear exactly as typed here.
@@ -79,30 +79,62 @@ export const content = {
   },
   // demo: 'lab' or 'board' picks the working demo; leave it out for a project without one.
   // link is optional: { text, url }.
+  // demo picks the working demo beside each one. more lists earlier work, in one line each.
   projects: {
     title: 'Projects',
     items: [
       {
-        name: 'Network Vulnerability Assessment Lab', demo: 'lab',
-        text: 'A lab for finding weak spots before someone else does.',
+        name: 'Neuromo', demo: 'watch',
+        text: 'A focus timer that notices when you nod off.',
         points: [
-          'Scanned local and virtual networks with open-source tools',
-          'Found Linux misconfigurations and other common weaknesses',
-          'Wrote up each finding with a way to fix it',
+          'Follows the face through the webcam and measures how open the eyes are',
+          'Sounds an alarm when you fall asleep or look away for too long',
+          'Runs 25 minutes of work and 5 of rest, with tasks and charts of your progress',
         ],
-        tools: ['Linux', 'Vulnerability scanning', 'Reporting'],
+        tools: ['Python', 'Flask', 'OpenCV', 'MediaPipe', 'Docker'],
+        links: [{ text: 'Code on GitHub', url: 'https://github.com/C0D3K0NG/Neuromo' }],
       },
       {
-        name: 'SyncBoard', demo: 'board',
-        text: 'A board that several people can work on at the same moment.',
+        name: 'Packet Store', demo: 'notes',
+        text: 'A private place for notes, with a code at the door.',
         points: [
-          'Changes reach everyone live over WebSockets',
-          'Secure sessions, with control over who can do what',
-          'Deployed and tested on Linux with Docker',
+          'Sign in with a six-digit code sent by email, good for ten minutes',
+          'Write, pin, colour and edit notes right where they are',
+          'Share a single note with its own link',
         ],
-        tools: ['WebSockets', 'Docker', 'Access control'],
+        tools: ['Next.js', 'TypeScript', 'Tailwind CSS', 'PostgreSQL'],
+        links: [{ text: 'Open the app', url: 'https://packet-store.vercel.app' }, { text: 'Code on GitHub', url: 'https://github.com/C0D3K0NG/Packet-Store' }],
+      },
+      {
+        name: 'SecureShare', demo: 'vault',
+        text: 'Send a file that locks itself behind you.',
+        points: [
+          'Encrypts files with AES in the browser, before they are uploaded',
+          'Links run out after a set time or number of views',
+          'Logs every visit to a link, so you can see who opened it and when',
+        ],
+        tools: ['React', 'Python', 'Flask', 'Supabase'],
+        links: [{ text: 'Open the app', url: 'https://secureshare-web.vercel.app/' }, { text: 'Code on GitHub', url: 'https://github.com/C0D3K0NG/Secure-Share' }],
+      },
+      {
+        name: 'Morphy', demo: 'films',
+        text: 'Tell it your mood and it finds you a film.',
+        points: [
+          'Describe a mood in your own words, or start from a genre',
+          'Ask for more like it, or let it surprise you',
+          'Keep favourites, export them and jump to the trailer',
+        ],
+        tools: ['JavaScript', 'Node.js', 'Express', 'Gemini AI'],
+        links: [{ text: 'Code on GitHub', url: 'https://github.com/C0D3K0NG/Morphy' }],
       },
     ],
+    more: {
+      title: 'Also built',
+      items: [
+        { name: 'Network Vulnerability Assessment Lab', text: 'Scanned local and virtual networks with open-source tools, found Linux misconfigurations, and wrote up a fix for each.' },
+        { name: 'SyncBoard', text: 'A board several people can work on at the same moment, live over WebSockets, with control over who can do what.' },
+      ],
+    },
   },
   // The one-page summary for people in a hurry. Its facts come from the sections above and below.
   quick: { button: 'Quick view', open: 'In a hurry? See the quick view', path: 'Experience and education', resume: 'Download résumé', close: 'Close' },
