@@ -26,7 +26,7 @@ function places() {
 
 const wordsRead = [...document.querySelectorAll('.lines span')], slider = $('.slider');
 if (still) wordsRead.forEach((w) => w.classList.add('lit'));
-let queued = false, before = scrollY, calmDown = 0;
+let queued = false, before = scrollY, calmDown = 0, turned = scrollY;
 const draw = () => {
   queued = false;
   const r = path.getBoundingClientRect(), y = scrollY, stops = places();
@@ -39,6 +39,11 @@ const draw = () => {
     clearTimeout(calmDown);
     calmDown = setTimeout(() => slider.style.setProperty('--sway', '0deg'), 90);
   }
+  // Phones: 'down' after a steady scroll down, gone after a small scroll up or at the very end
+  const down = root.classList.contains('down');
+  if (down ? y > turned : y < turned) turned = y;
+  if (y >= stops[stops.length - 1] - 60 || (down && y < turned - 24)) { root.classList.remove('down'); turned = y; }
+  else if (!down && y > turned + 90) { root.classList.add('down'); turned = y; }
   before = y;
   let i = stops.length - 2;
   while (i > 0 && y < stops[i]) i--;
@@ -68,6 +73,8 @@ async function go(i, quick) {
   if (id !== jump) return;
   scrollTo({ top: places()[i], behavior: 'instant' });
   parts[i].focus({ preventScroll: true });
+  root.classList.remove('down');
+  turned = scrollY;
   await pause(140);
   if (id === jump) cut.classList.remove('on');
 }
@@ -79,6 +86,14 @@ links.forEach((a, i) => a.addEventListener('click', (e) => {
   if (location.hash !== a.hash) history.pushState(null, '', i ? a.hash : bare());
   go(i);
 }));
+// 1 to 5 jump to the sections
+addEventListener('keydown', (e) => {
+  const i = '12345'.indexOf(e.key);
+  if (i < 0 || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (!root.classList.contains('ready') || root.matches('.gaming, .tuning') || $('dialog[open]') || e.target.matches?.('input, textarea')) return;
+  links[i].click();
+});
+links.forEach((a, i) => a.setAttribute('aria-keyshortcuts', i + 1));
 addEventListener('popstate', () => { if (root.classList.contains('ready')) go(Math.max(0, find(location.hash))); });
 
 // A link such as /#projects goes straight there, without the film
@@ -126,3 +141,24 @@ copy.addEventListener('click', async () => {
   }
   setTimeout(() => (said.textContent = words), 2500);
 });
+
+// Phones open their own share sheet; elsewhere the link is copied
+const share = $('#share'), told = share.firstElementChild, label = told.textContent;
+share.hidden = false;
+share.addEventListener('click', async () => {
+  const url = $('link[rel=canonical]').href;
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) return await navigator.share({ title: document.title, url });
+    await navigator.clipboard.writeText(url);
+    told.textContent = 'Link copied';
+  } catch (e) {
+    if (e.name === 'AbortError') return; // they closed the sheet
+    told.textContent = 'Could not share';
+  }
+  setTimeout(() => (told.textContent = label), 2500);
+});
+
+// The time where he lives, so nobody has to work it out before writing
+const clock = $('.clock'), hour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
+const tick = () => { clock.textContent = `It's ${hour.format(new Date())} here.`; setTimeout(tick, 60000 - (Date.now() % 60000) + 50); };
+tick();

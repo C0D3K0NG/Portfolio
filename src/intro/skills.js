@@ -110,6 +110,7 @@ export function createSkills(root, web, camera, audio, still) {
     i.spin += side * 5;
     audio.pluck(k);
     plucked(k);
+    if (solo) navigator.vibrate?.(9); // a tiny buzz, on the phones that can
   };
   for (const i of items) {
     i.li.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { held = i; play(i); } });
