@@ -1,5 +1,6 @@
 // The dressing room: he stands on his ledge while the visitor picks his colours, the weather and the hour.
 import { SUITS, TRIMS, WEATHERS, TIMES, FIRST, wear, saved } from './look.js';
+import { secrets } from './secrets.js';
 
 const root = document.documentElement, box = document.querySelector('#tune'), form = box.querySelector('form'), cut = document.querySelector('#cut');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -13,14 +14,14 @@ export function createTune(city, audio, calm) {
     form.elements.a.value = look.a;
     form.elements.b.value = look.b;
   };
-  const change = (next) => { look = { ...look, ...next }; apply(); saved.set(look); };
+  const change = (next) => { look = { ...look, ...next }; apply(); saved.set(look); if (look.suit === 'ghost' && look.weather === 'snow') secrets.find('ghost'); };
   apply();
 
   form.addEventListener('input', (e) => change({ [e.target.name]: e.target.value }));
   form.addEventListener('submit', (e) => { e.preventDefault(); leave(); });
   box.querySelector('.first').onclick = () => { change(FIRST); fill(); };
   box.querySelector('.lucky').onclick = () => {
-    const any = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
+    const any = (o) => { const k = Object.keys(o).filter((id) => id !== 'aurora' || secrets.all); return k[Math.floor(Math.random() * k.length)]; };
     // Two threads from different sides of the colour wheel
     const h = Math.random() * 360, hex = (hue) => { const f = (n) => { const k = (n + hue / 30) % 12; return Math.round(255 * (0.58 - 0.4 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
     change({ suit: any(SUITS), trim: any(TRIMS), weather: any(WEATHERS), time: any(TIMES), a: hex(h), b: hex((h + 90 + Math.random() * 150) % 360) });
@@ -64,7 +65,7 @@ export function createTune(city, audio, calm) {
   for (const n of ['pointerup', 'pointercancel']) pad.addEventListener(n, () => { drag = null; spin = -2.5; }); // then he waits before turning on
 
   return {
-    enter, leave,
+    enter, leave, set: change,
     get on() { return root.classList.contains('tuning'); },
     get view() { return this.on ? { show } : null; },
     get look() { return look; },

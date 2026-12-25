@@ -7,6 +7,9 @@ import { createAudio } from './audio.js';
 import { createSkills } from './skills.js';
 import { createGame } from './game.js';
 import { createTune } from './tune.js';
+import { drift } from './look.js';
+import { secrets } from './secrets.js';
+import { terminal } from './terminal.js';
 import { ramp, clamp, lerp } from './util.js';
 import { slow } from './pace.js';
 
@@ -154,6 +157,18 @@ async function start() {
   await document.fonts.ready;
   const craftEl = $('#skills'), skills = createSkills(craftEl, city.web, city.camera, audio);
   const game = createGame(audio, reduced), tune = createTune(city, audio, reduced);
+  Object.assign(terminal, { scene: tune, city });
+  secrets.onFind(() => audio.play('life'));
+  // Knocking three times on the name brings the thunder
+  let knocks = [];
+  el.title.querySelector('h1').addEventListener('click', () => {
+    const now = performance.now();
+    knocks = [...knocks.filter((k) => now - k < 1500), now];
+    if (knocks.length < 3) return;
+    knocks = [];
+    city.strike();
+    secrets.find('name');
+  });
   let craft = null, craftTop = 0, craftEnd = 0, craftRun = 1;
 
   function resize() {
@@ -198,6 +213,7 @@ async function start() {
     const inRoom = t < CUT;
     const shot = inRoom ? room : city;
     if (craft) { craft.dt = reduced ? 0 : dt; skills.aim(craft.p, craft.dt); }
+    drift(tune.look, time);
     shot.update(t, time, scroll, craft, game.view ?? tune.view);
     if (craft) skills.place(craft.dt, time);
     if (black === 1) return; // unseen frames would only pile up and then stall the picture

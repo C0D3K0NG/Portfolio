@@ -58,6 +58,8 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
     </div>
 
     <div id="cut" aria-hidden="true"></div>
+    <div id="spots" aria-hidden="true"><button class="cat" tabindex="-1" hidden></button><button class="balloon" tabindex="-1" hidden></button></div>
+    <p id="found" role="status"></p>
     <nav id="menu" aria-label="Sections">
       {[['top', name], ['origin', origin.title], ['skills', skills.title], ['projects', projects.title], ['contact', contact.menu]].map(([id, text]) => <a href={`#${id}`}>{text}</a>)}
       <svg class="him" viewBox="0 0 24 24" aria-hidden="true"><path class="hood" d="M12 1C6 5 3.5 10 4 15.5 4.4 20 8 23 12 23s7.600-3 8-7.500C20.500 10 18 5 12 1Z" /><path class="eyes" d="M10.800 16.500C7.500 16 6.300 13.500 6.500 11 9 12 10.700 13.800 10.800 16.500ZM13.200 16.500C16.500 16 17.700 13.500 17.500 11 15 12 13.300 13.800 13.200 16.500Z" /></svg>
@@ -95,7 +97,7 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
         <div class="picks">
         {[['suit', 'Suit', SUITS], ['trim', 'Trim', TRIMS], ['weather', 'Weather', WEATHERS], ['time', 'Time', TIMES]].map(([key, label, list], i) => <>
           <fieldset><legend>{label}</legend>
-            {Object.entries(list).map(([id, [text, dot]]) => <label class="pick"><input type="radio" name={key} value={id} checked={FIRST[key] === id} />{dot && <i style={`background:${dot}`}></i>}<span>{text}</span></label>)}
+            {Object.entries(list).map(([id, [text, dot]]) => <label class:list={['pick', { locked: id === 'aurora' }]}><input type="radio" name={key} value={id} checked={FIRST[key] === id} disabled={id === 'aurora'} />{dot && <i style={`background:${dot}`}></i>}<span>{text}</span>{id === 'aurora' && <small></small>}</label>)}
           </fieldset>
           {i === 1 && <fieldset><legend>Web threads</legend>
             <label class="pick tint"><input type="color" name="a" value={FIRST.a} /><span>First</span></label>
@@ -191,8 +193,16 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
         <button id="copy"><span aria-live="polite">Copy email address</span></button>
         <p class="links">{contact.links.map((l) => <a href={l.url} rel="me noopener" target="_blank">{l.text}</a>)}</p>
         <button class="quick">{quick.button}</button>
+        <button class="prompt" aria-label="Open the terminal">&gt;_</button>
       </section>
     </main>
+
+    <dialog id="term" aria-label="Terminal">
+      <div class="shell">
+        <div class="log" role="log"></div>
+        <form><label><span aria-hidden="true">$</span><input aria-label="Type a command or a question" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" enterkeyhint="send" /></label><button type="button" class="shut">Close</button></form>
+      </div>
+    </dialog>
 
     <dialog id="brief" aria-label={quick.button}>
       <header>
@@ -217,6 +227,7 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
     <script>
       import '../intro/page.js';
       import '../intro/projects.js';
+      import '../intro/terminal.js';
       import '../intro/main.js';
     </script>
   </body>
@@ -248,7 +259,7 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
   }
   /* The role is taken out of flow so the title lines up exactly with the cut-out letters */
   #title p { position: absolute; left: 0; right: 0; top: calc(50% + clamp(3.4rem, 9vw, 9.5rem)); font-size: clamp(1rem, 1.5vw, 1.35rem); padding: 0 6vw; }
-  #title { text-shadow: 0 2px 40px rgb(0 0 0 / 0.55); }
+  #title { text-shadow: 0 2px 40px rgb(0 0 0 / 0.55); pointer-events: none; }
   #black { background: #000; pointer-events: none; }
 
   .bar { position: fixed; left: 0; right: 0; height: var(--bar); background: #000; transition: transform 1.4s cubic-bezier(0.7, 0, 0.2, 1); pointer-events: none; }
@@ -300,7 +311,7 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
   .ready .wide, .ready #sound span { display: none; }
   .ready #sound svg { width: 1.3rem; height: 1.3rem; opacity: 1; }
 
-  main { position: relative; }
+  main { position: relative; pointer-events: none; } main > section { pointer-events: auto; } /* the empty ride lets clicks through to the title behind it */
   .ride { height: 440svh; }
   .cue { position: absolute; top: calc(100svh - 8.2rem); left: 0; right: 0; text-align: center; font-size: 1.15rem; font-weight: 600; text-shadow: 0 1px 14px #000, 0 0 3px #000; opacity: 0; transition: opacity 0.8s; }
   .cue::after { content: ''; display: block; width: 3px; height: 4rem; margin: 0.7rem auto 0; transform-origin: top; background: repeating-linear-gradient(165deg, #dfe8f6 0 7px, #e2323f 7px 11px, #dfe8f6 11px 18px, #3b6cff 18px 22px); animation: drop 2.2s cubic-bezier(0.3, 0, 0.2, 1) infinite; }
@@ -497,6 +508,29 @@ const cables = [[0, 1], [0, 2], [0, 3], [1, 3], [3, 4], [2, 4], [1, 5], [4, 6]];
   .card h2 { font-size: clamp(2.1rem, 6vw, 3.4rem); margin: 0 0 0.9rem; }
   .card p { font-size: 1.12rem; color: #c3cee0; } .card .tally { color: var(--amber); font-weight: 600; margin-top: 0.6rem; }
   .card .row { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.5rem; } .card .quit { background: #2c3c5c; color: var(--text); } .card .quit:hover { background: #3b4f77; }
+  /* Things to find */
+  #spots { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+  #spots button { position: absolute; left: 0; top: 0; width: 64px; height: 72px; border: 0; background: none; pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; } #spots button[hidden] { display: none; }
+  :is(.playing, .gaming, .tuning, .reading) #spots { display: none; }
+  #title h1 { pointer-events: auto; cursor: default; user-select: none; -webkit-user-select: none; }
+  #found { position: fixed; z-index: 12; left: 50%; bottom: clamp(5rem, 14vh, 8rem); transform: translate(-50%, 1rem); width: max-content; max-width: min(34rem, calc(100vw - 2rem)); padding: 0.7rem 1.3rem; border-radius: 6px; background: var(--amber); color: #14100a; font-weight: 650; text-align: center; opacity: 0; visibility: hidden; transition: opacity 0.3s, transform 0.3s, visibility 0.3s; pointer-events: none; }
+  #found.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+  #menu .him { pointer-events: auto; cursor: pointer; } .him .eyes { transform-origin: 50% 56%; } .him.wink .eyes { transform: scaleY(0.12); }
+  .locked:not(.open) { opacity: 0.75; cursor: default; background: #131c31; } .locked small { font-size: 0.85rem; font-weight: 500; color: #c3cee0; } .locked small:empty { display: none; }
+
+  /* The terminal: the scene stays in view above it, so changes show at once */
+  .contact .prompt, #term { font-family: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace; }
+  .contact .prompt { margin-top: 1.6rem; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: #8d9cb8; font-size: 1.1rem; font-weight: 700; cursor: pointer; } .contact .prompt:hover { color: var(--amber); }
+  #term { position: fixed; inset: auto 0 0; width: min(60rem, 100%); max-width: none; margin: 0 auto; padding: 0; border: 0; background: rgb(6 10 20 / 0.94); color: var(--text); border-radius: 12px 12px 0 0; font-size: 1rem; line-height: 1.5; }
+  #term::backdrop { background: rgb(0 0 0 / 0.25); }
+  #term .shell { display: flex; flex-direction: column; height: min(25rem, 58svh); padding: 1.1rem clamp(1rem, 2.5vw, 1.6rem) max(0.9rem, env(safe-area-inset-bottom)); }
+  #term .log { flex: 1; overflow: auto; overscroll-behavior: contain; } #term .log p { max-width: 90ch; overflow-wrap: anywhere; }
+  #term .row { white-space: pre-wrap; } #term .typed { color: #9fb0cf; margin-top: 0.6rem; } #term .head { font-weight: 700; margin-top: 0.4rem; } #term .star { color: var(--amber); }
+  #term a { color: var(--amber); }
+  #term form { display: flex; gap: 0.8rem; margin-top: 0.7rem; } #term label { flex: 1; display: flex; align-items: center; gap: 0.6rem; color: var(--amber); min-width: 0; }
+  #term input { flex: 1; min-width: 0; min-height: 44px; font: inherit; color: var(--text); background: none; border: 0; border-bottom: 2px solid #33466b; border-radius: 0; caret-color: var(--amber); outline: 0; } #term input:focus { border-color: var(--amber); }
+  #term .shut { font: inherit; color: var(--text); background: #1a2743; border: 0; border-radius: 6px; min-height: 44px; padding: 0 1rem; cursor: pointer; } #term .shut:hover { background: #26375c; }
+
   /* The dressing room */
   #tune .pad { cursor: grab; } #tune .pad:active { cursor: grabbing; }
   #tune form { position: absolute; right: clamp(0.75rem, 2vw, 1.75rem); top: 50%; transform: translateY(-50%); width: min(29rem, calc(100vw - 1.5rem)); max-height: calc(100svh - 1.5rem); overflow: auto; padding: clamp(1rem, 2vw, 1.7rem); border-radius: 14px; background: rgb(8 14 28 / 0.92); }

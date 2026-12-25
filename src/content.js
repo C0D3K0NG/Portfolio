@@ -87,6 +87,20 @@ export const content = {
   },
   // The one-page summary for people in a hurry. Its facts come from the sections above and below.
   quick: { button: 'Quick view', open: 'In a hurry? See the quick view', path: 'Experience and education', print: 'Print or save as PDF', close: 'Close' },
+  // Things to find. The hint shows in the terminal until it is found.
+  secrets: {
+    hello: 'You found the terminal. Type help, or just ask a question.',
+    all: 'That is all of them. The Aurora suit is yours: open Customise to wear it.',
+    list: {
+      terminal: { name: 'The terminal', hint: 'A prompt is waiting near the end of the page.', found: 'You found the terminal.' },
+      cat: { name: 'The night cat', hint: 'Someone else is awake on a ledge, watching the title.', found: 'You found the night cat.' },
+      balloon: { name: 'The lost balloon', hint: 'A child let go of something red. It drifts where he swings.', found: 'You popped the lost balloon.' },
+      name: { name: 'Thunder on call', hint: 'Knock three times on the name.', found: 'You called the thunder.' },
+      wink: { name: 'The wink', hint: 'He rides the thread at the top of every page. Say hello.', found: 'He winked at you.' },
+      chord: { name: 'The chord', hint: 'Pluck five different skills, quickly.', found: 'You played a chord on the web.' },
+      ghost: { name: 'Ghost in the snow', hint: 'Dress him so he disappears in white weather.', found: 'A ghost in the snow. Nobody can see him now.' },
+    },
+  },
   game: {
     name: 'Endless swing',
     title: 'Your turn',

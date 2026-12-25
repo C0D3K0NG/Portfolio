@@ -1,6 +1,7 @@
 // The words on the skills web: real page text, each one hung from a crossing.
 import * as THREE from 'three';
 import { SPUN } from './web.js';
+import { plucked } from './secrets.js';
 import { ramp, clamp, lerp, seeded } from './util.js';
 
 const TOUR = [SPUN + 0.03, 0.94]; // each group lights in turn over this stretch of scroll
@@ -67,6 +68,7 @@ export function createSkills(root, web, camera, audio) {
     web.glow(i.n);
     i.spin += side * 5;
     audio.pluck(k);
+    plucked(k);
   };
   for (const i of items) {
     i.li.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { held = i; play(i); } });

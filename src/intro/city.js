@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { createHero, stretch, mixPose, POSES } from './hero.js';
 import { solveSwing } from './swing.js';
-import { createRain, createBolts, storm } from './weather.js';
+import { createRain, createBolts, storm, strikeAt } from './weather.js';
+import { createFinds } from './finds.js';
 import { createThread, createSplat } from './thread.js';
 import { createWeb, createWebShot } from './web.js';
 import { createRunway } from './runway.js';
@@ -291,7 +292,8 @@ export function createCity(low, env) {
   const pos = new THREE.Vector3(), wind = new THREE.Vector3(), look = new THREE.Vector3(), pull = new THREE.Vector3();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), rt = new THREE.Vector3();
   const lean = new THREE.Quaternion(), basis = new THREE.Matrix4(), P1 = {}, P2 = {};
-  let struck = 0;
+  const finds = createFinds(city, walls, flight, low);
+  let struck = 0, called = -9, calls = 0, clock = 0;
 
   function lightHero() {
     key.target.position.copy(pos);
@@ -416,7 +418,9 @@ export function createCity(low, env) {
   }
 
   return {
-    scene, camera, flight, web, setting,
+    scene, camera, flight, web, setting, finds,
+    // One strike on demand, never closer together than two seconds
+    strike() { if (clock - called > 2) { called = clock; calls++; } },
     onStrike: null,
     subject: 3, // distance from lens to hero, for focus
     // craft: { p, dt, active, nudge } while the skills web is on screen
@@ -430,6 +434,8 @@ export function createCity(low, env) {
       street.position.z = game ? game.run.b.z + 450 : 250;
       const strike = storm(show ? 99 : t, time);
       if ((t >= 11.75 || show) && clouds !== 'storm') strike.id = strike.power = 0;
+      clock = time;
+      if (time - called < 1.6 && t >= 11.75) Object.assign(strike, { id: 3000 + calls, power: strikeAt(time - called, 3000 + calls), near: 1 });
       const flash = strike.power * (strike.id === 104 ? 0.55 : 1);
       u.uTime.value = time;
       u.uFlash.value = flash;
@@ -554,6 +560,7 @@ export function createCity(low, env) {
       camera.lookAt(look);
       if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();
+      finds.update(camera, time, riding && !game && !craft, scroll);
       const hit = riding || show ? 0 : clamp((t - 11.34) / 0.12);
       splat.visible = hit > 0;
       if (hit > 0) {

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 const v = (...n) => new THREE.Vector3(...n);
 // cloth: how much lighter or tinted the black cloth becomes. metal: dark and bright end of the trim.
-export const SUITS = { shadow: ['Shadow', '#1b1c22', v(1, 1, 1)], midnight: ['Midnight', '#1c2c63', v(0.75, 1.2, 4.6)], crimson: ['Crimson', '#6d1420', v(6.5, 0.75, 1)], moss: ['Moss', '#24482f', v(1.1, 3.2, 1.5)], ghost: ['Ghost', '#d5dae4', v(23, 24, 26)] };
+export const SUITS = { shadow: ['Shadow', '#1b1c22', v(1, 1, 1)], midnight: ['Midnight', '#1c2c63', v(0.75, 1.2, 4.6)], crimson: ['Crimson', '#6d1420', v(6.5, 0.75, 1)], moss: ['Moss', '#24482f', v(1.1, 3.2, 1.5)], ghost: ['Ghost', '#d5dae4', v(23, 24, 26)], aurora: ['Aurora', 'linear-gradient(120deg, #2fd6a3, #3f7bff, #b04dff)', v(2, 9, 8)] };
 export const TRIMS = { gold: ['Gold', '#e0a040', v(0.5, 0.27, 0.075), v(0.86, 0.55, 0.2)], silver: ['Silver', '#c8d0dd', v(0.4, 0.43, 0.48), v(0.78, 0.82, 0.88)], copper: ['Copper', '#d0714c', v(0.45, 0.15, 0.08), v(0.86, 0.4, 0.26)], jade: ['Jade', '#4fc795', v(0.06, 0.33, 0.2), v(0.27, 0.78, 0.52)] };
 export const WEATHERS = { storm: ['Storm'], drizzle: ['Drizzle'], clear: ['Clear'], snow: ['Snow'] };
 export const TIMES = { night: ['3 AM'], dusk: ['Dusk'], dawn: ['Dawn'] };
@@ -30,6 +30,13 @@ export function wear(look) {
   pure(look.a, dye.uA.value);
   pure(look.b, dye.uB.value);
   dye.uDyed.value = look.a === FIRST.a && look.b === FIRST.b ? 0 : 1;
+}
+
+// The Aurora suit never holds one colour for long
+export function drift(look, time) {
+  if (look.suit !== 'aurora') return;
+  const c = (at) => 0.8 + 11 * (0.5 + 0.5 * Math.sin(time * 0.55 + at)) ** 2;
+  dye.uSuit.value.set(c(3.6) * 0.75, c(0.4) * 0.8, c(1.9) * 1.25);
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
