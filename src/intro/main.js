@@ -251,7 +251,7 @@ async function start() {
     if (tune.on) return { focus: 2.8, aperture: 0.004, keep: 5 };
     if (game.on) return { focus: 6.6, aperture: 0, keep: 9 }; // all sharp, and only the far city streaks
     if (end) return { focus: city.subject, aperture: 0.006, keep: 6 };
-    if (craft) return { focus: city.subject, aperture: 0.016, keep: 0 };
+    if (craft) return { focus: city.subject, aperture: 0.006 * ramp(craft.p, 0.03, 0.14), keep: 0 }; // sharp as he arrives; only softly behind the words
     if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.014, keep: 0 };
     if (t < CUT) return { focus: room.subject, aperture: lerp(0.014, 0.004, ramp(t, 4.95, 5.95)), keep: 0 };
     // In the air, stay on him: the city streaks past while he holds still
@@ -259,7 +259,7 @@ async function start() {
     return { focus: 6.2, aperture: 0, keep: 7.6 }; // the whole city stays sharp
   }
 
-  let black = 0, settled = 0;
+  let black = 0, settled = 0, under = false;
   function render(dt = 0) {
     const inRoom = t < CUT;
     const shot = inRoom ? room : city;
@@ -296,7 +296,8 @@ async function start() {
       el.knock.style.backgroundColor = `rgb(${open},${open},${open})`;
       el.knock.firstElementChild.style.transform = `scale(${1 + 0.16 * Math.exp(-(t - 12.05) * 7) + (t - 12.05) * 0.012})`;
     }
-    const leave = clamp(scroll * 9);
+    const leave = clamp(scroll * 12);
+    if (finished && under !== scroll > 0.008) document.documentElement.classList.toggle('off', (under = scroll > 0.008));
     el.title.style.opacity = ramp(t, 13.2, 14.3) * (1 - leave);
     el.title.style.transform = `scale(${1 + leave * 0.12 + Math.min(t - 12.05, 2.3) * 0.012})`;
     el.title.style.visibility = t > 13.1 && leave < 1 ? 'visible' : 'hidden';

@@ -383,7 +383,7 @@ export function createCity(low, env) {
     hero.setGlow(2.6 + (since > 0 ? 3 * Math.exp(-since * 3) : 0));
     // Behind his shoulder with the avenue ahead. He stands to the right, the words to the left
     const thud = since > 0 && !calm ? Math.exp(-since * 7) * Math.sin(since * 46) * 0.045 : 0, creep = calm ? 0 : Math.sin(time * 0.21) * 0.12;
-    if (tall) { camera.position.set(-0.9 + creep, TOP + 1.75 + thud, -4.3); look.set(0.1, TOP + 1.24, 1); }
+    if (tall) { camera.position.set(-0.9 + creep, TOP + 1.75 + thud, -4.3); look.set(0.1, TOP + 1.5, 1); }
     else { camera.position.set(-1.75 + creep, TOP + 1.3 + thud, -3.5); look.set(0.95, TOP + 0.62, 1.2); }
     camera.fov = tall ? 52 : 44;
     key.position.set(4, TOP + 5, -4);

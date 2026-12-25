@@ -26,6 +26,7 @@ function places() {
 
 const wordsRead = [...document.querySelectorAll('.lines span')], slider = $('.slider');
 if (still) wordsRead.forEach((w) => w.classList.add('lit'));
+const buttons = $('#controls');
 let queued = false, before = scrollY, calmDown = 0, turned = scrollY;
 const draw = () => {
   queued = false;
@@ -53,9 +54,15 @@ const draw = () => {
   let now = 0;
   parts.forEach((el, k) => { if (el.getBoundingClientRect().top <= innerHeight * 0.5) now = k; });
   links.forEach((a, k) => (k === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
-  let top = 0;
-  parts.forEach((el, k) => { if (el.getBoundingClientRect().top <= 56) top = k; });
-  root.classList.toggle('reading', !['top', 'skills'].includes(parts[top].id));
+  // The buttons float over the city, and step aside once a page of text slides in behind them
+  const row = buttons.getBoundingClientRect().bottom;
+  const text = (line) => {
+    let at = 0;
+    parts.forEach((el, k) => { if (el.getBoundingClientRect().top <= line) at = k; });
+    return !['top', 'skills'].includes(parts[at].id);
+  };
+  root.classList.toggle('reading', text(56)); // the menu gets a dark backing
+  root.classList.toggle('aside', text(row));
 };
 const soon = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
 addEventListener('scroll', soon, { passive: true });

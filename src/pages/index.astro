@@ -206,7 +206,7 @@ const ART = {
           <button class="play big">{game.button}</button>
           <p class="best"></p>
         </div>
-        <img src={`${import.meta.env.BASE_URL}swing.webp`} width="1080" height="760" loading="lazy" alt="The hooded hero swinging toward a crane, a bridge and a billboard, with a trail of stars ahead" />
+        <img src={`${import.meta.env.BASE_URL}swing.webp`} width="1080" height="760" loading="lazy" alt="The hooded hero firing a golden web up the avenue, with sparks at his fist, a billboard in his way and stars to catch" />
       </section>
       <section class="contact" id="contact" tabindex="-1">
         <h2>{contact.title}</h2>
@@ -277,6 +277,7 @@ const ART = {
     font-size: clamp(2.6rem, 11.5vw, 12rem); font-weight: 850; font-stretch: 125%;
     line-height: 0.92; letter-spacing: -0.03em; text-wrap: balance;
   }
+  @media (max-aspect-ratio: 1/1) { .name { font-size: min(14.2vw, 9rem); } #title .quick { margin-top: 0.9rem; } }
   /* The role is taken out of flow so the title lines up exactly with the cut-out letters */
   #title p { position: absolute; left: 0; right: 0; top: calc(50% + clamp(3.4rem, 9vw, 9.5rem)); font-size: clamp(1rem, 1.5vw, 1.35rem); padding: 0 6vw; }
   #knock > * { will-change: transform; }
@@ -306,7 +307,7 @@ const ART = {
   #menu a:hover, #menu a[aria-current] { color: var(--amber); }
   #menu a:first-child { font-weight: 850; font-stretch: 118%; letter-spacing: -0.01em; }
   #menu a:focus-visible { outline-offset: -4px; }
-  #menu::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%); background: rgb(5 8 15 / 0.94); opacity: 0; transition: opacity 0.3s; }
+  #menu::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: -1.5rem; left: 50%; width: 100vw; transform: translateX(-50%); pointer-events: none; background: linear-gradient(var(--night) calc(100% - 1.5rem), transparent); opacity: 0; transition: opacity 0.3s; }
   .reading #menu::before { opacity: 1; }
   #menu::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: 0.66rem; height: 3px; pointer-events: none;
     background: linear-gradient(90deg, transparent calc(var(--at) * 100%), #4b4437 calc(var(--at) * 100%)), var(--rope-x); border-radius: 2px; }
@@ -340,6 +341,7 @@ const ART = {
   .cue::after { content: ''; display: block; width: 3px; height: 4rem; margin: 0.7rem auto 0; transform-origin: top; background: var(--rope); animation: drop 2.2s cubic-bezier(0.3, 0, 0.2, 1) infinite; }
   @keyframes drop { 0% { clip-path: inset(0 0 100%); } 55%, 80% { clip-path: inset(0); opacity: 1; } 100% { clip-path: inset(0); opacity: 0; } }
   .ready .cue { opacity: 1; }
+  .ready.off .cue { opacity: 0; transition-duration: 0.18s; } /* gone before it can drift across his name */
   main section { min-height: 100svh; background: var(--night); padding: clamp(5rem, 16vh, 10rem) clamp(1.25rem, 9vw, 9rem); }
   main section p { max-width: 46ch; font-size: 1.15rem; color: var(--mute); }
   main section .label { color: var(--amber); }
@@ -350,7 +352,8 @@ const ART = {
   .origin { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(3rem, 7vw, 8rem); align-items: start; }
   /* The city sinks into the page instead of stopping at a ruled line */
   .web-on:not(.no-gl) :is(.origin, .projects)::before { content: ''; position: absolute; left: 0; right: 0; top: -9rem; height: calc(9rem + 1px); pointer-events: none; background: linear-gradient(transparent, rgb(5 8 15 / 0.35) 45%, var(--night)); }
-  .web-on:not(.no-gl) .origin { position: relative; }
+  .web-on:not(.no-gl) :is(.origin, .yours)::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9rem; height: calc(9rem + 1px); pointer-events: none; background: linear-gradient(var(--night), rgb(5 8 15 / 0.6) 40%, transparent); }
+  .web-on:not(.no-gl) .origin, main section.yours, main section.contact { position: relative; }
   .origin .story { position: sticky; top: 16vh; }
   .origin .story p + p { margin-top: 1rem; }
   .origin .story h2 + p { font-size: clamp(1.3rem, 1.9vw, 1.7rem); line-height: 1.4; color: var(--text); max-width: 30ch; }
@@ -446,7 +449,7 @@ const ART = {
   @media (min-width: 1400px) and (max-width: 1699px), (max-width: 820px) { #smooth span { display: none; } }
   @media (max-width: 380px) { .ready #controls { gap: 0.15rem; } .ready #controls :is(button, a) { padding-inline: 0.55rem; font-size: 0.85rem; } }
   @media (min-width: 1400px) { #controls { top: 0.55rem; bottom: auto; } } /* beside the menu, clear of the panels */
-  @media (max-width: 1399px) { .reading #controls { opacity: 0; visibility: hidden; } } /* no room beside it here */
+  @media (max-width: 1399px) { .aside #controls { opacity: 0; visibility: hidden; } } /* no room beside it here */
   html { scrollbar-color: #34435f var(--night); }
   @media (max-width: 820px) {
     /* On phones the menu sits under the thumb and the other buttons move up out of its way */
@@ -460,7 +463,7 @@ const ART = {
     #menu .him { bottom: env(safe-area-inset-bottom); }
     #controls { top: 0.6rem; bottom: auto; }
     .cue { top: calc(100svh - 12rem); }
-    main section.contact { padding-bottom: 9rem; }
+    main section.contact { padding-top: 4.6rem; padding-bottom: 9rem; }
     .contact .acts { gap: 0.5rem; } .acts :is(#copy, #share, .quick) { padding-inline: 0.8rem; }
     .origin, .project { grid-template-columns: minmax(0, 1fr); }
     #menu a:first-child { font-size: clamp(0.72rem, 3.1vw, 0.95rem); font-stretch: 108%; } /* a full letter clear of the screen edge */
@@ -566,10 +569,10 @@ const ART = {
   }
   @media (max-height: 350px) { .contact h2 { font-size: 2.1rem; } .contact .mail { font-size: 1.4rem; } .acts { margin-bottom: 0.4rem; } }
   @media (max-width: 380px) { main section .acts { gap: 0.35rem; } .acts :is(#copy, #share, .quick) { padding-inline: 0.55rem; font-size: 0.92rem; } }
-  @media (max-width: 340px) { .contact h2 { font-size: 2.1rem; } main section.contact p { font-size: 1.05rem; } #menu a:first-child { font-size: 0.66rem; } }
+  @media (max-width: 340px) { .path { grid-template-columns: minmax(0, 1fr); } .contact .links { gap: 0.4rem 0.9rem; flex-wrap: wrap; } .contact h2 { font-size: 2.1rem; } main section.contact p { font-size: 1.05rem; } #menu a:first-child { font-size: 0.66rem; } }
 
   /* The endless swing */
-  main section.yours { min-height: 70svh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(2rem, 5vw, 6rem); align-items: center; background: #111a33; }
+  main section.yours { min-height: 70svh; margin-top: -1px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(2rem, 5vw, 6rem); align-items: center; background: linear-gradient(var(--night), #111a33 9rem, #111a33 calc(100% - 9rem), var(--night)); }
   .yours img { display: block; width: 100%; height: auto; border-radius: 14px; }
   .yours h2 { margin-top: 0; }
   @media (max-width: 820px) { main section.yours { grid-template-columns: minmax(0, 1fr); padding-bottom: 7rem; } }
