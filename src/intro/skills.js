@@ -26,8 +26,8 @@ export function createSkills(root, web, camera, audio, still) {
 
   // Give every word a crossing in its own slice, with none overlapping
   function layout() {
-    const W = root.clientWidth, H = innerHeight, v = web.fit(W / H), rnd = seeded(7), gap = 5;
-    solo = web.alone = (v.tall || H <= 500) && !still; // upright, or a phone on its side
+    const W = root.clientWidth, H = innerHeight, round = (W / H < 1.1 || H <= 500) && !still, v = web.fit(W / H, round), rnd = seeded(7), gap = 5;
+    solo = web.alone = round; // upright, or a phone on its side
     web.stops = solo ? groups.length : 0; // a new web for each
     root.classList.toggle('solo', solo);
     const px = web.nodes.map((n) => [(v.cx + n.x * v.rx + 1) * W / 2, (1 - v.cy - n.y * v.ry) * H / 2]);

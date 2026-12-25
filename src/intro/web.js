@@ -181,10 +181,16 @@ export function createWeb(low) {
     get view() { return view; },
     get grow() { return u.uGrow.value; },
     // Fit the web to the window. cx, cy, rx, ry are in screen units from -1 to 1
-    fit(aspect) {
+    // round: a true circle, as large as the screen allows. Otherwise it stretches to make room for every word
+    fit(aspect, round) {
       const tall = aspect < 1.1, fov = tall ? 58 : 45, half = Math.tan((fov * Math.PI) / 360) * DEPTH;
       const wide = clamp((aspect - 1.1) / 0.5);
       view = tall ? { tall, fov, half, aspect, cx: 0, cy: 0.06, rx: 0.86, ry: 0.56 } : { tall, fov, half, aspect, cx: lerp(0.36, 0.34, wide), cy: 0.04, rx: 0.56, ry: 0.8 };
+      if (round) {
+        view.ry = tall ? Math.min(0.95 * aspect, 0.52) : 0.8;
+        view.rx = view.ry / aspect;
+        if (tall) view.cy = 0.03;
+      }
       u.uSize.value.set(view.rx * half * aspect, view.ry * half);
       settleIn();
       return view;
