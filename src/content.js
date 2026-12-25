@@ -4,9 +4,17 @@ export const content = {
   // The browser tab, search results and the preview when the link is shared (picture: public/share.jpg)
   share: {
     title: 'Rajdeep Saha',
-    tab: 'Rajdeep Saha | Computer science and cybersecurity', // the browser tab and the headline in search results
+    tab: 'Rajdeep Saha | Cybersecurity and computer science student', // the browser tab and the headline in search results
     text: 'Computer science student looking for opportunities in cybersecurity. Swing through the city to see my work.',
     picture: 'A hooded hero in black and gold dives past lit windows at night, above the name RAJDEEP',
+  },
+  // Only search engines read this. It says which Rajdeep Saha this is, so keep it true and specific.
+  search: {
+    text: 'Rajdeep Saha is a computer science student at Academy of Technology College, from Krishnagar, West Bengal, looking for opportunities in cybersecurity. Projects, skills and résumé.',
+    alias: 'C0D3K0NG',
+    town: 'Krishnagar', region: 'West Bengal', country: 'IN',
+    college: 'Academy of Technology College',
+    google: '', // the code from Google Search Console, "HTML tag" method: only the part inside content="..."
   },
   role: '',
   loadingText: ['with great power', 'comes great responsibility'],

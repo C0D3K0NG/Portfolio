@@ -5,11 +5,14 @@ import { csp } from '../csp.js';
 import { SUITS, TRIMS, WEATHERS, TIMES, FIRST, PRICES } from '../intro/look.js';
 const base = import.meta.env.BASE_URL;
 const site = Astro.site ?? Astro.url, here = new URL(base, site).href, card = new URL(`${base}share.jpg`, site).href;
-const { name, share, role, loadingText, resume, origin, skills, projects, game, quick, contact } = content;
+const { name, share, search, role, loadingText, resume, origin, skills, projects, game, quick, contact } = content;
 // The same facts as the page, in the form search engines read
 const about = {
-  '@context': 'https://schema.org', '@type': 'ProfilePage', url: here, name: share.tab, image: card,
-  mainEntity: { '@type': 'Person', name: share.title, url: here, description: origin.story[0], email: `mailto:${contact.email}`, sameAs: contact.links.map((l) => l.url), knowsAbout: ['Cybersecurity', ...skills.groups.flatMap((g) => g.items)] },
+  '@context': 'https://schema.org', '@type': 'ProfilePage', url: here, name: share.tab, description: search.text, image: card, inLanguage: 'en',
+  isPartOf: { '@type': 'WebSite', name: share.title, url: here },
+  mainEntity: { '@type': 'Person', name: share.title, alternateName: search.alias, url: here, description: search.text,
+    homeLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: search.town, addressRegion: search.region, addressCountry: search.country } },
+    affiliation: { '@type': 'CollegeOrUniversity', name: search.college }, email: `mailto:${contact.email}`, sameAs: contact.links.map((l) => l.url), knowsAbout: ['Cybersecurity', ...skills.groups.flatMap((g) => g.items)] },
 };
 // The made-up network in the lab demo: name, position in percent, and for weak ones the flaw and its fix
 const hosts = [
@@ -34,7 +37,8 @@ const ART = {
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <meta name="description" content={share.text} />
+    <meta name="description" content={search.text} />
+    {search.google && <meta name="google-site-verification" content={search.google} />}
     <link rel="canonical" href={here} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={here} />
@@ -56,7 +60,7 @@ const ART = {
     <canvas id="stage" aria-hidden="true"></canvas>
     <div id="knock" aria-hidden="true"><span class="name">{name}</span></div>
     <header id="title">
-      <h1 class="name">{name}</h1>
+      <h1 class="name">{name}<span class="sr"> {share.title.split(' ').slice(1).join(' ')}</span></h1>
       {role && <p>{role}</p>}
       <button class="quick">{quick.open}</button>
     </header>
