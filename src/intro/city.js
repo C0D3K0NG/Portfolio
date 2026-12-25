@@ -320,7 +320,7 @@ export function createCity(low, env) {
 
   // The thread: first fired at the camera, later the line the visitor swings on
   const thread = createThread(low), loose = createThread(true);
-  const splat = createSplat(), burst = createBurst(), hub = new THREE.Vector3(), turn = new THREE.Quaternion(), ahead = new THREE.Vector3(0, 0, 1);
+  const splat = createSplat(), burst = createBurst(), hub = new THREE.Vector3(), turn = new THREE.Quaternion(), ahead = new THREE.Vector3(0, 0, 1), spot = new THREE.Vector3(), c = new THREE.Vector3();
   scene.add(thread, loose, splat, burst);
 
   const flight = solveSwing(walls, low ? 330 : 400);
@@ -405,6 +405,17 @@ export function createCity(low, env) {
     rain.weather(weather);
   }
 
+  // A spray of sparks at a point, seen square on
+  function spray(at, age, size) {
+    burst.position.copy(at);
+    burst.quaternion.copy(camera.quaternion);
+    burst.scale.setScalar(size);
+    burst.userData.uAge.value = age;
+    // Never thinner than a line the screen can draw
+    burst.userData.uFat.value = Math.max(1, (camera.position.distanceTo(at) * Math.tan((camera.fov * Math.PI) / 360) * 0.003) / (0.0034 * size));
+    burst.visible = true;
+  }
+
   // Third person flight: body, line and camera all read from the solved motion
   // live: the same picture, steered by the visitor in the endless swing
   function ride(s, time, live) {
@@ -457,19 +468,38 @@ export function createCity(low, env) {
     wind.copy(v).multiplyScalar(-0.42).add(a.set(1, 0, 0)).clampLength(0, 11).applyQuaternion(lean);
     pull.set(0, -9.81, 0).applyQuaternion(lean).multiplyScalar(on ? Math.min(f.load, 2.2) : 0.5);
     hero.update(P1, P1, 0, { wind, gravity: pull, time });
-    hero.setGlow(2.4 + (line ? 1.6 : 0));
+    hero.setGlow(2.4 + (line ? 1.6 + 2.5 * Math.exp(-(now - line.fired) * 9) : 0));
+    let shot = -1, size = 1, tug = 0; // sparks: how long ago, and how big
 
     if (line) {
       // Fired from the wrist, then held in the closed fist
       const which = line.side > 0 ? 'L' : 'R';
       a.lerpVectors(hero.joints['ha' + which], hero.joints['grip' + which], ramp(now, line.caught - 0.08, line.caught + 0.12)).applyQuaternion(hero.group.quaternion).add(p);
       const out = clamp((now - line.fired) / (line.caught - line.fired)), since = now - line.caught;
-      b.lerpVectors(a, line.a, 1 - (1 - out) ** 2);
-      stretch(thread, a, b, 0.014);
+      b.lerpVectors(a, line.a, out ** 1.7);
+      stretch(thread, a, b, 0.015);
       Object.assign(thread.material.uniforms.uWhip, { value: (1 - out) * 1.2 });
       thread.material.uniforms.uSag.value = out < 1 ? 1.4 * out : 1.4 * Math.exp(-since * 14);
       thread.material.uniforms.uHum.value = since > 0 ? 0.35 * Math.exp(-since * 4.5) : 0;
       thread.visible = true;
+      // Every hold is far above the picture, so the catch is seen in the line: a pulse runs down it into his fist
+      const back = since / 0.2;
+      thread.material.uniforms.uZing.value = out < 1 ? 1 : back < 1 ? (1 - back) ** 2.4 : -9;
+      const felt = since - 0.17;
+      tug = felt > 0 ? Math.exp(-felt * 11) * Math.min(1, felt / 0.03) : 0;
+      spot.copy(a);
+      if (felt > 0) { shot = felt; size = 0.8; } else { shot = now - line.fired; size = 1; }
+      if (out < 1) {
+        // The tip is a small net that opens as it flies
+        const S = splat.userData, wide = 0.12 + 1.5 * Math.min(1, out * 1.7);
+        splat.position.copy(b);
+        splat.quaternion.setFromUnitVectors(ahead, c.subVectors(b, a).normalize()).multiply(turn.setFromAxisAngle(ahead, out * 5));
+        splat.scale.setScalar(wide);
+        S.uShut.value = 1 - Math.min(1, out * 1.5) * 0.8;
+        S.uAge.value = -1;
+        S.uThick.value = clamp((b.distanceTo(f.eye) * 0.0021) / (0.0019 * wide), 1, 9);
+        splat.visible = true;
+      }
     }
     if (f.loose) {
       // Let go: the line swings back to the wall under its own weight and burns out
@@ -480,6 +510,7 @@ export function createCity(low, env) {
       loose.material.uniforms.uWhip.value = 0.35 * (1 - drop);
       loose.material.uniforms.uFade.value = 1 - ramp(age, 0.25, 1.05);
       loose.visible = true;
+      if (!line && age < 0.4) { spot.copy(hero.joints['ha' + (f.loose.side > 0 ? 'L' : 'R')]).applyQuaternion(hero.group.quaternion).add(p); shot = age; size = 0.6; }
     }
     // Ease from the title view into the chase
     const join = live ? 1 : ramp(s, 0, 0.075);
@@ -490,6 +521,8 @@ export function createCity(low, env) {
     camera.position.y += Math.sin(time * 0.6) * 0.3 * (1 - join);
     if (live) camera.fov = 60 + (live.calm ? 0 : clamp((v.length() - 22) / 22) * 9) + (camera.aspect < 1 ? 12 : 0);
     else camera.fov = 52 + join * (2 + clamp((v.length() - 16) / 16) * 11) + (camera.aspect < 1 ? 10 * join : 0);
+    if (!live?.calm) { camera.fov += 1.8 * tug * join; camera.position.y -= 0.05 * tug * join; }
+    if (shot >= 0 && shot < 0.45) { camera.lookAt(look); spray(spot, shot, size); }
     key.position.set(pos.x - 4, pos.y + 6, pos.z - 5);
     lightHero();
     return live?.calm ? 0 : clamp(-f.bank * 0.035, -0.16, 0.16) * join * (live ? 0.6 : 1);
@@ -533,6 +566,7 @@ export function createCity(low, env) {
       hero.group.quaternion.identity();
       thread.visible = loose.visible = splat.visible = burst.visible = false;
       thread.material.uniforms.uSag.value = thread.material.uniforms.uHum.value = 0;
+      thread.material.uniforms.uZing.value = -9;
       loose.material.uniforms.uTime.value = time;
       let roll = 0;
       thread.material.uniforms.uTime.value = time;
@@ -649,17 +683,14 @@ export function createCity(low, env) {
             thread.material.uniforms.uTaper.value = 0.62;
             thread.material.uniforms.uWhip.value = 0.35 * (1 - out);
             thread.material.uniforms.uHum.value = since > 0 ? 0.05 * Math.exp(-since * 6) : 0;
-            thread.visible = splat.visible = burst.visible = true;
+            thread.visible = splat.visible = true;
             splat.quaternion.copy(camera.quaternion).multiply(turn.setFromAxisAngle(ahead, 0.31 + 2.4 * (1 - out) ** 1.4));
             // It overshoots as it lands, then keeps creeping outward
             splat.scale.setScalar(size * (grown + (since > 0 ? 0.16 * Math.sin(Math.min(1, since / 0.16) * Math.PI) * Math.exp(-since * 4) + since * 0.12 : 0)));
             S.uShut.value = (1 - out) ** 0.8;
             S.uAge.value = since;
             S.uThick.value = Math.min(9, (0.5 / Math.max(0.5, splat.position.distanceTo(camera.position))) ** -0.9 / grown ** 0.75);
-            burst.quaternion.copy(camera.quaternion);
-            burst.position.copy(since > 0 ? b : a);
-            burst.scale.setScalar(since > 0 ? half * 0.95 : 0.42);
-            burst.userData.uAge.value = since > 0 ? since : (t - FIRE) * 1.48;
+            if (since > 0) spray(b, since, half * 0.95); else spray(a, (t - FIRE) * 1.48, 0.42);
           }
         }
         lightHero();

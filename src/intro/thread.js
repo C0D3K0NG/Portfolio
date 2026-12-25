@@ -23,9 +23,9 @@ export function createThread(low) {
   for (const t of [1, 2]) strand(low ? 5 : 7, 1.0, t * Math.PI + 0.5, 0.42, 0, t);
 
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...dye, uTime: { value: 0 }, uWhip: { value: 0 }, uSag: { value: 0 }, uHum: { value: 0 }, uFade: { value: 1 }, uTaper: { value: 0 } },
+    uniforms: { ...dye, uTime: { value: 0 }, uWhip: { value: 0 }, uSag: { value: 0 }, uHum: { value: 0 }, uFade: { value: 1 }, uTaper: { value: 0 }, uZing: { value: -9 } }, // uZing: where along the line a pulse of light is
     vertexShader: `
-      attribute vec4 strand; attribute float tint; varying float vTint, vLoose, vFace, vY, vLen; uniform float uTime, uWhip, uSag, uHum, uTaper;
+      attribute vec4 strand; attribute float tint; varying float vTint, vLoose, vFace, vY, vLen; uniform float uTime, uWhip, uSag, uHum, uTaper, uZing;
       void main(){
         float len = length(modelMatrix[1].xyz), rad = length(modelMatrix[0].xyz);
         float y = position.y+.5;
@@ -35,7 +35,8 @@ export function createThread(low) {
         float a = strand.y + y*turns*6.2832*(1.-.25*strand.w) + wild*.6;
         vec2 c = vec2(cos(a),sin(a))*(strand.x+wild*.35);
         // Fired at the lens, it thins toward us so perspective cannot turn it into a hose
-        vec3 p = vec3((c+position.xz*strand.z)*(1.-uTaper*y), position.y).xzy;
+        float zing = (y-uZing)*len;
+        vec3 p = vec3((c+position.xz*strand.z)*(1.-uTaper*y)*(1.+1.1*exp(-zing*zing*2.)), position.y).xzy;
         // Fired slack straightens as the line pulls tight
         p.x += sin(y*13.-uTime*30.)*uWhip*y*(1.-y)*26.;
         p.z += cos(y*10.-uTime*24.)*uWhip*y*(1.-y)*18.;
@@ -50,7 +51,7 @@ export function createThread(low) {
         gl_Position = projectionMatrix*v;
       }`,
     fragmentShader: `
-      varying float vTint, vLoose, vFace, vY, vLen; uniform float uTime, uFade; ${DYE}
+      varying float vTint, vLoose, vFace, vY, vLen; uniform float uTime, uFade, uZing; ${DYE}
       float h(float p){ return fract(sin(p*127.1)*43758.5453); }
       void main(){
         float grain = .75+.5*h(floor(vY*vLen*900.));
@@ -64,6 +65,9 @@ export function createThread(low) {
           float run = pow(max(0.,sin(vY*vLen*2.1-uTime*11.+vTint*2.4)),24.);
           c = dye*(.45+.55*vFace)*grain+(dye*2.6+vec3(.4,.21,.04))*run;
         }
+        // The jolt of the catch, running back down to his fist
+        float zing = (vY-uZing)*vLen;
+        c += vec3(1.7,1.,.36)*(exp(-zing*zing*2.)+.3*exp(-abs(zing)*.7))*(.4+.6*vFace);
         // A spent thread burns away from the loose end
         if(uFade < .999 && h(floor(vY*vLen*60.)+floor(vFace*4.)) > uFade*1.6-vY*.6) discard;
         gl_FragColor = vec4(c*mix(.5,1.,uFade),1.);
@@ -187,18 +191,18 @@ export function createBurst() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('streak', new THREE.Float32BufferAttribute(S, 3));
   g.setAttribute('tint', new THREE.Float32BufferAttribute(T, 1));
-  const own = { uAge: { value: 0 } };
+  const own = { uAge: { value: 0 }, uFat: { value: 1 } }; // uFat keeps the needles solid from further off
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { ...dye, ...own }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     vertexShader: `
-      attribute vec3 streak; attribute float tint; uniform float uAge; varying vec3 vC; ${DYE}
+      attribute vec3 streak; attribute float tint; uniform float uAge, uFat; varying vec3 vC; ${DYE}
       void main(){
         float go = 1.-exp(-uAge*9.), left = exp(-uAge*(7.+3.*streak.z));
         float head = streak.y*go, tail = max(.07*go, head-.5*streak.y*left);
         vec2 d = position.xy, side = vec2(-d.y,d.x);
         // A needle: widest near the front, drawn out to a point at both ends
         float tip = streak.x == 0. ? tail : streak.x > 1.5 ? head : mix(tail,head,.78);
-        vec2 p = d*tip+side*(abs(streak.x) == 1. ? streak.x*.0034*streak.z*left : 0.);
+        vec2 p = d*tip+side*(abs(streak.x) == 1. ? streak.x*.0034*uFat*streak.z*left : 0.);
         vec3 c = tint < .5 ? vec3(1.5,.8,.2) : tint < 1.5 ? mix(vec3(1.8,.06,.09),uA*1.8,uDyed) : mix(vec3(.12,.34,1.9),uB*1.9,uDyed);
         vC = c*left*(streak.x == 0. ? .15 : 1.7);
         gl_Position = projectionMatrix*modelViewMatrix*vec4(p,0.,1.);
