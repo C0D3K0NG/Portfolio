@@ -52,7 +52,7 @@ export function createFinds(scene, walls, flight, low) {
         tall.v = camera.aspect < 1;
         const z = tall.v ? 116 : 66, w = wall(z, 1), size = tall.v ? 3.2 : 1.9, zz = Math.min(w.z + w.d / 2 - 3, Math.max(w.z - w.d / 2 + 3, z));
         cat.scale.setScalar(size);
-        cat.position.set(w.face - 1.5, tall.v ? 50 : 58, zz);
+        cat.position.set(w.face - 1.5, tall.v ? 47.6 : 58, zz);
         shelf.position.set(w.face - 0.9, cat.position.y - 0.17, zz);
         glow.position.set(w.face - 0.12, cat.position.y + 2.3, zz);
         glow.rotation.y = -Math.PI / 2;

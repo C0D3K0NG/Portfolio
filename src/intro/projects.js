@@ -81,7 +81,7 @@ function board(root) {
     }
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(paint); } };
-  const point = (tag, u, v) => { tag.style.opacity = 1; tag.style.transform = `translate(${u * W}px, ${v * H}px)`; };
+  const point = (tag, u, v) => { tag.style.opacity = 1; tag.style.transform = `translate(${u * W}px, ${v * H}px)`; tag.classList.toggle('flip', u * W > W - 96); };
   const add = (ink) => { const s = { ink, at: [] }; strokes.push(s); if (strokes.length > 60) strokes.shift(); return s; };
   new ResizeObserver(() => {
     const r = Math.min(devicePixelRatio, 2);
