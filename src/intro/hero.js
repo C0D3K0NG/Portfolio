@@ -73,6 +73,34 @@ export const POSES = {
     knL: [0.18, -0.3, 0.3], ftL: [0.12, -0.6, -0.04], knR: [-0.26, 0.02, 0.4], ftR: [-0.15, -0.3, 0.18],
     hy: 0.26, hr: -0.12, cy: -0.24, cr: -0.12, rl: -0.06,
   }),
+  // Clear of the ledge: chest thrown open, arms flung wide, one knee driven high
+  open: pose({
+    pelvis: [0, 0, 0], chest: [0, 0.26, 0.1], neck: [0, 0.5, 0.13], pitch: 0.12, point: 1,
+    elL: [0.46, 0.54, -0.12], haL: [0.7, 0.68, -0.14], elR: [-0.46, 0.42, -0.16], haR: [-0.72, 0.42, -0.2],
+    knL: [0.18, 0.04, 0.42], ftL: [0.13, -0.34, 0.24], knR: [-0.15, -0.39, -0.18], ftR: [-0.16, -0.64, -0.5],
+    fiL: 0.35, fiR: 0.35, hy: -0.3, hr: 0.14, cy: 0.32, cr: -0.1, rl: -0.08,
+  }),
+  // Flat out above the street, seen from above
+  spread: pose({
+    pelvis: [0, 0, 0], chest: [0, 0.26, 0.08], neck: [0, 0.5, 0.1], pitch: -0.2, point: 1,
+    elL: [0.47, 0.52, -0.05], haL: [0.7, 0.66, -0.1], elR: [-0.48, 0.4, -0.06], haR: [-0.74, 0.34, -0.1],
+    knL: [0.2, -0.4, -0.06], ftL: [0.27, -0.76, -0.22], knR: [-0.33, -0.27, 0.12], ftR: [-0.21, -0.6, -0.08],
+    fiL: 0.3, fiR: 0.3, hy: 0.14, hr: 0.16, cy: -0.12, cr: -0.12,
+  }),
+  // Arms swept back, legs closing: the start of the drop
+  dart: pose({
+    pelvis: [0, 0, 0], chest: [0, 0.26, 0.04], neck: [0, 0.51, 0.05], pitch: -0.5, point: 1,
+    elL: [0.4, 0.24, -0.12], haL: [0.48, 0.0, -0.18],
+    knL: [0.12, -0.42, -0.06], ftL: [0.12, -0.8, -0.18], knR: [-0.15, -0.37, 0.16], ftR: [-0.13, -0.66, -0.1],
+    fiL: 0.4, fiR: 0.4, hy: 0.1, cy: -0.1,
+  }),
+  // The same shape head down: in this frame his chest faces the wall and his back the street
+  arrow: pose({
+    pelvis: [0, 0, 0], chest: [0, -0.26, 0.06], neck: [0, -0.47, 0.2], pitch: 2.2, point: 1,
+    elL: [0.4, -0.24, 0.14], haL: [0.5, 0.0, 0.2], elR: [-0.4, -0.24, 0.24], haR: [-0.54, -0.04, 0.08],
+    knL: [0.12, 0.42, 0.06], ftL: [0.12, 0.8, 0.18], knR: [-0.15, 0.34, -0.22], ftR: [-0.13, 0.58, 0.1],
+    fiL: 0.4, fiR: 0.4, hy: 0.16, hr: 0.06, cy: -0.16,
+  }),
   dive: pose({
     pelvis: [0, 0, 0], chest: [0, -0.26, 0.09], neck: [0, -0.48, 0.21], pitch: 1.42, point: 1,
     elL: [0.5, -0.22, 0.12], haL: [0.62, -0.06, -0.12],

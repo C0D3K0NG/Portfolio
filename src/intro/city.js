@@ -546,9 +546,11 @@ export function createCity(low, env) {
       if (show) rooftop(show, time);
       else if (end) this.subject = landing(end, time);
       else if (!riding) {
-        // Wind up, spring, tuck over the top, tip into the dive
+        // Wind up, burst off the ledge wide open, lie flat out over the street, then corkscrew down head first
         const load = ramp(t, 8.08, 8.36), push = ramp(t, 8.38, 8.62), air = Math.max(0, Math.min(t, 9.2) - LEAP);
-        const high = 3.5 * air - 7.4 * air * air, spin = t < 9.2 ? 1.35 * ramp(t, 8.68, 9.3) : 0;
+        const high = 4.9 * air - 7.4 * air * air, drop = ramp(t, 9.34, 9.66);
+        const spin = t < 9.2 ? 1.05 * ramp(t, 8.74, 9.24) : t < 9.66 ? 1.3 + 0.55 * drop : 0;
+        const screw = t < 9.66 ? 0 : -2.7 * (1 - clamp((t - 9.66) / 0.92)) ** 2;
         // Draw the fist to the ribs, then drive it out: shoulder, elbow, and last the wrist
         const draw = ramp(t, 10.2, 10.74), thrust = ramp(t, 10.76, 11.21), snap = ramp(t, 10.98, 11.23);
         const kick = t > 11.22 ? Math.exp(-(t - 11.22) * 9) * Math.sin(Math.min(1, (t - 11.22) / 0.06) * Math.PI * 0.5) : 0;
@@ -556,7 +558,8 @@ export function createCity(low, env) {
         const rise = ramp(t, 7.05, 7.95); // he waits crouched on the ledge, then stands to leap
         pos.set(0, TOP - fall + push * 0.93 + high, air * 4.1 + ramp(t, 9.2, 11.2) * 1.3);
         hero.group.position.copy(pos);
-        hero.group.quaternion.setFromAxisAngle(b.set(1, 0, 0), spin);
+        if (screw) hero.group.quaternion.setFromAxisAngle(b.set(0, 1, 0), screw);
+        else hero.group.quaternion.setFromAxisAngle(b.set(1, 0, 0), spin);
         lean.copy(hero.group.quaternion).invert();
         // Gusting from behind on the roof, past him in the leap, straight up in the fall
         if (t < LEAP) wind.set(3.4, 0.5, -3.2);
@@ -568,9 +571,11 @@ export function createCity(low, env) {
           P1.exR = lerp(POSES.draw.exR, POSES.reach.exR, snap) + 0.12 * kick;
           P1.cuR = lerp(POSES.draw.cuR, POSES.reach.cuR, snap);
           hero.update(P1, P1, 0, flow);
-        } else if (draw > 0) hero.update(POSES.dive, POSES.draw, draw, flow);
-        else if (t >= 9.2) hero.update(POSES.dive, POSES.dive, 0, flow);
-        else if (push > 0) hero.update(mixPose(mixPose(POSES.load, POSES.spring, push, P1), mixPose(POSES.spring, POSES.launch, push, P2), push, P1), POSES.leap, ramp(t, 8.6, 8.9), flow);
+        } else if (draw > 0) hero.update(POSES.arrow, POSES.draw, draw, flow);
+        else if (t >= 9.66) hero.update(POSES.arrow, POSES.arrow, 0, flow);
+        else if (t >= 9.2) hero.update(POSES.spread, POSES.dart, drop, flow);
+        else if (t > 8.9) hero.update(POSES.open, POSES.spread, ramp(t, 8.9, 9.2), flow);
+        else if (push > 0) hero.update(mixPose(mixPose(POSES.load, POSES.spring, push, P1), mixPose(POSES.spring, POSES.launch, push, P2), push, P1), POSES.open, ramp(t, 8.54, 8.8), flow);
         else if (load > 0) hero.update(POSES.stand, POSES.load, load, flow);
         else {
           // The back foot is lifted and set down at the edge; the other never leaves its spot
@@ -588,7 +593,7 @@ export function createCity(low, env) {
         if (shot === 1) {
           // Circle from three-quarter front to behind, then peer over the edge
           const k = ramp(t, 5.9, 8.8);
-          const ang = lerp(0.42, 2.72, k), r = lerp(2.3, 4.3, k);
+          const ang = lerp(0.42, 2.72, k), r = lerp(2.3, 3.7, k);
           camera.position.set(Math.sin(ang) * r, TOP + lerp(0.42, 2.35, k), Math.cos(ang) * r);
           look.set(0, TOP + lerp(0.6, 0.85, k), lerp(0, tall ? 0.3 : 0.9, k));
           key.position.set(-5, TOP + 7, 6);
@@ -596,31 +601,32 @@ export function createCity(low, env) {
         } else if (shot === 2) {
           // Out over the street, looking back up: he clears the ledge and passes overhead
           const k = (t - 8.46) / 0.74;
-          camera.position.set(lerp(1.25, 1.6, k), TOP + lerp(-0.55, -1.15, k), lerp(4.3, 5.7, k));
-          look.set(pos.x, pos.y + lerp(0.1, 0.02, k), pos.z);
+          camera.position.set(lerp(0.85, 0.35, k), TOP + lerp(-0.3, 0.1, k), lerp(2.7, 4.15, k));
+          look.set(pos.x, pos.y + lerp(0.3, 0.22, k), pos.z);
+          roll = lerp(0.1, -0.12, k);
           key.position.set(pos.x + 4, pos.y + 2, pos.z + 6);
-          camera.fov = tall ? 68 : 50;
+          camera.fov = tall ? 76 : 60;
         } else if (shot === 3) {
           // Straight down after him, the whole drop beneath
           const k = (t - 9.2) / 0.46;
-          camera.position.set(0.5 + Math.sin(time * 41) * 0.03, pos.y + lerp(2.5, 3.5, k), pos.z - lerp(0.75, 0.95, k) + Math.sin(time * 53) * 0.03);
-          look.set(pos.x + 0.12, pos.y - 4, pos.z + 1.5);
+          camera.position.set(0.25 + Math.sin(time * 41) * 0.02, pos.y + lerp(2.25, 3.3, k * k), pos.z - 0.6 + Math.sin(time * 53) * 0.02);
+          look.set(pos.x + 0.05, pos.y - 1, pos.z + 0.24);
           key.position.set(-4, pos.y + 6, pos.z - 2);
           camera.fov = tall ? 78 : 64;
-          roll = lerp(0.1, -0.12, k);
+          roll = lerp(0.5, 0.1, k);
         } else {
           // Below and in front, falling with the hero
-          const k = ramp(t, 9.66, 11.25);
+          const k = ramp(t, 9.8, 11.0), z = 1 - k;
           const shake = t < 10 ? 0.045 : 0.004;
-          const side = lerp(1.5, 0.16, k); // drifts round until he is falling straight at the lens
+          const side = lerp(1.95, 0.16, k); // his whole length first, then round until he is falling straight at the lens
           camera.position.set(
             side + Math.sin(time * 41) * shake,
-            pos.y + lerp(-1.75, -1.55, k) + Math.sin(time * 53) * shake,
-            pos.z + lerp(1.5, 1.8, k)
+            pos.y + lerp(-0.9, -1.55, k) - 0.5 * k * z + Math.sin(time * 53) * shake,
+            pos.z + lerp(1.45, 1.8, k)
           );
-          look.set(pos.x, pos.y - lerp(0.05, 0.27, k), pos.z + lerp(0.1, 0.22, k));
-          key.position.set(-5, pos.y + lerp(1.5, -2.2, k), pos.z + 6); // drops low to light his open hand
-          camera.fov = lerp(66, 52, ramp(t, 9.9, 10.3)) + (tall ? lerp(12, 28, k) : 0);
+          look.set(pos.x, pos.y + lerp(0.12, -0.27, k), pos.z + lerp(0, 0.22, k));
+          key.position.set(lerp(5, -5, k), pos.y + lerp(0.5, -2.2, k), pos.z + lerp(2.5, 6, k)); // drops low to light his open hand
+          camera.fov = lerp(54, 47, k) + (tall ? lerp(12, 28, k) : 0);
           const out = clamp((t - 11.22) / 0.13);
           if (out > 0) {
             a.copy(hero.joints.web).add(pos);
