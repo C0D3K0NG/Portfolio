@@ -18,14 +18,14 @@ const step = (s) => `<article><h3>${safe(s.what)}<time>${safe(s.when)}</time></h
 
 const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>${safe(share.title)}, résumé</title><style>
 @font-face { font-family: Archivo; src: url('${font}'); font-weight: 100 900; font-stretch: 62% 125%; }
-@page { size: A4; margin: 15mm 17mm; }
+@page { size: A4; margin: 13mm 16mm; }
 * { margin: 0; box-sizing: border-box; }
-body { font: 10.3pt/1.46 Archivo, sans-serif; color: #1a2233; }
+body { font: 10pt/1.42 Archivo, sans-serif; color: #1a2233; }
 h1 { font-size: 27pt; font-weight: 800; font-stretch: 118%; line-height: 1.1; letter-spacing: -0.01em; color: #0c1424; }
 .reach { margin-top: 2.5mm; display: flex; flex-wrap: wrap; gap: 0 5mm; font-weight: 550; }
 a { color: inherit; text-decoration-color: #c98322; text-underline-offset: 2px; }
 .about { margin-top: 5mm; padding-top: 5mm; border-top: 1.2pt solid #c98322; font-size: 10.8pt; }
-h2 { margin: 6.5mm 0 2mm; font-size: 13pt; font-weight: 750; font-stretch: 108%; color: #a51d28; }
+h2 { margin: 5.4mm 0 1.8mm; font-size: 13pt; font-weight: 750; font-stretch: 108%; color: #a51d28; }
 h3 { display: flex; justify-content: space-between; gap: 6mm; font-size: 10.8pt; font-weight: 700; color: #0c1424; }
 h3 time { font-weight: 500; color: #4a566e; white-space: nowrap; }
 article + article { margin-top: 3mm; } ul { padding-left: 4.5mm; margin-top: 0.8mm; }
@@ -41,8 +41,12 @@ ${projects.items.map((p) => `<article><h3>${safe(p.name)}</h3><p>${safe(p.text)}
 <h2>${safe(skills.title)}</h2><dl>${skills.groups.map((g) => `<dt>${safe(g.name)}</dt><dd>${safe(g.items.join(', '))}</dd>`).join('')}</dl>
 </body></html>`;
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'resume-')), page = path.join(dir, 'resume.html'), out = path.join(root, 'public', 'rajdeep-saha-resume.pdf');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'resume-')), page = path.join(dir, 'resume.html'), fresh = path.join(dir, 'resume.pdf'), out = path.join(root, 'public', 'rajdeep-saha-resume.pdf');
 fs.writeFileSync(page, html);
-execFileSync(chrome, ['--headless=new', `--user-data-dir=${path.join(dir, 'profile')}`, '--no-pdf-header-footer', '--virtual-time-budget=3000', `--print-to-pdf=${out}`, pathToFileURL(page).href], { stdio: 'ignore' });
+execFileSync(chrome, ['--headless=new', `--user-data-dir=${path.join(dir, 'profile')}`, '--no-pdf-header-footer', '--virtual-time-budget=3000', `--print-to-pdf=${fresh}`, pathToFileURL(page).href], { stdio: 'ignore' });
+if (!fs.existsSync(fresh)) throw new Error('Chrome did not make the PDF. The old one is unchanged.');
+fs.copyFileSync(fresh, out);
 try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* the browser is still closing */ }
 console.log(`Made ${path.relative(root, out)}, ${Math.round(fs.statSync(out).size / 1024)} KB`);
+const pages = fs.readFileSync(out, 'latin1').match(/\/Type\s*\/Page\b/g)?.length;
+if (pages !== 1) { console.error(`It should be one page but is ${pages}. Shorten something in src/content.js, or tighten the spacing in this script.`); process.exitCode = 1; }

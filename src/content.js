@@ -41,7 +41,7 @@ export const content = {
   signs: [
     { small: 'KRISHNAGAR', big: ['HELLO', 'CITY'], note: 'West Bengal' },
     { small: 'STUDYING', big: ['COMPUTER', 'SCIENCE'], note: '2023 to now' },
-    { small: 'CAMPUS AMBASSADOR', big: ['GEEKS', 'FOR GEEKS'], note: 'since 2024' },
+    { small: 'CAMPUS AMBASSADOR', big: ['GEEKS', 'FOR GEEKS'], note: 'Dec 2024 to Jan 2025' },
     { small: 'NOW SHOWING', big: 'SYNCBOARD', note: 'one board, many hands' },
     { small: 'NOW SHOWING', big: ['NETWORK', 'LAB'], note: 'finds weak spots first' },
     { small: 'LOOKING FOR', big: ['CYBER', 'SECURITY'], note: 'opportunities' },
@@ -71,7 +71,7 @@ export const content = {
     ],
     // art: 'stage', 'chip', 'books' or 'kite' draws a small picture beside the step; leave it out for none
     path: [
-      { art: 'stage', when: 'Dec 2024 to now', what: 'Campus Ambassador, GeeksforGeeks', more: 'I run workshops, coding challenges and online campaigns, and help other students learn about cybersecurity.' },
+      { art: 'stage', when: 'Dec 2024 to Jan 2025', what: 'Campus Ambassador, GeeksforGeeks', more: 'I ran workshops, coding challenges and online campaigns, and helped other students learn about cybersecurity.' },
       { art: 'chip', when: '2023 to now', what: 'B.Tech in Computer Science', more: 'Academy of Technology College. Average CGPA 8.0.' },
       { art: 'books', when: '2020 to 2022', what: 'Senior Secondary, 83%', more: 'Krishnagar Public School.' },
       { art: 'kite', when: '2009 to 2020', what: 'Secondary, 89%', more: 'Bishop Morrow School.' },
