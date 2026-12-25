@@ -10,6 +10,7 @@ import { createRunway } from './runway.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
 import { paced } from './pace.js';
 import { AIR } from './look.js';
+import { easy, twin } from './easy.js';
 
 const TOP = 120;
 const LEAP = 8.5; // his feet leave the ledge
@@ -132,7 +133,11 @@ export function createCity(low, env) {
         vec2 p = abs(vN.y)>.5 ? vL.xz : vec2(abs(vN.x)>.5 ? vL.z : vL.x, vL.y);
         float px = length(fwidth(p));
         float close = 1.-smoothstep(.05,.4,px);
+        #ifdef LIGHT
+        float stain = .92;
+        #else
         float stain = .72+.4*n(p*vec2(.5,.09)+vS*30.) + (close > 0. ? (n(p*5.)-.5)*.3*close : 0.);
+        #endif
         vec3 tint = mix(vec3(1.,.93,.86), vec3(.8,.96,1.05), fract(vS*5.3));
         vec3 c = light*stain*tint;
         if(vS>=0. && abs(vN.y)<.5){
@@ -153,6 +158,7 @@ export function createCity(low, env) {
             vec3 w = mix(vec3(1.,.66,.36), vec3(1.,.86,.66), h(id*1.7+vS));
             if(h(id+9.1) > .78) w = vec3(.5,.82,.9);
             float room = .62;
+            #ifndef LIGHT
             if(close > 0.){
               vec3 T = abs(vN.x)>.5 ? vec3(V.z,V.y,abs(V.x)) : vec3(V.x,V.y,abs(V.z));
               vec2 back = q-T.xy/max(T.z,.25)*.32;
@@ -162,6 +168,7 @@ export function createCity(low, env) {
               room *= 1.-.72*step(1.-h(id+6.)*.75,q.y)*(.8+.2*sin(q.y*90.)*close);
               room = mix(.62, room, close);
             }
+            #endif
             // Distant windows burn hotter, so they open into discs of light when out of focus
             glow = w*(.2+.8*h(id+4.))*.95*room*(1.+1.6*smoothstep(35.,190.,distance(cameraPosition,vW)));
           }
@@ -176,6 +183,8 @@ export function createCity(low, env) {
         #include <colorspace_fragment>
       }`,
   });
+  const { vertexShader, fragmentShader } = cityMat;
+  twin(cityMat, new THREE.ShaderMaterial({ uniforms: u, vertexShader, fragmentShader, defines: { LIGHT: 1 } }));
   const city = new THREE.InstancedMesh(geo, cityMat, boxes.length);
   const m4 = new THREE.Matrix4();
   boxes.forEach((b, i) => {
@@ -220,8 +229,10 @@ export function createCity(low, env) {
   scene.add(street);
 
   // Rooftop: parapet and a few silhouettes behind the hero
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#2a2c2e', roughness: 1 });
-  roofMat.onBeforeCompile = (s) => {
+  const concrete = (light) => {
+  const m = new THREE.MeshStandardMaterial({ color: '#2a2c2e', roughness: 1 });
+  m.customProgramCacheKey = () => (light ? 'light concrete' : 'concrete');
+  m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -232,17 +243,20 @@ export function createCity(low, env) {
                    mix(mix(rh(i+vec3(0,0,1)),rh(i+vec3(1,0,1)),f.x),mix(rh(i+vec3(0,1,1)),rh(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         // Weathered concrete: stains, pitting, joints and rain pooling in the low spots
-        float big = rn(vWp*1.3)*.6+rn(vWp*4.)*.4, fine = rn(vWp*38.);
+        float big = rn(vWp*1.3)*.6+rn(vWp*4.)*.4, fine = ${light ? '.5' : 'rn(vWp*38.)'};
         float wet = smoothstep(.42,.62,big);
         float joint = smoothstep(.014,.004,abs(fract(vWp.x/1.6)-.5)*1.6);
         diffuseColor.rgb *= (.55+.7*big)*(.85+.3*fine)*(1.-.45*wet)*(1.-.7*joint);
-        float cb = (fine*.5+rn(vWp*95.)*.35)*(1.-wet*.92)-joint*1.6;`)
+        float cb = ${light ? '' : '(fine*.5+rn(vWp*95.)*.35)*(1.-wet*.92)'}-joint*1.6;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.88,.5,wet);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float hg = cb*.0035; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition);
           vec3 r1=cross(sy,normal), r2=cross(normal,sx); float det=dot(sx,r1);
           normal = normalize(max(abs(det),1e-9)*normal-sign(det)*(dFdx(hg)*r1+dFdy(hg)*r2)); }`);
   };
+  return m;
+  };
+  const roofMat = twin(concrete(false), concrete(true));
   const add = (g, x, y, z) => {
     const m = new THREE.Mesh(g, roofMat);
     m.position.set(x, y, z);
@@ -272,6 +286,8 @@ export function createCity(low, env) {
   const hero = createHero({ shadows: !low, low });
   hero.setRim('#7fa3b4', 0.95);
   scene.add(hero.group);
+  const casters = [];
+  hero.group.traverse((o) => { if (o.castShadow) casters.push(o); });
   const ambient = new THREE.AmbientLight('#2f5058', 0.55);
   const key = new THREE.DirectionalLight('#cfe0e6', 2);
   // Warm city glow from below and behind separates the figure from the night
@@ -460,6 +476,11 @@ export function createCity(low, env) {
     // stage: { flight, run } while the endless swing is open, { show } in the dressing room, { end } behind the last section
     update(t, time, scroll, craft, stage) {
       const game = stage?.run ? stage : null, show = stage?.show, end = stage?.end, posed = show || end;
+      // In the air his shadow only ever falls on himself, so smooth mode does without it there
+      const bare = easy.value > 0 && t >= 11.75 && !posed;
+      this.cleared = bare && !this.bare; // drawn once more, now empty, and then left alone
+      if (bare !== !!this.bare) for (const m of casters) m.castShadow = !bare;
+      this.bare = bare;
       if (!show && camera.view) camera.clearViewOffset();
       city.visible = !game;
       runway.group.visible = !!game;

@@ -48,6 +48,12 @@ const COMMANDS = {
   stars: ['how many you can spend', () => say(`You have ${stars(wallet.stars)}. Catch them in the game, spend them in Customise.`)],
   weather: ['e.g. weather snow', pick('weather', WEATHERS)],
   time: ['e.g. time dawn', pick('time', TIMES)],
+  smooth: ['smooth on, off or auto', (want = '') => {
+    if (!terminal.smooth) return say('The 3D city is not running here, so everything is smooth already.');
+    if (want && !['on', 'off', 'auto'].includes(want)) return say('smooth can be: on, off, auto.');
+    const { mode, on } = terminal.smooth(want);
+    say(`Smooth mode is ${on ? 'on' : 'off'}${mode === 'auto' ? ', and comes on by itself if this computer needs it' : ''}.`);
+  }],
   secrets: ['what you have found', () => {
     for (const [id, s] of Object.entries(secrets.list)) say(secrets.has(id) ? `[x] ${s.name}` : `[ ] ${s.hint}`);
     say(secrets.all ? content.secrets.all : `${secrets.count} of ${secrets.total} found.`);

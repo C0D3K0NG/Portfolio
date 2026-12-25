@@ -168,13 +168,14 @@ export function createPost(renderer) {
   const L = lens.material.uniforms, D = shrink.material.uniforms, G = grow.material.uniforms, F = final.material.uniforms, E = smooth.material.uniforms;
   const pass = (quad, target) => { renderer.setRenderTarget(target); quad.render(renderer); };
   const now = new THREE.Matrix4(), last = new THREE.Matrix4(), at = new THREE.Vector3(), was = new THREE.Vector3();
-  let camera = null, shot;
+  let camera = null, shot, wide = GLOW.length; // how many sizes of glow are drawn
   const matrixOf = (cam, out) => {
     cam.updateMatrixWorld();
     return out.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   };
   return {
     target: scene, grade: F, grain: E.uTime,
+    set easy(on) { wide = on ? 4 : GLOW.length; }, // the widest, faintest halos go
     setSize(w, h, samples, taps) {
       if (scene.samples !== samples) { scene.samples = samples; scene.dispose(); }
       scene.setSize(w, h);
@@ -209,13 +210,13 @@ export function createPost(renderer) {
       renderer.autoClear = false; // every pass below paints its whole target
       pass(F.uLens.value ? lens : plain, half);
       let from = half;
-      down.forEach((rt, i) => {
+      down.slice(0, wide).forEach((rt, i) => {
         D.tIn.value = from.texture; D.uTexel.value.set(1 / from.width, 1 / from.height); D.uFirst.value = i ? 0 : 1;
         pass(shrink, rt);
         from = rt;
       });
-      for (let i = up.length - 1; i >= 0; i--) {
-        G.tIn.value = from.texture; G.uTexel.value.set(1 / from.width, 1 / from.height); G.uIn.value = i === up.length - 1 ? GLOW[i + 1] : 1;
+      for (let i = wide - 2; i >= 0; i--) {
+        G.tIn.value = from.texture; G.uTexel.value.set(1 / from.width, 1 / from.height); G.uIn.value = i === wide - 2 ? (wide < GLOW.length ? 1.3 : GLOW[i + 1]) : 1;
         G.tSame.value = down[i].texture; G.uSame.value = GLOW[i];
         pass(grow, up[i]);
         from = up[i];

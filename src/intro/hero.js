@@ -1,6 +1,7 @@
 // The hero, built from Rajdeep's own character sheet: black suit, gold-trimmed hood lined in red
 // and blue, white almond eyes, star brooch, half-cape, bracers, knee guards and ribbons.
 // scripts/sculpt.mjs and scripts/hero.py build the figure; cape and ribbons are live cloth.
+import { twin } from './easy.js';
 import * as THREE from 'three';
 import { REST, BONES } from './rig.js';
 import { Cloth } from './cloth.js';
@@ -238,8 +239,9 @@ const RIM = `
   float fres = pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);
   outgoingLight += uRim*fres*(.35+.65*smoothstep(-.4,.7,normal.y));`;
 
-function suitMaterial(u) {
+function suitMaterial(u, light) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
+  m.customProgramCacheKey = () => (light ? 'light suit' : 'suit');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, dye, u, maps);
     s.vertexShader = s.vertexShader
@@ -257,7 +259,9 @@ function suitMaterial(u) {
         if(uCivil > .5 && (id==2||id>=5)) discard;
         vec3 q = vec3(abs(vR.x),vR.yz);
         float near = 1.-smoothstep(.0008,.003,length(fwidth(vR)));
-        float wear = sn(vR*8.)*.6+sn(vR*29.)*.4, fine = sn(vR*340.);
+        const bool full = ${!light}; // smooth mode leaves out the finest grain and the wet patches
+        float wear = sn(vR*8.), fine = .5;
+        if(full){ wear = wear*.6+sn(vR*29.)*.4; fine = sn(vR*340.); }
         float weave = sin((vR.x+vR.y)*1250.)*sin((vR.y-vR.x+vR.z)*1250.);
         bool bare = uCivil > .5 && id==0;
         float ao = bare ? 1. : texture2D(tAO,vT).r, bump = 0., rough = .85, metal = 0., wetk = .5, lit = 0.;
@@ -268,7 +272,7 @@ function suitMaterial(u) {
           float on = step(q.x,.22);
           bump = (groove(a)*step(1.,q.y)+groove(b)+groove(q.y-1.262-.4*max(0.,.07-q.x))*step(0.,vR.z)*step(1.,q.y))*on*1.5;
           float limb = q.x > .22 ? fract((q.x-q.y*.9)*17.) : .5; bump += groove((limb-.5+.5*step(limb,.0))*.05)*step(.22,q.x)*.8;
-          col *= 1.+.5*smoothstep(.35,.65,sn(vR*vec3(5.,3.,5.)))*step(1.02,q.y); bump += weave*.3*near;
+          col *= 1.+.5*(full ? smoothstep(.35,.65,sn(vR*vec3(5.,3.,5.))) : .5)*step(1.02,q.y); bump += weave*.3*near;
         } else if(id==1||id==2){ // hood and mantle: heavy cloth
           col = vec3(.0165,.016,.0185); bump = (fine*.8+weave*.6)*near; rough = .95; wetk = .18;
         } else if(id==3){ col = vec3(.014,.0135,.015); bump = fine*.4*near; rough = .5+.2*wear; wetk = .8; }
@@ -295,7 +299,8 @@ function suitMaterial(u) {
         } else { col = mix(vec3(.02,.016,.014),vec3(.045,.032,.025),wear); rough = .5; bump = fine*.4*near; wetk = .7; }
         if(uCivil < .5 && (id<=5||id==10)) col *= uSuit;
         // Rain: darkened cloth, shining patches and beads
-        float soaked = smoothstep(.35,.75,sn(vR*vec3(11.,5.,11.)+4.)), bead = smoothstep(.72,.83,sn(vR*230.))*near;
+        float soaked = .4, bead = 0.;
+        if(full){ soaked = smoothstep(.35,.75,sn(vR*vec3(11.,5.,11.)+4.)); bead = smoothstep(.72,.83,sn(vR*230.))*near; }
         rough = mix(rough,rough*.5,soaked*wetk); rough = mix(rough,.08,bead*.8); bump += bead*1.2;
         col *= (.75+.5*wear)*(1.-.25*soaked*wetk);
         diffuseColor.rgb = col*mix(.35,1.,ao);`)
@@ -403,7 +408,7 @@ const CALM = { x: 0, y: 0, z: 0 }, DOWN = { x: 0, y: -9.81, z: 0 };
 export function createHero({ masked = true, shadows = false, low = false } = {}) {
   const group = new THREE.Group();
   const u = { uGlow: { value: masked ? 2.4 : 0 }, uRim: { value: new THREE.Color('#3b5a60') }, uCivil: { value: masked ? 0 : 1 } };
-  const mesh = new THREE.SkinnedMesh(body, suitMaterial(u));
+  const mesh = new THREE.SkinnedMesh(body, twin(suitMaterial(u), suitMaterial(u, true)));
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = shadows;
   const bones = SKIN.map(() => new THREE.Bone());

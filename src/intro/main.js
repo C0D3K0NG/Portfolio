@@ -10,6 +10,7 @@ import { createTune } from './tune.js';
 import { drift } from './look.js';
 import { secrets } from './secrets.js';
 import { terminal } from './terminal.js';
+import { easy, prepare, dress } from './easy.js';
 import { ramp, clamp, lerp } from './util.js';
 import { slow } from './pace.js';
 
@@ -129,6 +130,10 @@ async function start() {
   // What this machine managed last time, so a returning visitor skips most of the speed test
   const known = (() => { try { const v = localStorage.getItem('quality'); return /^[0-2]$/.test(v) ? +v : -1; } catch { return -1; } })();
   let level = low ? 3 : Math.max(0, known);
+  // Smooth mode: 'auto' until the visitor chooses. It takes fine detail away and leaves the picture sharp
+  const plainest = low ? 3 : CRISP;
+  let mode = (() => { try { const v = localStorage.getItem('smooth'); return v === 'on' || v === 'off' ? v : 'auto'; } catch { return 'auto'; } })();
+  let before = level; // the level to go back to when it is switched off
 
   mark('start');
   progress = 0.25;
@@ -176,6 +181,34 @@ async function start() {
   let craft = null, craftTop = 0, craftEnd = 0, craftRun = 1;
   const endEl = $('#contact');
   let endTop = 0, end = null, landed = false; // the last scene, behind the contact section
+
+  const button = $('#smooth');
+  const sets = [[room.scene, room.camera], [city.scene, city.camera]];
+  let ready = null, wanted = false;
+  async function smooth(on) {
+    wanted = on;
+    button.setAttribute('aria-pressed', on);
+    if (on) {
+      await (ready ??= prepare(renderer, sets, post?.target ?? null));
+      if (!wanted) return; // changed their mind meanwhile
+    }
+    dress(sets, on);
+    if (post) post.easy = on;
+    button.title = !on ? 'Smooth mode: less fine detail, smoother movement' : mode === 'auto' ? 'Smooth mode came on by itself to keep things moving' : 'Smooth mode is on';
+    if (on && level < plainest) { before = level; level = plainest; resize(); }
+    frameKey = '';
+  }
+  function choose(want) {
+    mode = want;
+    try { if (want === 'auto') localStorage.removeItem('smooth'); else localStorage.setItem('smooth', want); } catch { /* private mode */ }
+    smooth(want === 'on');
+    if (want !== 'on' && level === plainest && before < level) { level = before; resize(); }
+    tried = extra = late = drawn = rough = 0;
+    rest = 1.5;
+    recent.length = 0;
+  }
+  button.onclick = () => choose(wanted ? 'off' : 'on');
+  terminal.smooth = (want) => { if (want) choose(want); return { mode, on: wanted }; };
 
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -226,6 +259,8 @@ async function start() {
     drift(tune.look, time);
     shot.update(t, time, scroll, craft, game.view ?? tune.view ?? (end && { end }));
     if (craft) skills.place(craft.dt, time);
+    renderer.shadowMap.autoUpdate = inRoom || !city.bare;
+    if (!inRoom && city.cleared) renderer.shadowMap.needsUpdate = true;
     if (black === 1) return; // unseen frames would only pile up and then stall the picture
     // Lift exposure while the city is only visible through the letters
     renderer.toneMappingExposure = inRoom ? 1.25 : t < TITLE ? 1.25 : lerp(4.2, 1.3, ramp(t, 13.1, 14.3));
@@ -284,7 +319,7 @@ async function start() {
 
   // Step quality down if a device cannot hold a smooth rate. If a step brings no gain,
   // the rate is capped elsewhere, so go back up and look again later.
-  let tried = 0, rest = 1.5, retry = 12; // the first moments are always uneven
+  let tried = 0, eased = false, rest = 1.5, retry = 12; // the first moments are always uneven
   const recent = [];
   function watch(dt) {
     if (dt > 0.25) return;
@@ -292,31 +327,38 @@ async function start() {
     if (recent.push(dt) < 45) return;
     const avg = recent.sort((a, b) => a - b)[22]; // the middle one, so a single hiccup costs nothing
     recent.length = 0;
-    if (tried && avg > tried * 0.92) {
-      level--;
+    // With the effects gone, fine detail goes next, and sharpness only after that
+    const spare = mode === 'auto' && !wanted && level === plainest;
+    if (tried && avg > tried * 0.92 && !(eased && avg > 1 / 34)) {
+      if (eased) smooth(false); else level--;
+      eased = false;
       tried = 0;
       rest = retry;
       retry *= 3; // every change is a small hitch, so look again less and less often
       resize();
-    } else if (avg > (level < CRISP ? 1 / 50 : 1 / 34) && level < LEVELS.length - 1) {
+    } else if (avg > (level < CRISP || spare ? 1 / 50 : 1 / 34) && (spare || level < LEVELS.length - 1)) {
       tried = avg;
-      level++;
+      eased = spare;
+      if (spare) smooth(true); else level++;
+      extra = late = drawn = rough = 0; // the lighter picture gets a fresh try at the faster beat
       rest = 0.2;
-      resize();
-    } else tried = 0;
+      if (!spare) resize();
+    } else { tried = 0; eased = false; }
   }
 
   // An even beat. Drawing flat out on a fast screen makes frames land after one, two or three
   // refreshes at random, which looks like stutter, and leaves the browser no time to scroll the page.
   // So draw on every nth refresh, slow enough to be kept up: 72 a second on a 144 Hz screen, 60 on a 60 Hz one.
-  let period = 0, every = 1, extra = 0, tick = 0, drawn = 0, late = 0, hold = 15;
+  let period = 0, every = 1, extra = 0, tick = 0, drawn = 0, late = 0, rough = 0, slower = 0, hold = 0, patience = 6;
   const ticks = [];
   function beat(now) {
     const gap = now - tick;
     tick = now;
     if (gap > 2 && gap < 60 && ticks.push(gap) >= 60) {
       ticks.sort((a, b) => a - b);
-      period = ticks[12]; // late frames only ever make a gap longer
+      // Late frames only ever make a gap longer, so believe a slower screen only when it lasts
+      const seen = ticks[12];
+      if (!period || seen < period * 1.1 || ++slower > 4) { period = seen; slower = 0; }
       ticks.length = 0;
       every = Math.max(1, Math.ceil(10.8 / period - 0.05));
       if (extra && period * (every + 1) > 25) extra = 0; // never below 40 a second by choice
@@ -328,8 +370,10 @@ async function start() {
     drawn++;
     if (now - last > (due + 0.5) * period) late++;
     if (drawn * due * period > 1500) {
-      if (!extra && late > drawn * 0.2 && period * (every + 1) <= 25) { extra = 1; hold = 15; }
-      else if (extra && (hold -= 1.5) <= 0 && !late) { extra = 0; }
+      // One rough moment, like the start of a scroll, is no reason to slow down. Several in a row are
+      rough = late > drawn * 0.25 ? rough + 1 : 0;
+      if (!extra && rough > 2 && period * (every + 1) <= 25) { extra = 1; hold = patience; patience *= 2; rough = 0; }
+      else if (extra && (hold -= 1.5) <= 0 && late < drawn * 0.1) extra = 0;
       drawn = late = 0;
     }
     return true;
@@ -462,6 +506,9 @@ async function start() {
     await wait(16);
   }
   if (!low) try { localStorage.setItem('quality', level); } catch { /* private mode */ }
+  before = level;
+  if (mode === 'on') await smooth(true);
+  else if (mode === 'auto' && level === plainest && Math.max(probe(3, 4), probe(7.5, 4)) > 15) await smooth(true); // no room to spare for 60 a second
   time = 0;
   mark('probed');
   t = 0;
@@ -492,9 +539,10 @@ async function start() {
       play(s) { frozen = false; play(s); },
       cost: (s) => probe(s, 25), // real ms per frame, ignoring any refresh-rate cap
       game, tune, city, room, post, renderer,
+      smooth,
       get beat() { return { period, every, extra }; },
       setLevel(n) { level = n; resize(); rest = 1e9; },
-      get state() { return { t, level, low, scroll, finished, web: craft?.p, calls: renderer.info.render.calls }; },
+      get state() { return { t, level, mode, easy: easy.value, low, scroll, finished, web: craft?.p, calls: renderer.info.render.calls }; },
     };
   }
 }
