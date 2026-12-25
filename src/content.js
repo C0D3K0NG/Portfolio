@@ -51,11 +51,12 @@ export const content = {
       'I like knowing how systems and networks work, and how they can be broken. So I spend my time in Linux, scanning for weak spots and building software that holds up.',
       "I'm looking for opportunities in cybersecurity.",
     ],
+    // art: 'stage', 'chip', 'books' or 'kite' draws a small picture beside the step; leave it out for none
     path: [
-      { when: 'Dec 2024 to now', what: 'Campus Ambassador, GeeksforGeeks', more: 'I run workshops, coding challenges and online campaigns, and help other students learn about cybersecurity.' },
-      { when: '2023 to now', what: 'B.Tech in Computer Science', more: 'Academy of Technology College. Average CGPA 8.0.' },
-      { when: '2020 to 2022', what: 'Senior Secondary, 83%', more: 'Krishnagar Public School.' },
-      { when: '2009 to 2020', what: 'Secondary, 89%', more: 'Bishop Morrow School.' },
+      { art: 'stage', when: 'Dec 2024 to now', what: 'Campus Ambassador, GeeksforGeeks', more: 'I run workshops, coding challenges and online campaigns, and help other students learn about cybersecurity.' },
+      { art: 'chip', when: '2023 to now', what: 'B.Tech in Computer Science', more: 'Academy of Technology College. Average CGPA 8.0.' },
+      { art: 'books', when: '2020 to 2022', what: 'Senior Secondary, 83%', more: 'Krishnagar Public School.' },
+      { art: 'kite', when: '2009 to 2020', what: 'Secondary, 89%', more: 'Bishop Morrow School.' },
     ],
   },
   // demo: 'lab' or 'board' picks the working demo; leave it out for a project without one.

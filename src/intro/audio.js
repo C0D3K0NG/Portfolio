@@ -111,6 +111,7 @@ export function createAudio() {
     star: () => { tone('sine', 1174, 1180, 0.16, 0.35, 0.004); tone('sine', 1760, 1765, 0.1, 0.4, 0.004, 0.05); },
     life: () => [587, 784, 1174].forEach((f, i) => tone('triangle', f, f, 0.16, 0.45, 0.005, i * 0.09)),
     hit: () => { burst('lowpass', 900, 70, 1.1, 0.35, 0.003); tone('triangle', 170, 45, 0.6, 0.3); },
+    land: () => { burst('lowpass', 420, 55, 0.8, 0.4, 0.003); tone('sine', 96, 42, 0.5, 0.32); },
     rush: () => burst('bandpass', 300, 2600, 0.6, 1.3, 0.7),
   };
   // A web leaving his wrist: a click, a tight rising hiss, then the line singing as it runs out.

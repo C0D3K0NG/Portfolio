@@ -170,6 +170,8 @@ async function start() {
     secrets.find('name');
   });
   let craft = null, craftTop = 0, craftEnd = 0, craftRun = 1;
+  const endEl = $('#contact');
+  let endTop = 0, end = null, landed = false; // the last scene, behind the contact section
 
   function resize() {
     const w = innerWidth, h = innerHeight;
@@ -185,10 +187,13 @@ async function start() {
     craftTop = craftEl.getBoundingClientRect().top + scrollY;
     craftEnd = craftTop + craftEl.offsetHeight - h; // by then the next section covers it
     craftRun = Math.max(1, craftEl.offsetHeight - h * 2);
+    endTop = endEl.getBoundingClientRect().top + scrollY;
     frameKey = '';
   }
   addEventListener('resize', resize);
   resize();
+  // The page grows and shrinks a little as pictures and fonts arrive
+  new ResizeObserver(() => { endTop = endEl.getBoundingClientRect().top + scrollY; frameKey = ''; }).observe($('main'));
 
   /* ---------- One clock drives every shot ---------- */
   let frozen = false, t = 0, time = 0, playing = false, last = 0, scroll = 0, finished = false;
@@ -200,6 +205,7 @@ async function start() {
   function focusPull() {
     if (tune.on) return { focus: 2.8, aperture: 0.004, keep: 5 };
     if (game.on) return { focus: 6.6, aperture: 0, keep: 9 }; // all sharp, and only the far city streaks
+    if (end) return { focus: city.subject, aperture: 0.006, keep: 6 };
     if (craft) return { focus: city.subject, aperture: 0.016, keep: 0 };
     if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.014, keep: 0 };
     if (t < CUT) return { focus: room.subject, aperture: lerp(0.014, 0.004, ramp(t, 4.95, 5.95)), keep: 0 };
@@ -214,7 +220,7 @@ async function start() {
     const shot = inRoom ? room : city;
     if (craft) { craft.dt = reduced ? 0 : dt; skills.aim(craft.p, craft.dt); }
     drift(tune.look, time);
-    shot.update(t, time, scroll, craft, game.view ?? tune.view);
+    shot.update(t, time, scroll, craft, game.view ?? tune.view ?? (end && { end }));
     if (craft) skills.place(craft.dt, time);
     if (black === 1) return; // unseen frames would only pile up and then stall the picture
     // Lift exposure while the city is only visible through the letters
@@ -265,7 +271,7 @@ async function start() {
     scroll = 0;
     t = from;
     finished = frozen = false;
-    craft = null;
+    craft = end = null;
     playing = true;
     el.skip.textContent = 'Skip intro';
     root.classList.remove('ready');
@@ -307,7 +313,7 @@ async function start() {
       overlays();
       frameKey = '';
       audio.follow(t, true);
-      craft = null;
+      craft = end = null;
       render(dt);
       return;
     }
@@ -340,10 +346,17 @@ async function start() {
         if (old < 0.1 && craft.p >= 0.1) audio.web('skills', 0.4);
         scroll = 1;
       } else craft = null;
-      if (!here && scrollY > (reduced ? 1.2 : 4.6) * innerHeight) return; // stage is fully covered
+      if (scrollY > endTop - innerHeight) {
+        // He waits until the section is well in view, then comes down
+        end ??= { age: 0, calm: reduced };
+        if (end.age || scrollY > endTop - innerHeight * 0.45) end.age += dt;
+        if (end.age > 0.62 && !landed) { landed = true; audio.play('land'); }
+        scroll = 1;
+      } else end = null;
+      if (!here && !end && scrollY > (reduced ? 1.2 : 4.6) * innerHeight) return; // stage is fully covered
     }
     overlays();
-    const key = finished ? `${innerWidth} ${innerHeight} ${!!craft}` : '';
+    const key = finished ? `${innerWidth} ${innerHeight} ${!!craft} ${!!end}` : '';
     if (reduced && key && frameKey === key) return;
     frameKey = key;
     audio.follow(t, finished);

@@ -328,6 +328,33 @@ export function createCity(low, env) {
     lightHero();
   }
 
+  // The last scene: he drops out of the sky onto his own ledge, and the night goes on
+  function landing(end, time) {
+    const DOWN = 0.62, tall = camera.aspect < 1, age = end.age, since = age - DOWN;
+    const drop = clamp(age / DOWN), calm = end.calm;
+    const x = tall ? -0.15 : -1.45;
+    pos.set(x, TOP + (calm ? 0 : 11 * (1 - drop * drop)), calm ? 0 : -1.6 * (1 - drop));
+    hero.group.position.copy(pos);
+    hero.group.visible = calm || age > 0;
+    const settle = calm ? 1 : ramp(since, 0.12, 0.95);
+    if (since < 0 && !calm) mixPose(POSES.leap, POSES.load, ramp(drop, 0.55, 1), P1);
+    else mixPose(POSES.load, POSES.perch, settle, P1);
+    const gust = 0.5 + 0.5 * Math.sin(time * 0.7);
+    if (since < 0 && !calm) wind.set(0.5, 10, 0.5); else wind.set(2.6 + gust * 1.6, 0.6 + 3 * Math.exp(-Math.max(since, 0) * 4), -1.4 - gust);
+    hero.update(P1, P1, 0, { wind, gravity: pull.set(0, -9.81, 0), time });
+    hero.setGlow(2.6 + (since > 0 ? 3 * Math.exp(-since * 3) : 0));
+    // Behind his shoulder with the avenue ahead. He stands to the right, the words to the left
+    const thud = since > 0 && !calm ? Math.exp(-since * 7) * Math.sin(since * 46) * 0.045 : 0, creep = calm ? 0 : Math.sin(time * 0.21) * 0.12;
+    if (tall) { camera.position.set(-0.9 + creep, TOP + 1.75 + thud, -4.3); look.set(0.1, TOP + 1.24, 1); }
+    else { camera.position.set(-1.75 + creep, TOP + 1.3 + thud, -3.5); look.set(0.95, TOP + 0.62, 1.2); }
+    camera.fov = tall ? 52 : 44;
+    key.position.set(4, TOP + 5, -4);
+    camera.userData.shot = 7;
+    camera.userData.speed = 0;
+    lightHero();
+    return camera.position.distanceTo(a.set(x, TOP + 0.6, 0));
+  }
+
   let clouds = 'storm';
   function setting({ weather, time }) {
     const air = AIR[time];
@@ -424,9 +451,9 @@ export function createCity(low, env) {
     onStrike: null,
     subject: 3, // distance from lens to hero, for focus
     // craft: { p, dt, active, nudge } while the skills web is on screen
-    // stage: { flight, run } while the endless swing is open, { show } in the dressing room
+    // stage: { flight, run } while the endless swing is open, { show } in the dressing room, { end } behind the last section
     update(t, time, scroll, craft, stage) {
-      const game = stage?.run ? stage : null, show = stage?.show;
+      const game = stage?.run ? stage : null, show = stage?.show, end = stage?.end, posed = show || end;
       if (!show && camera.view) camera.clearViewOffset();
       city.visible = !game;
       runway.group.visible = !!game;
@@ -442,7 +469,7 @@ export function createCity(low, env) {
       ambient.intensity = 0.55 + flash * 1.5;
       key.intensity = 2 + flash * 5;
       beacon.visible = Math.sin(time * 3) > -0.2;
-      const riding = t >= 11.75 && !show;
+      const riding = t >= 11.75 && !posed;
       if (riding) camera.userData.shot = 5;
       hero.group.visible = game ? !game.flight.blink : !riding || scroll > 0.004;
       hero.group.quaternion.identity();
@@ -457,9 +484,10 @@ export function createCity(low, env) {
       web.group.visible = false;
 
       const fall = integrate(FALL, t);
-      const slowTime = riding || show ? time : paced(RAIN, Math.max(t, 0));
+      const slowTime = riding || posed ? time : paced(RAIN, Math.max(t, 0));
 
       if (show) rooftop(show, time);
+      else if (end) this.subject = landing(end, time);
       else if (!riding) {
         // Wind up, spring, tuck over the top, tip into the dive
         const load = ramp(t, 8.08, 8.36), push = ramp(t, 8.38, 8.62), air = Math.max(0, Math.min(t, 9.2) - LEAP);
@@ -561,7 +589,7 @@ export function createCity(low, env) {
       if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();
       finds.update(camera, time, riding && !game && !craft, scroll);
-      const hit = riding || show ? 0 : clamp((t - 11.34) / 0.12);
+      const hit = riding || posed ? 0 : clamp((t - 11.34) / 0.12);
       splat.visible = hit > 0;
       if (hit > 0) {
         // Snaps open with a little overshoot, then keeps creeping outward
@@ -571,7 +599,7 @@ export function createCity(low, env) {
         splat.scale.setScalar(Math.max(0.02, open) * Math.tan((camera.fov * Math.PI) / 360) * 2.05);
       }
 
-      rain.update(camera, slowTime, time, t > 10.02 && t < 11.42, t < 9.4 || !!show);
+      rain.update(camera, slowTime, time, t > 10.02 && t < 11.42, t < 9.4 || !!posed);
       bolts.update(camera, strike);
       u.uBolt.value.copy(bolts.dir);
       if (strike.id && strike.id !== struck) this.onStrike?.(strike.near);

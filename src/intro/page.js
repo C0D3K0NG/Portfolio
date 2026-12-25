@@ -24,11 +24,22 @@ function places() {
   });
 }
 
-let queued = false;
+const wordsRead = [...document.querySelectorAll('.lines span')], slider = $('.slider');
+if (still) wordsRead.forEach((w) => w.classList.add('lit'));
+let queued = false, before = scrollY, calmDown = 0;
 const draw = () => {
   queued = false;
   const r = path.getBoundingClientRect(), y = scrollY, stops = places();
   if (r.bottom > 0 && r.top < innerHeight) path.style.setProperty('--drawn', still ? 1 : Math.min(1, Math.max(0, (innerHeight * 0.72 - r.top) / r.height)).toFixed(4));
+  if (r.bottom > 0 && r.top < innerHeight && !still) {
+    // The first words are lit on arrival, the last just before the story leaves
+    const box = $('.origin').getBoundingClientRect(), read = (innerHeight * 0.55 - box.top) / Math.max(1, Math.min(box.height - innerHeight * 0.7, innerHeight * 0.9));
+    wordsRead.forEach((w, k) => w.classList.toggle('lit', k / wordsRead.length < read));
+    slider.style.setProperty('--sway', `${Math.max(-32, Math.min(32, (y - before) * 0.35)).toFixed(1)}deg`);
+    clearTimeout(calmDown);
+    calmDown = setTimeout(() => slider.style.setProperty('--sway', '0deg'), 90);
+  }
+  before = y;
   let i = stops.length - 2;
   while (i > 0 && y < stops[i]) i--;
   const along = Math.min(1, Math.max(0, (y - stops[i]) / Math.max(1, stops[i + 1] - stops[i])));
