@@ -132,6 +132,7 @@ async function start() {
 
   mark('start');
   progress = 0.25;
+  // Asked for here and not in the page head: the hero is big, and would hold up the code that makes the buttons work
   const arrived = loadHero(import.meta.env.BASE_URL, matchMedia('(pointer: coarse)').matches).then(() => mark('hero'));
   arrived.catch(() => {}); // reported where it is awaited
   const env = nightLight(renderer);
@@ -377,12 +378,11 @@ async function start() {
   await Promise.all([
     renderer.compileAsync(room.scene, room.camera),
     renderer.compileAsync(city.scene, city.camera),
-    arrived,
     document.fonts.ready,
   ]);
   renderer.setRenderTarget(null);
   mark('compiled');
-  progress = 0.85;
+  progress = 0.7;
   for (const warm of [2, 4, 8, 11.4, 14, 14.8]) {
     t = warm;
     if (warm === 14) root.classList.add('gaming'); else root.classList.remove('gaming'); // the game's scene once as well
@@ -393,6 +393,11 @@ async function start() {
   }
   root.classList.remove('gaming');
   craft = null;
+  // Everything but the hero is ready by now. He is drawn once in each scene, so his arrival causes no hitch
+  await arrived;
+  progress = 0.85;
+  for (const warm of [2, 8]) { t = warm; render(); await wait(16); }
+  mark('dressed');
   // Time the heaviest shots on this machine and start at a quality it can hold
   const probe = (s, n) => {
     const gl = renderer.getContext(), px = new Uint8Array(4), keep = t;

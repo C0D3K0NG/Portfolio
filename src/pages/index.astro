@@ -41,10 +41,6 @@ const ART = {
     <meta property="og:image:alt" content={share.picture} />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2314171d'/><path d='M6 22 26 13' stroke='%23ffa630' stroke-width='3'/></svg>" />
-    <link rel="preload" href={`${import.meta.env.BASE_URL}hero.bin`} as="fetch" crossorigin="anonymous" />
-    <link rel="preload" href={`${import.meta.env.BASE_URL}hero-ao.webp`} as="image" crossorigin="anonymous" />
-    <link rel="preload" href={`${import.meta.env.BASE_URL}hero-normal.webp`} as="image" crossorigin="anonymous" media="not all and (pointer: coarse)" />
-    <link rel="preload" href={`${import.meta.env.BASE_URL}hero-normal-s.webp`} as="image" crossorigin="anonymous" media="(pointer: coarse)" />
     <title>{share.title}</title>
     <noscript><style>#loader, #black { display: none !important; } #title { opacity: 1 !important; visibility: visible !important; } html { overflow: auto !important; } #controls, #copy, .cue, .desk, .yours, .quick { display: none !important; } #menu { opacity: 1 !important; visibility: visible !important; }</style></noscript>
   </head>
