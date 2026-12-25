@@ -150,15 +150,18 @@ const SKIN = BONES.flatMap((b) => {
 /* ---------- Loading and skinning ---------- */
 // Order set by scripts/hero.py
 const [, HOOD, MANTLE, , , FACE, EYES, GOLD, GEM, , , LINING, TRINKETS, POUCHES] = Array(14).keys();
-let body, maps;
+// Both start empty, so the scenes can be built and their shaders compiled while he is still downloading
+const body = new THREE.BufferGeometry(), maps = { tN: { value: new THREE.Texture() }, tAO: { value: new THREE.Texture() } };
+for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['region', 1], ['skinIndex', 4], ['skinWeight', 4]]) body.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * size), size));
 // Distance from a point to a segment, all in hand space
 const near = (a, b, ...p) => {
   const d = b.map((v, i) => v - a[i]), e = p.map((v, i) => v - a[i]), k = Math.min(1, Math.max(0, (d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
   return Math.hypot(e[0] - d[0] * k, e[1] - d[1] * k, e[2] - d[2] * k);
 };
-export async function loadHero(base) {
+// small: a lighter surface texture, for phones
+export async function loadHero(base, small) {
   const tex = new THREE.TextureLoader();
-  const [res, normal, ao] = await Promise.all([fetch(base + 'hero.bin'), tex.loadAsync(base + 'hero-normal.webp'), tex.loadAsync(base + 'hero-ao.webp')]);
+  const [res, normal, ao] = await Promise.all([fetch(base + 'hero.bin'), tex.loadAsync(base + (small ? 'hero-normal-s.webp' : 'hero-normal.webp')), tex.loadAsync(base + 'hero-ao.webp')]);
   if (!res.ok) throw new Error(`Could not load the hero (${res.status})`);
   const buf = await res.arrayBuffer();
   const [n, count] = new Uint32Array(buf, 0, 2);
@@ -210,13 +213,13 @@ export async function loadHero(base) {
     let left = 255;
     top.forEach((k, j) => { const v = j === 3 ? left : Math.min(left, Math.round((w[k] / sum) * 255)); si[i * 4 + j] = k; sw[i * 4 + j] = v; left -= v; });
   }
-  body = new THREE.BufferGeometry();
   const set = (name, arr, size, norm) => body.setAttribute(name, new THREE.BufferAttribute(arr, size, norm));
   set('position', pos, 3); set('normal', N, 4, true); set('uv', UV, 2, true); set('region', region, 1);
   set('skinIndex', si, 4); set('skinWeight', sw, 4, true);
   body.setIndex(new THREE.BufferAttribute(new (n > 65535 ? Uint32Array : Uint16Array)(buf, 8 + n * 16, count), 1));
   for (const m of [normal, ao]) { m.anisotropy = 8; m.colorSpace = THREE.NoColorSpace; }
-  maps = { normal, ao };
+  maps.tN.value = normal;
+  maps.tAO.value = ao;
 }
 
 /* ---------- Materials ---------- */
@@ -238,7 +241,7 @@ const RIM = `
 function suitMaterial(u) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, dye, u, { tN: { value: maps.normal }, tAO: { value: maps.ao } });
+    Object.assign(s.uniforms, dye, u, maps);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float region; flat varying float vReg; varying vec3 vR; varying vec2 vT; varying mat3 vB;')
       .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nvB = normalMatrix*mat3(skinMatrix);')

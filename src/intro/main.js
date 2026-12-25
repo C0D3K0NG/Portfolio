@@ -126,11 +126,14 @@ async function start() {
   // Effects go first and sharpness last: a crisp plain picture beats a soft fancy one.
   const LEVELS = [[3.7e6, 4, 16], [2.1e6, 0, 10], [2.1e6, 0, 0], [1.4e6, 0, 0], [0.9e6, 0, 0]];
   const CRISP = 2; // the last step at full sharpness
-  let level = low ? 3 : 0;
+  // What this machine managed last time, so a returning visitor skips most of the speed test
+  const known = (() => { try { const v = localStorage.getItem('quality'); return /^[0-2]$/.test(v) ? +v : -1; } catch { return -1; } })();
+  let level = low ? 3 : Math.max(0, known);
 
   mark('start');
   progress = 0.25;
-  await loadHero(import.meta.env.BASE_URL);
+  const arrived = loadHero(import.meta.env.BASE_URL, matchMedia('(pointer: coarse)').matches).then(() => mark('hero'));
+  arrived.catch(() => {}); // reported where it is awaited
   const env = nightLight(renderer);
   // If the graphics driver resets, the text stays readable and the scene returns once it is back
   let gone = 0;
@@ -374,6 +377,7 @@ async function start() {
   await Promise.all([
     renderer.compileAsync(room.scene, room.camera),
     renderer.compileAsync(city.scene, city.camera),
+    arrived,
     document.fonts.ready,
   ]);
   renderer.setRenderTarget(null);
@@ -409,14 +413,18 @@ async function start() {
   };
   // The best level is only for chips with plenty to spare. This quick test may drop effects but never
   // sharpness: a busy moment while loading can fool it. Only real playback can do that.
-  probe(3, 4); // wakes a sleeping graphics chip, which would otherwise look slow
+  if (level < CRISP) {
+    const woke = probe(3, 4); // wakes a sleeping graphics chip, which would otherwise look slow
+    if (!level && woke > 14) { level = 1; resize(); await wait(16); } // nowhere near enough for the best level
+  }
   while (level < CRISP) {
-    const cost = Math.max(probe(3, 8), probe(7.5, 8));
+    const cost = Math.max(probe(3, 5), probe(7.5, 5));
     if (cost < (level ? 15 : 6.5)) break;
     level++;
     resize();
     await wait(16);
   }
+  if (!low) try { localStorage.setItem('quality', level); } catch { /* private mode */ }
   time = 0;
   mark('probed');
   t = 0;
@@ -425,7 +433,7 @@ async function start() {
   el.replay.onclick = () => play(0);
 
   while (shown < 1 && !skipped) await wait(30);
-  if (!skipped) await wait(550);
+  if (!skipped) await wait(220);
   snapAt = performance.now();
   mark('snap');
   audio.play('snap');

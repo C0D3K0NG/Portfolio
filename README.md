@@ -24,6 +24,9 @@ Scroll and the web spins itself. Touch a skill to pluck its thread. With the sou
 
 ## Also inside
 
+- **Make it yours:** change his suit, his web colours, the weather and the hour. The site remembers.
+- **Quick view:** everything on [one plain page](https://c0d3k0ng.github.io/Portfolio/#quick) that prints on one sheet.
+- **Seven secrets:** find them all to unlock one more suit. A terminal is one of them.
 - **A lab you can use:** scan a pretend network, find its three weak machines and fix them.
 - **A shared drawing board:** sketch with a simulated teammate, or take away their pen.
 - **Real swinging:** gravity, momentum and a rope that can only pull. Nothing is a canned animation.
@@ -46,7 +49,7 @@ Then open http://localhost:4321.
 | Any words on the page | `src/content.js` |
 | The film, city and hero | `src/intro/` |
 | The rules of the game | `src/intro/run.js` |
-| The hero's model | `scripts/`, then `npm run hero` (needs Blender) |
+| The hero's model | `scripts/`, then `npm run hero` (needs Blender), and save a half-size `hero-normal-s.webp` for phones |
 
 Built with [Astro](https://astro.build) and [Three.js](https://threejs.org).
 
