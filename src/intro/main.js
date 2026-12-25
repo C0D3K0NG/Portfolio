@@ -463,13 +463,13 @@ async function start() {
   }
 
   // The first section's lettering too: a browser prepares it on first sight, which froze the ride for a quarter of a second
-  // Done while the graphics chip builds the scenes, so it costs no waiting
+  // Done while the loader's thread runs its last stretch, when the graphics chip is free
   const lettering = async () => {
     const from = scrollY, first = $('.origin');
     if (first && !from) {
       const top = first.getBoundingClientRect().top, covers = [$('#loader'), $('#black')];
       for (const c of covers) if (c) c.style.opacity = 0.997; // a solid cover would let the browser skip what is behind it
-      for (const at of [0.7, 0.35, 0, -0.35]) { scrollTo(0, top - innerHeight * at); await wait(160); }
+      for (const at of [0.7, 0.35, 0, -0.35]) { scrollTo(0, top - innerHeight * at); await wait(130); }
       scrollTo(0, from);
       for (const c of covers) if (c) c.style.opacity = '';
     }
@@ -480,7 +480,7 @@ async function start() {
   await Promise.all([
     renderer.compileAsync(room.scene, room.camera),
     renderer.compileAsync(city.scene, city.camera),
-    document.fonts.ready.then(lettering),
+    document.fonts.ready,
   ]);
   renderer.setRenderTarget(null);
   mark('compiled');
@@ -542,6 +542,8 @@ async function start() {
   time = 0;
   mark('probed');
   t = 0;
+  progress = 0.97;
+  await lettering();
   progress = 1;
   if (!matchMedia('(pointer: coarse)').matches) sharpenHero(import.meta.env.BASE_URL, renderer).then(() => { frameKey = ''; mark('sharp'); }).catch(() => {}); // the lighter one stays
 
