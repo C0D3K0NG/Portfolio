@@ -115,7 +115,6 @@ const openBrief = () => { if (!brief.open) { brief.showModal(); root.classList.a
 const skipFilm = () => { if (!root.classList.contains('ready')) $('#skip').click(); };
 document.querySelectorAll('.quick').forEach((b) => b.addEventListener('click', openBrief));
 brief.querySelector('.shut').addEventListener('click', () => brief.close());
-brief.querySelector('.print').addEventListener('click', () => print());
 brief.addEventListener('close', () => {
   root.classList.remove('brief');
   if (location.hash === '#quick') history.replaceState(null, '', bare());

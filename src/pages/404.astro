@@ -1,0 +1,49 @@
+---
+import '@fontsource-variable/archivo/wdth.css';
+import { content } from '../content.js';
+import { csp } from '../csp.js';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const { lost, share } = content;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp} />}
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#05080f" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href={`${base}icon.svg`} type="image/svg+xml" />
+    <title>{`${lost.title} · ${share.title}`}</title>
+  </head>
+  <body>
+    <img src={`${base}lost.webp`} width="1580" height="1000" alt={lost.picture} />
+    <main>
+      <h1>{lost.title}</h1>
+      <p>{lost.text}</p>
+      <p class="ways"><a class="home" href={base}>{lost.home}</a><a href={`${base}#quick`}>{content.quick.button}</a></p>
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100svh; background: #05080f; color: #e8edf6; font: 500 1.15rem/1.5 'Archivo Variable', sans-serif; overflow-x: hidden; }
+  img { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 30%; }
+  body::before { content: ''; position: fixed; inset: 0; z-index: 1; background: linear-gradient(90deg, rgb(5 8 15 / 0.9), rgb(5 8 15 / 0.66) 30%, transparent 52%); }
+  main { position: relative; z-index: 2; box-sizing: border-box; min-height: 100svh; max-width: 38rem; display: grid; align-content: center; padding: 2rem clamp(1.25rem, 6vw, 6rem); }
+  h1 { margin: 0; font-size: clamp(2.3rem, 4.6vw, 4rem); font-weight: 850; font-stretch: 118%; line-height: 1.04; letter-spacing: -0.015em; text-wrap: balance; }
+  p { margin: 1rem 0 0; max-width: 30ch; }
+  .ways { display: flex; flex-wrap: wrap; gap: 0.7rem 1.4rem; align-items: center; margin-top: 1.7rem; max-width: none; }
+  a { color: #e8edf6; padding: 0.65rem 0; text-underline-offset: 0.2em; text-decoration-color: #ffa630; text-decoration-thickness: 2px; }
+  .home { padding: 0.65rem 1.2rem; border-radius: 6px; background: #ffa630; color: #14100a; font-weight: 700; text-decoration: none; }
+  .home:hover { background: #ffbb5c; }
+  a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 6px; }
+  /* Upright screens: the picture above, the words below */
+  @media (max-aspect-ratio: 1/1) {
+    img { height: 74svh; object-position: 54% 20%; }
+    body::before { background: linear-gradient(transparent 44svh, rgb(5 8 15 / 0.85) 64svh, #05080f 73svh); }
+    main { align-content: end; padding-bottom: 2.4rem; }
+  }
+</style>

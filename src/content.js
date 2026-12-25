@@ -50,8 +50,8 @@ export const content = {
       { name: 'AI and editor', items: ['Claude Code', 'ChatGPT', 'AI tools', 'VS Code'] },
     ],
   },
-  // Leave empty until there is a copy without a phone number on it. Then: '/resume.pdf' (file in /public)
-  resumeUrl: '',
+  // A file in /public, made from this page by `npm run resume`: run that again after changing anything here. Empty for none
+  resume: 'rajdeep-saha-resume.pdf',
   origin: {
     label: 'Chapter I',
     title: 'Origin',
@@ -96,7 +96,9 @@ export const content = {
     ],
   },
   // The one-page summary for people in a hurry. Its facts come from the sections above and below.
-  quick: { button: 'Quick view', open: 'In a hurry? See the quick view', path: 'Experience and education', print: 'Print or save as PDF', close: 'Close' },
+  quick: { button: 'Quick view', open: 'In a hurry? See the quick view', path: 'Experience and education', resume: 'Download résumé', close: 'Close' },
+  // The page for a wrong address
+  lost: { title: 'Wrong rooftop', text: 'There is no page at this address. It may have moved, or the link is broken.', home: 'Swing back home', picture: 'The hooded hero swinging through the city at night, past a red neon sign that reads 404, wrong rooftop' },
   // Things to find. The hint shows in the terminal until it is found.
   secrets: {
     hello: 'You found the terminal. Type help, or just ask a question.',

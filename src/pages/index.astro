@@ -5,7 +5,7 @@ import { csp } from '../csp.js';
 import { SUITS, TRIMS, WEATHERS, TIMES, FIRST, PRICES } from '../intro/look.js';
 const base = import.meta.env.BASE_URL;
 const site = Astro.site ?? Astro.url, here = new URL(base, site).href, card = new URL(`${base}share.jpg`, site).href;
-const { name, share, role, loadingText, resumeUrl, origin, skills, projects, game, quick, contact } = content;
+const { name, share, role, loadingText, resume, origin, skills, projects, game, quick, contact } = content;
 // The made-up network in the lab demo: name, position in percent, and for weak ones the flaw and its fix
 const hosts = [
   ['Router', 50, 14], ['Web server', 19, 33, 'Old software', 'Updated'], ['Laptop', 81, 31, 'Firewall is off', 'Firewall on'],
@@ -79,7 +79,6 @@ const ART = {
       <button class="dress">Customise</button>
       <button id="smooth" aria-label="Smooth mode" aria-pressed="false" title="Smooth mode: less fine detail, smoother movement"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12.5a6.3 6.3 0 1 1 12 0M8 10l2.8-3.6" /></svg><span>Smooth</span></button>
       <button id="replay" aria-label="Replay intro"><span>Replay<span class="wide"> intro</span></span></button>
-      {resumeUrl && <a href={resumeUrl}>Résumé</a>}
       <button class="quick">{quick.button}</button>
       <button id="skip">Skip intro</button>
     </div>
@@ -205,7 +204,7 @@ const ART = {
         <p>{contact.text} <span class="clock"></span></p>
         <a class="mail" href={`mailto:${contact.email}`}>{contact.email}</a>
         <p class="acts"><button id="copy"><span aria-live="polite">Copy email</span></button><button class="quick">{quick.button}</button><button id="share" hidden><span aria-live="polite">Share</span></button></p>
-        <p class="links">{contact.links.map((l) => <a href={l.url} rel="me noopener" target="_blank">{l.text}</a>)}<button class="prompt" aria-label="Open the terminal">&gt;_</button></p>
+        <p class="links">{contact.links.map((l) => <a href={l.url} rel="me noopener" target="_blank">{l.text}</a>)}{resume && <a href={base + resume} target="_blank">Résumé</a>}<button class="prompt" aria-label="Open the terminal">&gt;_</button></p>
       </section>
     </main>
 
@@ -220,7 +219,7 @@ const ART = {
       <header>
         <h2>{share.title}</h2>
         <p class="reach"><a href={`mailto:${contact.email}`}>{contact.email}</a>{contact.links.map((l) => <a href={l.url} rel="me noopener" target="_blank">{l.text}</a>)}</p>
-        <p class="tools"><button class="print">{quick.print}</button><button class="shut" autofocus>{quick.close}</button></p>
+        <p class="tools">{resume && <a class="get" href={base + resume} download>{quick.resume}</a>}<button class="shut" autofocus>{quick.close}</button></p>
       </header>
       <p class="about">{origin.story.join(' ')}</p>
       <div class="cols">
@@ -524,7 +523,7 @@ const ART = {
   #brief h2 { font-size: clamp(1.9rem, 3.4vw, 2.9rem); margin: 0; }
   #brief .reach { display: flex; flex-wrap: wrap; gap: 0 1.3rem; } #brief .reach a { color: #14213a; font-weight: 600; padding: 0.55rem 0; text-underline-offset: 0.2em; text-decoration-color: #c9302f; text-decoration-thickness: 2px; } #brief .reach a:hover { color: #b3202a; }
   #brief .tools { display: flex; gap: 0.5rem; margin-left: auto; }
-  #brief button { font: inherit; font-weight: 650; min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 6px; background: #14213a; color: #fff; cursor: pointer; } #brief button:hover { background: #2a4070; } #brief :focus-visible { outline-color: #1d4fd8; }
+  #brief :is(button, .get) { display: grid; place-items: center; font: inherit; font-weight: 650; text-decoration: none; min-height: 44px; padding: 0.4rem 1.1rem; border: 0; border-radius: 6px; background: #14213a; color: #fff; cursor: pointer; } #brief :is(button, .get):hover { background: #2a4070; } #brief :focus-visible { outline-color: #1d4fd8; }
   #brief .about { margin: 0.9rem 0 1.3rem; max-width: 78ch; font-size: 1.12rem; }
   #brief .cols { display: grid; grid-template-columns: 1.15fr 1.1fr 0.9fr; gap: clamp(1.4rem, 3.4vw, 3.6rem); }
   #brief h3 { color: #b3202a; font-size: 1.25rem; margin-bottom: 0.5rem; }
