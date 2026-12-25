@@ -4,7 +4,7 @@ import { createHero, stretch, mixPose, POSES } from './hero.js';
 import { solveSwing } from './swing.js';
 import { createRain, createBolts, storm, strikeAt } from './weather.js';
 import { createFinds } from './finds.js';
-import { createThread, createSplat } from './thread.js';
+import { createThread, createSplat, createBurst } from './thread.js';
 import { createWeb, createWebShot } from './web.js';
 import { createRunway } from './runway.js';
 import { createSigns } from './signs.js';
@@ -15,6 +15,7 @@ import { easy, twin } from './easy.js';
 
 const TOP = 120;
 const LEAP = 8.5; // his feet leave the ledge
+const FIRE = 11.12, HIT = 11.32; // the first web leaves his wrist, and lands on the lens
 const FALL = [[9.2, 0], [9.201, 26], [9.95, 46], [10.15, 3], [11.3, 3], [11.55, 30]];
 const RAIN = [[0, 1], [9.95, 1], [10.1, 0.035], [11.3, 0.035], [11.6, 1], [99, 1]];
 
@@ -319,8 +320,8 @@ export function createCity(low, env) {
 
   // The thread: first fired at the camera, later the line the visitor swings on
   const thread = createThread(low), loose = createThread(true);
-  const splat = createSplat(), hub = new THREE.Vector3();
-  scene.add(thread, loose, splat);
+  const splat = createSplat(), burst = createBurst(), hub = new THREE.Vector3(), turn = new THREE.Quaternion(), ahead = new THREE.Vector3(0, 0, 1);
+  scene.add(thread, loose, splat, burst);
 
   const flight = solveSwing(walls, low ? 330 : 400);
   const still = [new THREE.Vector3(0, 74, 24), new THREE.Vector3(0, 69, 84)]; // the title view
@@ -530,7 +531,7 @@ export function createCity(low, env) {
       signs.visible = riding && !game && !craft;
       hero.group.visible = game ? !game.flight.blink : !riding || scroll > 0.004;
       hero.group.quaternion.identity();
-      thread.visible = loose.visible = false;
+      thread.visible = loose.visible = splat.visible = burst.visible = false;
       thread.material.uniforms.uSag.value = thread.material.uniforms.uHum.value = 0;
       loose.material.uniforms.uTime.value = time;
       let roll = 0;
@@ -552,9 +553,9 @@ export function createCity(low, env) {
         const spin = t < 9.2 ? 1.05 * ramp(t, 8.74, 9.24) : t < 9.66 ? 1.3 + 0.55 * drop : 0;
         const screw = t < 9.66 ? 0 : -2.7 * (1 - clamp((t - 9.66) / 0.92)) ** 2;
         // Draw the fist to the ribs, then drive it out: shoulder, elbow, and last the wrist
-        const draw = ramp(t, 10.2, 10.74), thrust = ramp(t, 10.76, 11.21), snap = ramp(t, 10.98, 11.23);
-        const kick = t > 11.22 ? Math.exp(-(t - 11.22) * 9) * Math.sin(Math.min(1, (t - 11.22) / 0.06) * Math.PI * 0.5) : 0;
-        const reach = ramp(t, 10.5, 11.25);
+        const draw = ramp(t, 10.2, 10.74), thrust = ramp(t, 10.72, FIRE - 0.01), snap = ramp(t, 10.9, FIRE + 0.01);
+        const kick = t > FIRE ? Math.exp(-(t - FIRE) * 9) * Math.sin(Math.min(1, (t - FIRE) / 0.06) * Math.PI * 0.5) : 0;
+        const reach = ramp(t, 10.5, FIRE + 0.02);
         const rise = ramp(t, 7.05, 7.95); // he waits crouched on the ledge, then stands to leap
         pos.set(0, TOP - fall + push * 0.93 + high, air * 4.1 + ramp(t, 9.2, 11.2) * 1.3);
         hero.group.position.copy(pos);
@@ -584,7 +585,7 @@ export function createCity(low, env) {
           P1.ftL = [lerp(A[0], Z[0], step), A[1] + 0.13 * Math.sin(Math.PI * step), lerp(A[2], Z[2], step)];
           hero.update(P1, P1, 0, flow);
         }
-        hero.setGlow(2.6 + reach * 2);
+        hero.setGlow(2.6 + reach * 2 + kick * 3);
 
         const tall = camera.aspect < 1; // phones: wider lens, hero centred
         const shot = t < 8.46 ? 1 : t < 9.2 ? 2 : t < 9.66 ? 3 : 4;
@@ -627,20 +628,38 @@ export function createCity(low, env) {
           look.set(pos.x, pos.y + lerp(0.12, -0.27, k), pos.z + lerp(0, 0.22, k));
           key.position.set(lerp(5, -5, k), pos.y + lerp(0.5, -2.2, k), pos.z + lerp(2.5, 6, k)); // drops low to light his open hand
           camera.fov = lerp(54, 47, k) + (tall ? lerp(12, 28, k) : 0);
-          const out = clamp((t - 11.22) / 0.13);
+          // The lens leans in as he takes aim, and is knocked back when the web lands on it
+          const jolt = t > HIT ? Math.exp(-(t - HIT) * 15) : 0;
+          camera.fov += -3.5 * ramp(t, 10.8, FIRE) + 5 * jolt;
+          camera.position.z += 0.05 * jolt;
+          camera.position.y += 0.03 * jolt * Math.sin((t - HIT) * 95);
+          roll = 0.035 * jolt * Math.cos((t - HIT) * 80);
+          const out = clamp((t - FIRE) / (HIT - FIRE));
           if (out > 0) {
             a.copy(hero.joints.web).add(pos);
-            // Straight down the barrel: it grows from his hand until it strikes the lens
+            // Straight at us. It lands low and to the side of his face, so the line can be seen all the way
             camera.lookAt(look);
-            // The strike point sits by his hand on screen, so the line comes at us and leaves his face clear
-            camera.updateMatrixWorld();
-            hub.copy(a).applyMatrix4(camera.matrixWorldInverse);
-            hub.multiplyScalar(-0.5 / hub.z);
-            hub.x += 0.03; hub.y -= 0.045;
+            if (roll) camera.rotateZ(roll);
+            const half = Math.tan((camera.fov * Math.PI) / 360), size = half * (tall ? 1.55 : 2.05);
+            hub.set((tall ? -0.2 : -0.13) * half * camera.aspect, (tall ? -0.24 : -0.36) * half, -1).multiplyScalar(0.5);
             b.copy(hub).applyQuaternion(camera.quaternion).add(camera.position);
-            stretch(thread, a, b.lerpVectors(a, b.clone(), out ** 0.7), 0.011);
-            thread.material.uniforms.uWhip.value = 0.5 * (1 - out);
-            thread.visible = true;
+            const since = (t - HIT) * 1.48, grown = 0.05 + 0.95 * out ** 2.2, S = splat.userData;
+            splat.position.lerpVectors(a, b, out ** 0.85);
+            stretch(thread, a, splat.position, 0.0075);
+            thread.material.uniforms.uTaper.value = 0.62;
+            thread.material.uniforms.uWhip.value = 0.35 * (1 - out);
+            thread.material.uniforms.uHum.value = since > 0 ? 0.05 * Math.exp(-since * 6) : 0;
+            thread.visible = splat.visible = burst.visible = true;
+            splat.quaternion.copy(camera.quaternion).multiply(turn.setFromAxisAngle(ahead, 0.31 + 2.4 * (1 - out) ** 1.4));
+            // It overshoots as it lands, then keeps creeping outward
+            splat.scale.setScalar(size * (grown + (since > 0 ? 0.16 * Math.sin(Math.min(1, since / 0.16) * Math.PI) * Math.exp(-since * 4) + since * 0.12 : 0)));
+            S.uShut.value = (1 - out) ** 0.8;
+            S.uAge.value = since;
+            S.uThick.value = Math.min(9, (0.5 / Math.max(0.5, splat.position.distanceTo(camera.position))) ** -0.9 / grown ** 0.75);
+            burst.quaternion.copy(camera.quaternion);
+            burst.position.copy(since > 0 ? b : a);
+            burst.scale.setScalar(since > 0 ? half * 0.95 : 0.42);
+            burst.userData.uAge.value = since > 0 ? since : (t - FIRE) * 1.48;
           }
         }
         lightHero();
@@ -652,16 +671,6 @@ export function createCity(low, env) {
       if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();
       finds.update(camera, time, riding && !game && !craft, scroll, !!craft && web.stops > 0);
-      const hit = riding || posed ? 0 : clamp((t - 11.34) / 0.12);
-      splat.visible = hit > 0;
-      if (hit > 0) {
-        // Snaps open with a little overshoot, then keeps creeping outward
-        const open = 1 - (1 - hit) ** 3 + 0.12 * Math.sin(hit * Math.PI) + (t - 11.34) * 0.25;
-        splat.quaternion.copy(camera.quaternion);
-        splat.position.copy(hub).applyQuaternion(camera.quaternion).add(camera.position);
-        splat.scale.setScalar(Math.max(0.02, open) * Math.tan((camera.fov * Math.PI) / 360) * 2.05);
-      }
-
       rain.update(camera, slowTime, time, t > 10.02 && t < 11.42, t < 9.4 || !!posed);
       bolts.update(camera, strike);
       u.uBolt.value.copy(bolts.dir);

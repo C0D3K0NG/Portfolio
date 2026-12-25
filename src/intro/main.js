@@ -255,7 +255,7 @@ async function start() {
     if (t < 4.4) return { focus: lerp(3.4, 5.6, ramp(t, 2.6, 3.7)), aperture: 0.014, keep: 0 };
     if (t < CUT) return { focus: room.subject, aperture: lerp(0.014, 0.004, ramp(t, 4.95, 5.95)), keep: 0 };
     // In the air, stay on him: the city streaks past while he holds still
-    if (t < TITLE) return { focus: city.subject, aperture: 0.003 * (1 - ramp(t, 11.18, 11.3)), keep: city.camera.userData.shot > 1 ? city.subject + 1.3 : 0 };
+    if (t < TITLE) return { focus: city.subject, aperture: 0.003 * (1 - ramp(t, 11.04, 11.14)), keep: city.camera.userData.shot > 1 ? city.subject + 1.3 : 0 };
     return { focus: 6.2, aperture: 0, keep: 7.6 }; // the whole city stays sharp
   }
 
@@ -413,7 +413,7 @@ async function start() {
       const before = t;
       t += Math.min(raw, 0.12) / slow(t); // keeps to the music even if a frame comes late
       for (const [at, name] of cues) if (before < at && t >= at) audio.play(name);
-      if (before < 11.2 && t >= 11.2) audio.web('film');
+      if (before < 11.1 && t >= 11.1) audio.web('film');
       if (before < 9.95 && t >= 9.95) audio.hush(true);
       if (before < 11.3 && t >= 11.3) audio.hush(false);
       if (t >= END) finish();

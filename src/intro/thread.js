@@ -110,10 +110,11 @@ export function createThread(low) {
   return mesh;
 }
 
-// The web that bursts across the lens when the first line hits it. Lies in the camera's plane.
+// The first web. It leaves his wrist as a spinning knot, opens like a thrown net on its way to the lens,
+// slaps flat against it, stretches and settles. Lies in the camera's plane.
 export function createSplat() {
-  const rnd = seeded(23), P = [], C = [], I = [];
-  const GOLD = [1.2, 0.6, 0.1], RED = [2.2, 0.08, 0.12], BLUE = [0.14, 0.4, 2.4];
+  const rnd = seeded(23), P = [], O = [], C = [], I = [];
+  const GOLD = [1.05, 0.5, 0.085], RED = [2.2, 0.08, 0.12], BLUE = [0.14, 0.4, 2.4];
   // Two strands wound round each other, gold over red and blue
   let twists = 0;
   const twist = (at, len, w) => {
@@ -123,9 +124,10 @@ export function createSplat() {
       const k = i / steps, [x, y] = at(k), [u, v] = at(Math.min(1, k + 0.01)), [m, q] = at(Math.max(0, k - 0.01));
       const dx = u - m, dy = v - q, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, a = (len * k) / 0.0065 + s * Math.PI;
       const off = Math.sin(a) * w * 0.8, h = w * (0.42 + 0.14 * Math.cos(a)), z = Math.cos(a) * 0.0004, n = P.length / 3;
-      P.push(x + nx * (off - h), y + ny * (off - h), z, x + nx * (off + h), y + ny * (off + h), z);
+      P.push(x, y, z, x, y, z);
+      O.push(nx * (off - h), ny * (off - h), nx * (off + h), ny * (off + h));
       const spark = (len * k + twists * 0.037) % 0.11; // short glints of colour on a gold line
-      const dye = s === 0 || spark > 0.03 ? GOLD : (Math.floor((len * k + twists * 0.037) / 0.11) + twists) % 2 ? RED : BLUE, lit = 0.65 + 0.35 * Math.cos(a);
+      const dye = s === 0 || spark > 0.03 ? GOLD : (Math.floor((len * k + twists * 0.037) / 0.11) + twists) % 2 ? RED : BLUE, lit = 0.6 + 0.4 * Math.cos(a);
       for (let e = 0; e < 2; e++) C.push(dye[0] * lit, dye[1] * lit, dye[2] * lit);
       if (i) I.push(n - 2, n - 1, n, n, n - 1, n + 1);
     }
@@ -133,28 +135,82 @@ export function createSplat() {
   const N = 11, spokes = Array.from({ length: N }, (_, i) => ((i + (rnd() - 0.5) * 0.55) / N) * Math.PI * 2);
   const point = (a, r) => [Math.cos(a) * r * 1.25, Math.sin(a) * r];
   for (const a of spokes) { const r = 0.62 + rnd() * 0.1; twist((k) => point(a, k * r), r, 0.0019); }
-  for (const [ring, w] of [[0.035, 0.001], [0.085, 0.0012], [0.15, 0.0013], [0.235, 0.0014], [0.34, 0.0015]]) {
+  for (const [ring, w] of [[0.035, 0.001], [0.085, 0.0012], [0.15, 0.0013], [0.235, 0.0014], [0.34, 0.0015], [0.47, 0.0016]]) {
     for (let i = 0; i < N; i++) {
       const a = spokes[i], b = i === N - 1 ? spokes[0] + Math.PI * 2 : spokes[i + 1], r1 = ring * (0.92 + 0.16 * ((i * 7) % 3) / 2), r2 = ring * (0.92 + 0.16 * (((i + 1) % N * 7) % 3) / 2);
-      if (rnd() < 0.07) continue; // a few torn cells
+      if (rnd() < 0.07 || (ring > 0.1 && ring < 0.4 && a < 0.785 && b > 0.785)) continue; // a few torn cells, and a gap his face looks through
       twist((k) => point(a + (b - a) * k, (r1 + (r2 - r1) * k) * (1 - 0.2 * Math.sin(k * Math.PI))), ring * (b - a), w);
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('off', new THREE.Float32BufferAttribute(O, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   g.setIndex(I);
+  // uShut: 1 folded up, 0 flat. uAge: seconds since it struck. uThick keeps the strands solid while it is far away
+  const own = { uShut: { value: 1 }, uAge: { value: -1 }, uThick: { value: 1 } };
   const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, dye);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${DYE}`).replace('#include <color_fragment>', `#include <color_fragment>
+    Object.assign(s.uniforms, dye, own);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 off; uniform float uShut, uAge, uThick; varying float vR;')
+      .replace('#include <begin_vertex>', `
+        vR = length(position.xy);
+        float hit = step(0.,uAge), ring = hit*exp(-max(uAge,0.)*9.);
+        // The rim trails behind the middle while it flies, then a wave runs out through the net as it lands
+        vec2 at = position.xy*mix(1.,.55+.45*cos(vR*7.),uShut*.6);
+        at *= 1.+ring*.11*sin(vR*15.-max(uAge,0.)*46.);
+        vec3 transformed = vec3(at+off*uThick, position.z-uShut*vR*vR*1.5);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uAge; varying float vR;\n${DYE}`).replace('#include <color_fragment>', `#include <color_fragment>
       if(uDyed > .5){
         if(vColor.r > vColor.g*6.) diffuseColor.rgb = uA*vColor.r;
         else if(vColor.b > vColor.r*3.) diffuseColor.rgb = uB*vColor.b;
-      }`);
+      }
+      // Light races out along the strands from where it struck
+      float front = uAge < 0. ? 0. : exp(-pow((vR-uAge*2.6)*9.,2.))*exp(-uAge*3.);
+      diffuseColor.rgb = diffuseColor.rgb*(1.+2.2*front)+vec3(.5,.3,.1)*front;`);
   };
   const mesh = new THREE.Mesh(g, material);
   mesh.frustumCulled = false;
   mesh.visible = false;
+  mesh.userData = own;
+  return mesh;
+}
+
+// Sharp little streaks thrown outward, gold with some red and blue: at his wrist as it fires, and on the lens as it lands
+export function createBurst() {
+  const rnd = seeded(61), n = 54, P = [], S = [], T = [];
+  for (let i = 0; i < n; i++) {
+    const a = ((i + rnd()) / n) * Math.PI * 2, speed = 0.25 + 0.75 * rnd() ** 1.6, w = 0.5 + rnd(), tint = i % 5 === 1 ? 1 : i % 5 === 3 ? 2 : 0;
+    for (const c of [-1, 1, 0, 1, -1, 2]) { P.push(Math.cos(a), Math.sin(a), 0); S.push(c, speed, w); T.push(tint); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('streak', new THREE.Float32BufferAttribute(S, 3));
+  g.setAttribute('tint', new THREE.Float32BufferAttribute(T, 1));
+  const own = { uAge: { value: 0 } };
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { ...dye, ...own }, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute vec3 streak; attribute float tint; uniform float uAge; varying vec3 vC; ${DYE}
+      void main(){
+        float go = 1.-exp(-uAge*9.), left = exp(-uAge*(7.+3.*streak.z));
+        float head = streak.y*go, tail = max(.07*go, head-.5*streak.y*left);
+        vec2 d = position.xy, side = vec2(-d.y,d.x);
+        // A needle: widest near the front, drawn out to a point at both ends
+        float tip = streak.x == 0. ? tail : streak.x > 1.5 ? head : mix(tail,head,.78);
+        vec2 p = d*tip+side*(abs(streak.x) == 1. ? streak.x*.0034*streak.z*left : 0.);
+        vec3 c = tint < .5 ? vec3(1.5,.8,.2) : tint < 1.5 ? mix(vec3(1.8,.06,.09),uA*1.8,uDyed) : mix(vec3(.12,.34,1.9),uB*1.9,uDyed);
+        vC = c*left*(streak.x == 0. ? .15 : 1.7);
+        gl_Position = projectionMatrix*modelViewMatrix*vec4(p,0.,1.);
+      }`,
+    fragmentShader: `varying vec3 vC; void main(){ gl_FragColor = vec4(vC,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.renderOrder = 22;
+  mesh.userData = own;
   return mesh;
 }
