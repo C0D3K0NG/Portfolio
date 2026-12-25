@@ -211,6 +211,8 @@ export function createRoom(low, env) {
       const type = t < 4 ? Math.sin(time * 21) * 0.008 : 0;
       dev.update(POSES.seated, POSES.seated, 0);
       dev.group.position.y = type * 0.35;
+      // Dim, behind wet glass: the light body will do sooner
+      for (const r of [plain, masked]) r.fit(camera, camera.position.distanceTo(r.group.position) * 1.6);
       plain.update(POSES.seated, POSES.seated, 0);
       if (showMask) masked.update(POSES.seated, POSES.seated, 0, { time });
 

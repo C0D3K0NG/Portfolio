@@ -807,6 +807,7 @@ export function createCity(low, env) {
       camera.lookAt(look);
       if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();
+      hero.fit(camera, camera.position.distanceTo(hero.group.position));
       finds.update(camera, time, riding && !game && !craft, scroll, !!craft && web.stops > 0);
       rain.update(camera, slowTime, time, t > 10.02 && t < 11.42, t < 9.4 || !!posed);
       bolts.update(camera, strike);

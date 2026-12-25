@@ -7,7 +7,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "hero": "node scripts/sculpt.mjs && blender --background --factory-startup --python scripts/hero.py && node scripts/pack.mjs",
+    "hero": "node scripts/sculpt.mjs && blender --background --factory-startup --python scripts/hero.py && node scripts/pack.mjs && node scripts/lite.mjs",
     "resume": "node scripts/resume.mjs"
   },
   "dependencies": {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createRoom } from './room.js';
 import { createCity } from './city.js';
 import { firedBy } from './web.js';
-import { loadHero, sharpenHero } from './hero.js';
+import { loadHero, loadLite, sharpenHero } from './hero.js';
 import { createPost } from './post.js';
 import { createAudio } from './audio.js';
 import { createSkills } from './skills.js';
@@ -546,6 +546,7 @@ async function start() {
   progress = 0.97;
   await lettering();
   progress = 1;
+  loadLite(import.meta.env.BASE_URL).then(() => { frameKey = ''; mark('lite'); }).catch(() => {}); // without it he is drawn in full everywhere
   if (!matchMedia('(pointer: coarse)').matches) sharpenHero(import.meta.env.BASE_URL, renderer).then(() => { frameKey = ''; mark('sharp'); }).catch(() => {}); // the lighter one stays
 
   el.replay.onclick = () => play(0);

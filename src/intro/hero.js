@@ -1,9 +1,9 @@
 // The hero, built from Rajdeep's own character sheet: black suit, gold-trimmed hood lined in red
 // and blue, white almond eyes, star brooch, half-cape, bracers, knee guards and ribbons.
 // scripts/sculpt.mjs and scripts/hero.py build the figure; cape and ribbons are live cloth.
-import { twin } from './easy.js';
+import { easy, twin } from './easy.js';
 import * as THREE from 'three';
-import { unpack } from './unpack.js';
+import { unpack, unpackLite } from './unpack.js';
 import { REST, BONES } from './rig.js';
 import { Cloth } from './cloth.js';
 import { lerp } from './util.js';
@@ -311,6 +311,23 @@ export async function loadHero(base) {
   maps.tN.value = normal;
   maps.tAO.value = ao;
 }
+// The same body with a quarter of the triangles, for when he is small on screen. If it never arrives, he simply stays as he is
+const lite = new THREE.BufferGeometry();
+export async function loadLite(base) {
+  const res = await fetch(base + 'hero-lite.bin');
+  if (!res.ok) throw new Error(`Could not load the light hero (${res.status})`);
+  const { n, from, N, ao, index } = unpackLite(await res.arrayBuffer()), uv = new Float32Array(n * 2);
+  for (const name of ['position', 'region', 'skinIndex', 'skinWeight']) {
+    const a = body.getAttribute(name), s = a.itemSize, to = new a.array.constructor(n * s);
+    for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) to[i * s + j] = a.array[from[i] * s + j];
+    lite.setAttribute(name, new THREE.BufferAttribute(to, s, a.normalized));
+  }
+  // Its shading travels where the texture position would be; a first number below zero says so
+  for (let i = 0; i < n; i++) { uv[i * 2] = -1; uv[i * 2 + 1] = ao[i] / 255; }
+  lite.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  lite.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
+  lite.setIndex(new THREE.BufferAttribute(index, 1));
+}
 // The film starts with a lighter surface texture; the full one follows and takes its place, for larger screens
 export async function sharpenHero(base, renderer) {
   const full = await new THREE.TextureLoader().loadAsync(base + 'hero-normal.webp');
@@ -372,8 +389,8 @@ function suitMaterial(u, light) {
         float wear = sn(vR*8.), fine = .5;
         if(full){ wear = wear*.6+sn(vR*29.)*.4; fine = sn(vR*340.); }
         float weave = sin((vR.x+vR.y)*1250.)*sin((vR.y-vR.x+vR.z)*1250.);
-        bool bare = uCivil > .5 && id<=1; // the hood too: with no cloak over it, its hem is plain cotton
-        float ao = bare ? 1. : texture2D(tAO,vT).r, bump = 0., rough = .85, metal = 0., wetk = .5, lit = 0.;
+        bool own = vT.x < -.5, bare = uCivil > .5 && id<=1; // the hood too: with no cloak over it, its hem is plain cotton
+        float ao = bare ? 1. : own ? vT.y : texture2D(tAO,vT).r, bump = 0., rough = .85, metal = 0., wetk = .5, lit = 0.;
         vec3 col = vec3(.02);
         if(id==0){          // close-fitting suit with stitched panels
           col = vec3(.0135,.0135,.0155); rough = .84; wetk = .2;
@@ -424,7 +441,7 @@ function suitMaterial(u, light) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <normal_fragment_maps>', `
-        if(!bare) normal = normalize(vB*(texture2D(tN,vT).xyz*2.-1.));
+        if(!bare && !own) normal = normalize(vB*(texture2D(tN,vT).xyz*2.-1.));
         normal = bumped(normal,-vViewPosition,bump*.0009);`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao*ao;')
       .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*ao*(bare ? .4 : 1.)')}${FORM}
@@ -636,6 +653,12 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
 
   return {
     group, joints,
+    // The light body stands in as soon as its edges are off by less than a dot of the screen
+    fit(camera, far) {
+      const dots = (innerHeight * devicePixelRatio) / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(far, 0.1)); // to a metre, where he is
+      const most = (easy.value ? 480 : 260) * (mesh.geometry === lite ? 1.12 : 1);
+      mesh.geometry = lite.index && dots < most ? lite : body;
+    },
     setGlow: (v) => (u.uGlow.value = v),
     setRim: (hex, k) => u.uRim.value.set(hex).multiplyScalar(k),
     // wind and gravity are in the hero's own space; time drives the cloth
