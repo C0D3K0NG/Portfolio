@@ -150,7 +150,11 @@ export function createCity(low, env) {
           float pier = smoothstep(.12,.03,min(f.x,1.-f.x)), lip = smoothstep(.06,.0,abs(f.y-.84));
           c *= 1.+close*(pier*.45+lip*.8-smoothstep(.1,.0,abs(f.y-.77))*.7);
           float r = h(id+vS*91.);
+          #ifdef LIGHT
+          float lit = step(.88-step(.84,h(vec2(id.y,vS*13.)))*.16, r); // half as many people still up
+          #else
           float lit = step(.77-step(.76,h(vec2(id.y,vS*13.)))*.22, r);
+          #endif
           // A little room behind the glass: ceiling light, blinds, someone's furniture
           vec2 q = (f-lo)/(hi-lo);
           vec3 glow = vec3(0.);
@@ -158,7 +162,9 @@ export function createCity(low, env) {
             vec3 w = mix(vec3(1.,.66,.36), vec3(1.,.86,.66), h(id*1.7+vS));
             if(h(id+9.1) > .78) w = vec3(.5,.82,.9);
             float room = .62;
-            #ifndef LIGHT
+            #ifdef LIGHT
+            room = mix(.62, .34+.5*q.y*q.y+.12*q.y, close); // just the ceiling light
+            #else
             if(close > 0.){
               vec3 T = abs(vN.x)>.5 ? vec3(V.z,V.y,abs(V.x)) : vec3(V.x,V.y,abs(V.z));
               vec2 back = q-T.xy/max(T.z,.25)*.32;
@@ -212,7 +218,11 @@ export function createCity(low, env) {
           float lane = floor(vW.x/3.), side = sign(vW.x);
           if(abs(vW.x)<12.){
             float z = vW.z/16. + side*uTime*(.7+.3*h(lane)) + h(lane)*9.;
+            #ifdef LIGHT
+            float on = step(.76,h(floor(z)+lane*7.));
+            #else
             float on = step(.45,h(floor(z)+lane*7.));
+            #endif
             float f = fract(z), x = abs(fract(vW.x/3.)-.5);
             float car = smoothstep(.34,.0,x)*smoothstep(.0,.04,f)*exp(-f*7.);
             c += on*car*(side>0. ? vec3(1.9,.2,.07) : vec3(1.5,1.2,.85));
@@ -224,6 +234,8 @@ export function createCity(low, env) {
         }`,
     })
   );
+  const road = street.material;
+  twin(road, new THREE.ShaderMaterial({ uniforms: u, vertexShader: road.vertexShader, fragmentShader: road.fragmentShader, defines: { LIGHT: 1 } }));
   street.rotation.x = -Math.PI / 2;
   street.position.z = 250;
   scene.add(street);
@@ -474,6 +486,7 @@ export function createCity(low, env) {
     subject: 3, // distance from lens to hero, for focus
     // craft: { p, dt, active, nudge } while the skills web is on screen
     // stage: { flight, run } while the endless swing is open, { show } in the dressing room, { end } behind the last section
+    thin: (on) => rain.thin(on),
     update(t, time, scroll, craft, stage) {
       const game = stage?.run ? stage : null, show = stage?.show, end = stage?.end, posed = show || end;
       // In the air his shadow only ever falls on himself, so smooth mode does without it there

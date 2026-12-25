@@ -193,6 +193,7 @@ async function start() {
       if (!wanted) return; // changed their mind meanwhile
     }
     dress(sets, on);
+    city.thin(on);
     if (post) post.easy = on;
     button.title = !on ? 'Smooth mode: less fine detail, smoother movement' : mode === 'auto' ? 'Smooth mode came on by itself to keep things moving' : 'Smooth mode is on';
     if (on && level < plainest) { before = level; level = plainest; resize(); }

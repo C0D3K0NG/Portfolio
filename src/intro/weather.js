@@ -130,17 +130,18 @@ export function createRain(low, uFlash) {
     );
     sheets.renderOrder = 15;
   }
-  let kind = 'storm';
+  let kind = 'storm', few = false; // few: smooth mode, a third of the drops and no far-off sheets
   const FALL = new THREE.Vector3(1.5, -9.2, -0.7), was = new THREE.Vector3(), vel = new THREE.Vector3(), step = new THREE.Vector3();
   let last = null, shot;
   return {
     group,
+    thin(on) { few = on; splash.geometry.instanceCount = Math.round((low ? 160 : 620) * (on ? 0.4 : 1)); this.weather(kind); },
     weather(k) {
       kind = k;
-      drops.geometry.instanceCount = Math.round(DROPS * { storm: 1, drizzle: 0.3, clear: 0, snow: 0.8 }[k]);
+      drops.geometry.instanceCount = Math.round(DROPS * { storm: 1, drizzle: 0.3, clear: 0, snow: 0.8 }[k] * (few ? 0.35 : 1));
       drops.visible = k !== 'clear';
       U.uSnow.value = k === 'snow' ? 1 : 0;
-      if (sheets) sheets.visible = k === 'storm';
+      if (sheets) sheets.visible = k === 'storm' && !few;
       if (k === 'snow') FALL.set(0.9, -1.7, -0.5); else FALL.set(1.5, -9.2, -0.7);
     },
     // time runs slower during slow motion; clock is real seconds
