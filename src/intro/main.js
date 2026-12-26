@@ -394,6 +394,17 @@ async function start() {
     return true;
   }
 
+  // The street is heard while he is in the air: in the intro, on the first swing down the avenue, and in the game
+  const depth = () => clamp((95 - city.camera.position.y) / 75);
+  function hearCity() {
+    let loud = 0;
+    if (game.on) loud = game.state.mode === 'play' ? 1 : 0.35;
+    else if (tune.on || craft || end) loud = 0;
+    else if (!finished) loud = ramp(t, 8.4, 9.4) * (t > 9.95 && t < 11.3 ? 0.35 : 1);
+    else if (scrollY < innerHeight * 3.6) loud = clamp(scroll * 14);
+    audio.city(loud, t < 11.5 ? 0.45 : depth());
+  }
+
   function frame(now) {
     requestAnimationFrame(frame);
     if (!beat(now)) return;
@@ -407,6 +418,7 @@ async function start() {
       overlays();
       frameKey = '';
       audio.follow(t, true);
+      hearCity();
       craft = end = null;
       render(dt);
       return;
@@ -450,6 +462,7 @@ async function start() {
         if (end.age > 0.62 && !landed) { landed = true; audio.play('land'); }
         scroll = 1;
       } else end = null;
+      hearCity();
       if (!here && !end && scrollY > (reduced ? 1.2 : 4.6) * innerHeight) return; // stage is fully covered
     }
     overlays();
@@ -457,6 +470,7 @@ async function start() {
     if (reduced && key && frameKey === key) return;
     frameKey = key;
     audio.follow(t, finished);
+    if (!finished) hearCity();
     if (frozen) {
       // Dev only: replay the instant before, so a frozen frame still shows its motion blur
       (t < CUT ? room : city).update(t - 0.016, time - 0.016, scroll);

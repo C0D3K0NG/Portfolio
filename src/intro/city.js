@@ -351,24 +351,27 @@ export function createCity(low, env) {
             // Each car: a dark body with its lamps at one end, throwing light along the wet road
             float lane = floor(vW.x/3.), z = vW.z/16.+carFlow(lane,uTime), go = step(abs(lane+.5),3.);
             if(carOn(floor(z),lane)>.5){
-              float f = fract(z)-.28, x = abs(fract(vW.x/3.)-.5)*3., m = (f+.14)*16.; // metres from the middle of the car
+              float f = fract(z)-.42, x = abs(fract(vW.x/3.)-.5)*3., m = (f+.14)*16.; // metres from the middle of the car
+              float kind = carKind(floor(z),lane), bike = step(5.5,kind); vec2 size = carSize(kind);
+              f -= (size.y-2.2)/16.; // where its light begins
               vec3 tail = vec3(1.9,.2,.07), head = vec3(1.5,1.2,.85), ink = side>0. ? tail : head;
-              float in1 = smoothstep(px+.05,0.,max(x-.92,abs(m)-2.2)), under = exp(-max(max(x-.9,abs(m)-2.2),0.)*2.2);
+              float in1 = smoothstep(px+.05,0.,max(x-size.x,abs(m)-size.y))*(1.-.65*bike), under = exp(-max(max(x-size.x+.02,abs(m)-size.y),0.)*2.2);
               c *= 1.-.7*under; dry = 1.-in1;
-              float glass = smoothstep(px+.05,0.,max(x-.7,abs(abs(m+.15*side)-1.15)-.32));
+              float glass = smoothstep(px+.05,0.,max(x-.7,abs(abs(m+.15*side)-1.15)-.32))*step(kind,4.5);
               float drawn = smoothstep(120.,140.,abs(vW.z-cameraPosition.z)); // nearer than this a real car stands here, so only its shadow is painted
               vec3 body = carPaint(floor(z),lane)*(.6+3.*lamp.r)*drawn;
               c = mix(c, mix(body, vec3(.012,.016,.02)*(.3+.7*drawn), glass), in1);
-              float beam = smoothstep(.75,.0,abs(x-.55))*smoothstep(.0,.03,f)*exp(-f*7.);
+              float beam = smoothstep(.75,.0,abs(x-.55*(1.-bike)))*smoothstep(.0,.03,f)*exp(-f*7.);
               c += ink*beam*go;
-              float dots = smoothstep(.3+px*.5,.1,abs(x-.62));
+              float dots = smoothstep(.3+px*.5,.1,abs(x-(size.x-.3)*(1.-bike)));
               dots *= go*drawn;
-              c += ink*1.3*dots*smoothstep(.22+px,.08,abs(m-2.15));
-              c += (side>0. ? head*.7 : tail*.6)*dots*smoothstep(.18+px,.06,abs(m+2.15));
+              c += ink*1.3*dots*smoothstep(.22+px,.08,abs(m-size.y+.05));
+              c += (side>0. ? head*.7 : tail*.6)*dots*smoothstep(.18+px,.06,abs(m+size.y-.05));
             }
             // and the headlamps of whatever is coming the other way, on the road before it
-            float before = (1.-fract(z))*16.; // metres to the start of the next car's space
-            if(side>0. && go>.5 && before<9.) c += vec3(.5,.4,.27)*carOn(floor(z)+1.,lane)*exp(-before*.42)*smoothstep(1.3,.2,abs(abs(fract(vW.x/3.)-.5)*3.-.5));
+            float who = floor(z), next = carKind(who,lane), before = 4.48-fract(z)*16.-carSize(next).y; // metres to the nose of the next one
+            if(before < 0.){ who++; next = carKind(who,lane); before = (who-z)*16.+4.48-carSize(next).y; }
+            if(side>0. && go>.5 && before<9.) c += vec3(.5,.4,.27)*carOn(who,lane)*exp(-before*.42)*smoothstep(1.3,.2,abs(abs(fract(vW.x/3.)-.5)*3.-.5*step(next,5.5)));
           } else {
             // Pavement, right up to the wall of whichever building stands here
             vec2 cell = vec2(max(floor(ax/uGrid.x+.5),1.)*side, floor(vW.z/uGrid.x+.5));
@@ -404,7 +407,7 @@ export function createCity(low, env) {
             #else
             float spot = shine(m,V,L,mix(.42,.2,pool));
             #endif
-            c += vec3(1.,.55,.24)*9.*spot/(9.+spot)*mix(.17,.5,pool)*uWet/(1.+ll*ll*.012);
+            c += vec3(1.,.55,.24)*9.*spot/(9.+spot)*mix(.17,.5,pool)*uWet/(1.+ll*ll*.012)*smoothstep(14.28,8.,abs(zl)); // gone by the time the next lamp takes over
             #ifndef LIGHT
             if(pool > 0.){
               vec3 r = reflect(-V,m); r.y = abs(r.y);
@@ -425,7 +428,7 @@ export function createCity(low, env) {
   street.position.z = 250;
   scene.add(street);
   const cars = createCars(low, u, FOG);
-  twin(cars.mesh.material, cars.light);
+  for (const [full, light] of cars.kinds) twin(full, light);
   scene.add(cars.mesh);
   const lamps = createLamps(low, u, FOG), steam = createSteam(low, u, FOG);
   const people = createPeople(low, u, FOG), mirror = low ? null : createMirror(TOP);

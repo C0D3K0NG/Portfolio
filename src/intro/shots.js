@@ -1,11 +1,11 @@
-// Recorded webs and thunder. Like the music, they are only downloaded once the sound is turned on.
+// Recorded webs, thunder and the city below. Like the music, they are only downloaded once the sound is turned on.
 const WEBS = ['web-1', 'web-2', 'web-3', 'web-4', 'web-5', 'web-6'];
 
 export function createShots(ctx, out) {
   const clips = {};
   let bag = [], last = null;
   const base = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'sfx/';
-  for (const name of [...WEBS, 'thunder']) {
+  for (const name of [...WEBS, 'thunder', 'city']) {
     fetch(`${base}${name}.mp3`)
       .then((r) => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.arrayBuffer(); })
       .then((b) => ctx.decodeAudioData(b)).then((buffer) => (clips[name] = { buffer, from: attack(buffer) }))
@@ -15,6 +15,19 @@ export function createShots(ctx, out) {
   function attack(buffer) {
     const d = buffer.getChannelData(0);
     return Math.max(0, d.findIndex((v) => Math.abs(v) > 0.02) / buffer.sampleRate - 0.003);
+  }
+  // The street: a 28-second loop with half a second to spare at each end, so it never clicks where it joins
+  let city = null;
+  function street() {
+    const src = ctx.createBufferSource(), dull = ctx.createBiquadFilter(), gain = ctx.createGain();
+    src.buffer = clips.city.buffer;
+    src.loop = true;
+    src.loopStart = 0.5; src.loopEnd = 28.5;
+    dull.type = 'lowpass';
+    gain.gain.value = 0;
+    src.connect(dull).connect(gain).connect(out);
+    src.start(0, 0.5 + Math.random() * 27);
+    return { src, dull: dull.frequency, gain: gain.gain, loud: 0, quiet: 0 };
   }
   function start({ buffer, from }, nodes, rate, at = ctx.currentTime) {
     const src = ctx.createBufferSource();
@@ -26,6 +39,17 @@ export function createShots(ctx, out) {
   }
 
   return {
+    // Called every frame. loud: 0 to 1. low: 0 high over the roofs, 1 down among the traffic, where it is louder and clearer
+    city(loud, low) {
+      if (!clips.city || (!city && !loud)) return;
+      city ??= street();
+      const v = loud * (0.4 + 0.6 * low), now = ctx.currentTime;
+      if (Math.abs(v - city.loud) > 0.01 || (!v && city.loud)) { city.gain.setTargetAtTime(v, now, v > city.loud ? 0.35 : 0.5); city.dull.setTargetAtTime(1100 + 9000 * low * low, now, 0.3); city.loud = v; }
+      // Silent for a while: let it go
+      if (v) city.quiet = 0;
+      else if (!city.quiet) city.quiet = now;
+      else if (now - city.quiet > 4) { city.src.stop(); city = null; }
+    },
     // All six are heard, in a shuffled order, before any comes round again, and never the same one twice in a row
     web(side) {
       if (!WEBS.every((n) => clips[n])) return false;

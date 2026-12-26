@@ -40,7 +40,7 @@ export function createPeople(low, u, haze) {
     g.setAttribute('slot', spots);
     return g;
   };
-  const geo = crowd(low ? 6 : 12, all), few = crowd(5, all / 2);
+  const geo = crowd(low ? 5 : 7, all), few = crowd(5, all / 2);
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms: u, side: THREE.DoubleSide, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `

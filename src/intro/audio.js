@@ -196,6 +196,10 @@ export function createAudio() {
     thunder(near) {
       if (on) storm(near);
     },
+    // The city below him, while he is in the air
+    city(loud, low) {
+      if (ctx?.state === 'running') shots.city(on ? loud : 0, low);
+    },
     // Called every frame: keeps the music locked to the film, then lets it run on quietly
     follow(t, ended) {
       if (!on) {
