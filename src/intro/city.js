@@ -108,7 +108,7 @@ export function createCity(low, env) {
   scene.add(sky);
 
   // Buildings: one instanced draw call, windows drawn in the shader
-  const rnd = seeded(11);
+  const rnd = seeded(11), high = seeded(67);
   const boxes = [{ x: 0, z: -15.5, w: 22, d: 30, h: TOP - 1 }]; // the hero's own building
   const reach = low ? 5 : 8;
   for (let gx = -reach; gx <= reach; gx++) {
@@ -118,7 +118,8 @@ export function createCity(low, env) {
       let h = 34 + rnd() * 62 + Math.min(Math.abs(gx), 5) * 6;
       if (rnd() > 0.86) h += 60;
       // Towers on the avenue are tall enough to swing from
-      if (Math.abs(gx) === 1 && gz > 1) h = Math.max(h, 102 + ((gz * 7 + gx * 3) % 5) * 5);
+      if (Math.abs(gx) === 1 && gz > 1) h = Math.max(h, 102 + high() ** 1.5 * 44);
+      else if (Math.abs(gx) > 1) h *= 0.72 + high() * 0.7; // no two roofs in a row at one height
       boxes.push({ x: gx * 29 + (rnd() - 0.5) * 2, z: gz * 29, w, d, h });
       if (h > 80) boxes.push({ x: gx * 29, z: gz * 29, w: w * 0.6, d: d * 0.6, h: h + 9 + rnd() * 12 });
     }
@@ -138,11 +139,12 @@ export function createCity(low, env) {
     boxes.push({ x: b.x, z: b.z, w: b.w + 1, d: b.d + 1, h: 1.1, y: b.h - 0.4, plain: true });
     if (b.w < 14) continue;
     boxes.push({ x: b.x, z: b.z, w: b.w + 0.7, d: b.d + 0.7, h: 0.6, y: 9 + rnd() * 5, plain: true });
+    const bare = b.w < 15.5; // a crown, which carries a roof of its own
     for (let i = 0; i < 3; i++) {
-      const w = 1.5 + rnd() * 3.5;
-      boxes.push({ x: b.x + (rnd() - 0.5) * b.w * 0.7, z: b.z + (rnd() - 0.5) * b.d * 0.7, w, d: 1.5 + rnd() * 3, h: 1.2 + rnd() * 2.6, y: b.h + 0.7, plain: true });
+      const w = 1.5 + rnd() * 3.5, thing = { x: b.x + (rnd() - 0.5) * b.w * 0.7, z: b.z + (rnd() - 0.5) * b.d * 0.7, w, d: 1.5 + rnd() * 3, h: 1.2 + rnd() * 2.6, y: b.h + 0.7, plain: true };
+      if (!bare) boxes.push(thing);
     }
-    if (rnd() > 0.55) boxes.push({ x: b.x + b.w * 0.2, z: b.z, w: 0.18, d: 0.18, h: 7 + rnd() * 9, y: b.h, plain: true });
+    if (rnd() > 0.55 && !bare) boxes.push({ x: b.x + b.w * 0.2, z: b.z, w: 0.18, d: 0.18, h: 7 + rnd() * 9, y: b.h, plain: true });
   }
   const caps = topOff(boxes, seeded(77));
   const geo = new THREE.BoxGeometry(1, 1, 1);
@@ -190,7 +192,21 @@ export function createCity(low, env) {
           tint *= vec3(1.36,.8,.64);
           if(close>0.){ vec2 k = vec2(p.x/.62+.5*step(.5,fract(p.y/.62)),p.y/.31); vec2 e = abs(fract(k)-.5); tint *= 1.+close*(.3*(h(floor(k))-.5)-.35*smoothstep(.42,.5,max(e.x,e.y))); }
         }
-        if(deco) tint *= vec3(1.3,1.18,1.);
+        if(deco || (vS<-4.5 && vS>-6.5)){
+          // Limestone: pale blocks laid in courses, each a little different, darker where rain has run off the ledges
+          tint = vec3(1.62,1.46,1.2);
+          if(close>0.){
+            vec2 k = vec2(p.x/1.5+.5*step(.5,fract(p.y/1.5)),p.y/.75), e = abs(fract(k)-.5), t = fwidth(k);
+            tint *= 1.+close*(.16*(h(floor(k))-.5)-.38*max(smoothstep(.485-t.x,.495,e.x),smoothstep(.47-t.y,.49,e.y)));
+          }
+        }
+        if(vS<-7.5){
+          // Copper gone green: raised seams from eave to point, sheets lapped every few metres, streaks where rain runs
+          float seam = abs(fract(p.x/.95)-.5), lap = fract(p.y/2.6), a = max(length(fwidth(p)),.02);
+          tint = mix(vec3(.5,.98,.84),vec3(.95,.62,.42),smoothstep(.45,.85,n(vec2(p.x*1.1,p.y*.16)+3.)))*(.8+.35*h(vec2(floor(p.x/.95),floor(p.y/2.6))));
+          tint *= .42;
+          tint *= 1.+(1.-smoothstep(.1,.6,a))*(.55*smoothstep(.41,.46,seam)-.6*smoothstep(.36,.4,seam)*smoothstep(.42,.4,seam)-.35*smoothstep(.05,.0,lap));
+        } else if(vS<-6.5) tint = vec3(1.5,.92,.55)*(.72+.5*h(vec2(floor(p.x*3.2),3.))); // staves of old wood
         vec3 c = light*stain*tint;
         // Stone and brick are rough, but rain runs down them in smoother streaks
         float rough = vS<0. ? .62 : brick ? .78 : deco ? .5 : .56;
@@ -200,7 +216,25 @@ export function createCity(low, env) {
           c += uSunInk*sun*shine(vN,V,uSunDir,rough)*.5*close;
         }
         #endif
-        if(vS<-2.5) c = vec3(2.6,.16,.08)*(.25+.75*smoothstep(.2,.9,sin(uTime*2.2+vW.x*.31+vW.z*.17)));
+        if(vS<-5.5 && vS>-6.5){
+          // Zigzags of light climbing the spire
+          float z = fract(vL.y/3.4), w = 1.-2.*abs(fract(p.x/2.2)-.5), a = max(length(fwidth(p))*.7,.03);
+          float tri = smoothstep(z-a,z+a,w*.95)*smoothstep(.02,.1,z);
+          { float side = .45+.55*abs(vN.z+.35*vN.x); c = c*.9+vec3(1.05,.56,.2)*(tri*.5+.045)*side*step(abs(vN.y),.6)*(.6+.4*exp(-fract(vL.y/6.8)*2.)); }
+        } else if(vS<-4.5) c *= 1.05;
+        else if(vS<-3.5){
+          // Helipad: a painted ring and a letter, with lamps around the rim
+          if(vN.y>.5){
+            vec2 m = vL.xz-6.5; float r = length(m), a = max(px,.02);
+            float ink = smoothstep(.22+a,.22-a,abs(r-4.7));
+            ink = max(ink, smoothstep(.32+a,.32-a,abs(abs(m.x)-1.35))*step(abs(m.y),2.3));
+            ink = max(ink, smoothstep(.3+a,.3-a,abs(m.y))*step(abs(m.x),1.5));
+            c = mix(c*.6, (light+.05)*vec3(3.4,3.1,2.4), ink);
+            float turn = fract(atan(m.y,m.x)*16./6.28318);
+            c += vec3(.25,1.9,.75)*smoothstep(.28,.05,length(vec2((turn-.5)*2.4,r-6.1)))*(.7+.3*sin(uTime*3.));
+          } else c *= .7;
+        }
+        else if(vS<-2.5) c = vec3(2.6,.16,.08)*(.25+.75*smoothstep(.2,.9,sin(uTime*2.2+vW.x*.31+vW.z*.17)));
         else if(vS<-1.5) c += vec3(.62,.33,.12)*(.16+.6*exp(-vL.y*.3))*(1.-.85*step(.8,vN.y))*(.35+.65*smoothstep(.12,.3,abs(fract(p.x/1.3)-.5))); // lamps along the foot of the crown, between its ribs
         if(vS>=0. && abs(vN.y)<.5 && vW.y<5.){
           // The ground floor: shop windows under a canopy, on a dark stone foot

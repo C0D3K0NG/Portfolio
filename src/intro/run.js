@@ -13,7 +13,7 @@ export function avenue() {
   const rnd = seeded(29), rows = [];
   for (let i = 0; i < ROWS; i++) for (const side of [1, -1]) {
     const w = 18 + rnd() * 7, d = 19 + rnd() * 7;
-    rows.push({ side, row: i, x: side * ROW, z: i * ROW, w, d, h: 104 + Math.floor(rnd() * 5) * 7 });
+    rows.push({ side, row: i, x: side * ROW, z: i * ROW, w, d, h: 104 + Math.round(rnd() ** 1.6 * 58) });
   }
   return rows;
 }
