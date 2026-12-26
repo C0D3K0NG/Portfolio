@@ -11,7 +11,7 @@ if (!chrome) throw new Error('Chrome was not found. Set CHROME to its full path.
 const safe = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const font = pathToFileURL(path.join(root, 'node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2')).href;
 const link = (url, text) => `<a href="${safe(url)}">${safe(text)}</a>`;
-const place = 'https://c0d3k0ng.github.io/Portfolio/';
+const place = 'https://rajdeep616.is-a.dev/';
 const bare = (u) => u.replace(/^https:\/\/(www\.)?|\/$/g, '');
 const jobs = origin.path.filter((s) => s.art === 'stage'), school = origin.path.filter((s) => s.art !== 'stage');
 const step = (s) => `<article><h3>${safe(s.what)}<time>${safe(s.when)}</time></h3><p>${safe(s.more)}</p></article>`;

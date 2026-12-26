@@ -2,9 +2,9 @@
 
 <p align="center"><b>Computer science student, looking for opportunities in cybersecurity</b><br />Krishnagar, West Bengal, India</p>
 
-<p align="center"><a href="https://c0d3k0ng.github.io/Portfolio/film.mp4"><img src=".github/media/film.webp" width="100%" alt="My portfolio in motion: a hooded hero leaps from a rooftop in the rain, swings past neon signs, weaves my skills into a web and lands on a cracking ledge" /></a></p>
+<p align="center"><a href="https://rajdeep616.is-a.dev/film.mp4"><img src=".github/media/film.webp" width="100%" alt="My portfolio in motion: a hooded hero leaps from a rooftop in the rain, swings past neon signs, weaves my skills into a web and lands on a cracking ledge" /></a></p>
 
-<p align="center"><b><a href="https://c0d3k0ng.github.io/Portfolio/">Visit my portfolio</a></b> &nbsp;·&nbsp; <a href="https://c0d3k0ng.github.io/Portfolio/film.mp4">Watch the film with sound</a> &nbsp;·&nbsp; <a href="https://c0d3k0ng.github.io/Portfolio/rajdeep-saha-resume.pdf">Résumé</a></p>
+<p align="center"><b><a href="https://rajdeep616.is-a.dev/">Visit my portfolio</a></b> &nbsp;·&nbsp; <a href="https://rajdeep616.is-a.dev/film.mp4">Watch the film with sound</a> &nbsp;·&nbsp; <a href="https://rajdeep616.is-a.dev/rajdeep-saha-resume.pdf">Résumé</a></p>
 
 <p align="center"><img src=".github/media/thread.svg" width="100%" alt="" /></p>
 

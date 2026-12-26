@@ -1,7 +1,7 @@
 import { defineConfig } from 'astro/config';
 
-// The published address. SITE_BASE is only set when building for GitHub Pages, which serves from /Portfolio/.
+// The published address. SITE_BASE is only needed when the site is served from a folder instead of its own domain.
 export default defineConfig({
-  site: 'https://c0d3k0ng.github.io',
+  site: 'https://rajdeep616.is-a.dev',
   base: process.env.SITE_BASE ?? '/',
 });
