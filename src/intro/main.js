@@ -282,7 +282,7 @@ async function start() {
     if (post) {
       post.aim(shot.camera, dt, focusPull());
       post.grain.value = time;
-      post.air(shot.camera, time, inRoom || easy.value ? 0 : city.sheen, inRoom || easy.value ? null : city.rays);
+      post.air(shot.camera, time, inRoom || easy.value ? null : city.rays);
       post.grade.uExposure.value = renderer.toneMappingExposure;
       post.grade.uSplit.value = craft ? 0.002 : t > 9.1 && t < 10 ? 0.014 : 0.003; // fine threads would show it as tinting
       post.render(shot.scene, shot.camera);

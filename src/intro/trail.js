@@ -29,8 +29,7 @@ export function createTrails() {
   const p = new THREE.Vector3(), q = new THREE.Vector3(), side = new THREE.Vector3(), eye = new THREE.Vector3();
   return {
     mesh,
-    speed: 0, // how fast he is really moving on screen, 0 to 1
-    clear() { list.length = this.speed = 0; mesh.visible = false; },
+    clear() { list.length = 0; mesh.visible = false; },
     // hands: where the three ribbons start, in the world. force: 0 to 1
     update(time, hands, camera, force) {
       const last = list[0], gap = last ? time - last.time : 0;
@@ -40,7 +39,6 @@ export function createTrails() {
         const old = list.length >= KEEP ? list.pop() : { at: [0, 1, 2].map(() => new THREE.Vector3()) };
         hands.forEach((h, i) => old.at[i].copy(h));
         old.time = time; old.power = fast * force;
-        this.speed = fast;
         list.unshift(old);
       } else hands.forEach((h, i) => list[0].at[i].copy(h));
       let seen = 0;

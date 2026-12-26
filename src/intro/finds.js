@@ -32,6 +32,8 @@ export function createFinds(scene, walls, flight, low) {
   // Between him and the open side of the avenue, half way through the ride
   const mid = flight.at(flight.length * 0.47).p, home = new THREE.Vector3(mid.x - (Math.sign(mid.x) || 1) * 4.5, mid.y + 2.5, mid.z);
 
+  const from = flight.at(flight.length * 0.12).p.z, climb = (home.y - 3) / (home.z - from); // metres up for each metre he swings: off the street early in the ride, level with him as he passes
+
   const at = new THREE.Vector3(), tall = { v: null };
   const spots = [['cat', cat, 0.7], ['balloon', balloon, 0]].map(([id, thing, lift]) => {
     const el = document.querySelector(`#spots .${id}`);
@@ -45,7 +47,7 @@ export function createFinds(scene, walls, flight, low) {
       secrets.find(id);
     },
     // on: the title view or the ride is what the visitor is looking at
-    update(camera, time, on, scroll, away) {
+    update(camera, time, on, scroll, away, him) {
       now = time;
       if (tall.v !== camera.aspect < 1) {
         // Phones see a narrow strip, so there he sits further down the avenue and is a bigger cat
@@ -61,8 +63,9 @@ export function createFinds(scene, walls, flight, low) {
       const wide = time - startled < 1.2;
       for (const p of pupils) p.scale.y = wide ? 0.1 : time % 5.3 < 0.13 ? 0.006 : 0.062;
       tail.rotation.z = Math.sin(time * 1.3) * 0.16 + (wide ? Math.sin(time * 16) * 0.3 : 0);
-      balloon.visible = !popped && !away; // he swings right past it on phones, and it would loom behind the webs
-      balloon.position.set(home.x + Math.sin(time * 0.5) * 0.35, home.y + Math.sin(time * 0.8) * 0.3, home.z);
+      const height = home.y + (him.z - home.z) * climb; // it rises exactly as fast as he swings, and waits when he does
+      balloon.visible = !popped && !away && height > 0; // he swings right past it on phones, and it would loom behind the webs
+      balloon.position.set(home.x + Math.sin(time * 0.5) * 0.35, height + Math.sin(time * 0.8) * 0.15, home.z);
       balloon.rotation.z = Math.sin(time * 0.7) * 0.08;
       camera.updateMatrixWorld();
       for (const s of spots) {

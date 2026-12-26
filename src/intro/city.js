@@ -649,7 +649,6 @@ export function createCity(low, env) {
     });
   }
   const hands = [0, 1, 2].map(() => new THREE.Vector3());
-  let wetting = 0;
   let onLedge = false, struck = 0, called = -9, calls = 0, clock = 0;
 
   function lightHero() {
@@ -879,7 +878,6 @@ export function createCity(low, env) {
     lightHero();
     ['haR', 'haL', 'neck'].forEach((j, i) => hands[i].copy(hero.joints[j]).applyQuaternion(hero.group.quaternion).add(p));
     trails.update(time, hands, camera, live?.calm || live?.blink ? 0 : live ? (live.fly || live.boost ? 1 : 0.55) : join) /* fainter in the game, where the web must stand out */;
-    wetting = (live ? (live.calm ? 0 : 0.35) : join) * trails.speed; // only in real flight: never over something being read
     return live?.calm ? 0 : clamp(-f.bank * 0.035, -0.16, 0.16) * join * (live ? 0.6 : 1);
   }
 
@@ -888,7 +886,6 @@ export function createCity(low, env) {
     // One strike on demand, never closer together than two seconds
     strike() { if (clock - called > 2) { called = clock; calls++; } },
     onStrike: null,
-    sheen: 0, // rain on the lens, 0 to 1
     rays: { dir: new THREE.Vector3(), ink: new THREE.Vector3() }, // what throws shafts of light between the towers
     subject: 3, // distance from lens to hero, for focus
     // craft: { p, dt, active, nudge } while the skills web is on screen
@@ -953,7 +950,6 @@ export function createCity(low, env) {
       thread.material.uniforms.uZing.value = -9;
       loose.material.uniforms.uTime.value = time;
       let roll = 0;
-      wetting = 0;
       thread.material.uniforms.uTime.value = time;
       thread.material.uniforms.uWhip.value = 0;
       thread.material.uniforms.uTaper.value = riding ? 0 : 0.78;
@@ -1085,9 +1081,6 @@ export function createCity(low, env) {
       else if (craft) { this.subject = webShot(craft.p, craft.dt, time, craft); roll = web.roll; }
       else roll = ride(clamp(scroll), time);
       if (!riding || craft) trails.clear();
-      if (!riding && !posed) wetting = ramp(t, 9.7, 9.95) * (1 - ramp(t, 10.7, 11.05)); // clear again before he aims
-      wetting *= clouds === 'snow' ? 0 : u.uWet.value;
-      this.sheen += (wetting - this.sheen) * (wetting > this.sheen ? 0.05 : 0.09);
       const { dir, ink } = this.rays;
       ink.set(0, 0, 0);
       if (flash > 0.02) { dir.copy(u.uBolt.value); ink.set(0.5, 0.64, 1).multiplyScalar(flash * 0.5); }
@@ -1098,7 +1091,7 @@ export function createCity(low, env) {
       if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();
       hero.fit(camera, camera.position.distanceTo(hero.group.position));
-      finds.update(camera, time, riding && !game && !craft, scroll, !!craft && web.stops > 0);
+      finds.update(camera, time, riding && !game && !craft, scroll, !!craft && web.stops > 0, hero.group.position);
       rain.update(camera, slowTime, time, t > 10.02 && t < 11.42, t < 9.4 || !!posed);
       bolts.update(camera, strike);
       chain.update(time, riding && !craft ? strike : { id: 0 }, camera.position, game ? faceAt : wallAt);

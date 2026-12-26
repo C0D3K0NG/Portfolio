@@ -24,20 +24,6 @@ const OPTICS = `
     return v*min(1., .05/max(length(v),1e-5));
   }`;
 
-// Rain on the lens. Each drop is a tiny lens of its own: sharp, upside down, gone again in a moment. Few in the middle, more toward the edges.
-const DROPS = `
-  uniform float uDrops, uClock, uWide; varying vec2 vUv;
-  float dh(vec2 p){ return fract(sin(dot(p,vec2(41.31,289.7)))*24634.6345); }
-  vec3 layer(vec2 uv, float n, float slide){
-    vec2 g = uv*n, id = floor(g); float k = dh(id+n), beat = uClock*(.35+.3*k)+k*7., turn = floor(beat), age = beat-turn;
-    vec2 at = vec2(dh(id+turn),dh(id+turn*1.7+3.))*.5+.25; at.y -= slide*age*age*.35;
-    float R = (.06+.13*dh(id-turn))*smoothstep(0.,.06,age)*smoothstep(1.,.75,age), on = step(1.-.34*uDrops*smoothstep(.2,.7,length(uv/vec2(uWide,1.)-.5)),dh(id*1.3+turn*2.1));
-    vec2 d = (fract(g)-at)*vec2(1.,.82); float r = length(d);
-    float m = on*smoothstep(R,R*.82,r);
-    return vec3(-d*m*2.1/n/vec2(uWide,1.), m*(smoothstep(R*.55,R,r)*-.35+smoothstep(R*.4,0.,length(d-vec2(-.35,.4)*R))*.5));
-  }
-  vec3 lensRain(){ if(uDrops < .01) return vec3(0.); vec2 uv = vUv*vec2(uWide,1.); return layer(uv,6.,1.)+layer(uv+3.3,10.,.3); }`;
-
 // Where two surfaces meet, less light gets in. Worked out from depth alone, at half size, and laid over everything that does not glow by itself
 const SOFT = `
   uniform sampler2D tSoft; uniform float uSoft;
@@ -59,7 +45,7 @@ export function createPost(renderer) {
     tDepth: { value: scene.depthTexture }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() },
     uNear: { value: 0.1 }, uFar: { value: 900 }, uFocus: { value: 4 }, uAperture: { value: 0 }, uKeep: { value: 0 }, uShutter: { value: 0 },
   };
-  const drops = { uDrops: { value: 0 }, uClock: { value: 0 }, uWide: { value: 1 } };
+  const shape = { value: 1 }; // width over height
   const book = { tLut: { value: lut('classic') } }; // which film stock is loaded
   const make = (fragmentShader, uniforms) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false }));
 
@@ -156,11 +142,11 @@ export function createPost(renderer) {
     }`, { tIn: { value: null }, tSame: { value: null }, uTexel: { value: new THREE.Vector2() }, uSame: { value: 0 }, uIn: { value: 1 } });
 
   const final = make(`
-    uniform sampler2D tScene, tHalf, tGlow; ${DROPS} ${LOOKUP} ${SOFT}
-    uniform float uSplit, uExposure, uLens; ${OPTICS}
+    uniform sampler2D tScene, tHalf, tGlow; ${LOOKUP} ${SOFT}
+    varying vec2 vUv; uniform float uSplit, uExposure, uLens; ${OPTICS}
     vec3 S(vec2 uv){ return texture2D(tScene,uv).rgb; }
     void main(){
-      vec3 wet = lensRain(); vec2 at = vUv+wet.xy; vec2 e = vUv-.5; float r = dot(e,e); vec2 off = e*r*uSplit;
+      vec2 at = vUv, e = vUv-.5; float r = dot(e,e); vec2 off = e*r*uSplit;
       vec3 c = vec3(S(at-off).r,S(at).g,S(at+off).b);
       if(uLens > .5){
         float z = texture2D(tDepth,at).r, d = dist(z);
@@ -169,7 +155,6 @@ export function createPost(renderer) {
       }
       c *= corner(at,c);
       c = max(c,0.)+texture2D(tGlow,vUv).rgb*.42;
-      c *= 1.+wet.z;
       c *= uExposure*(1.-r*.75);
       c = clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14), 0., 1.);
       c = pow(c, vec3(1./2.2));
@@ -177,7 +162,7 @@ export function createPost(renderer) {
       gl_FragColor = vec4(c,1.);
     }`, {
     ...optics, tScene: { value: scene.texture }, tHalf: { value: half.texture }, tGlow: { value: null },
-    uSplit: { value: 0 }, uExposure: { value: 1 }, uLens: { value: 1 }, ...drops, ...book, ...corners,
+    uSplit: { value: 0 }, uExposure: { value: 1 }, uLens: { value: 1 }, ...book, ...corners,
   });
   // Edge smoothing along each edge's own direction (after FXAA), then film grain over the top
   const smooth = make(`
@@ -201,14 +186,14 @@ export function createPost(renderer) {
 
   // Grading and edge smoothing in one go, for when the lens is off: same sums, but one full-size picture less to write and read back
   const swift = make(`
-    uniform sampler2D tScene, tGlow; ${DROPS} ${LOOKUP} ${SOFT} uniform vec2 uTexel; uniform float uTime, uSplit, uExposure;
+    uniform sampler2D tScene, tGlow; ${LOOKUP} ${SOFT} varying vec2 vUv; uniform vec2 uTexel; uniform float uTime, uSplit, uExposure;
     vec3 glow; float gain, nookAt;
     vec3 film(vec3 c){ c = (max(c,0.)*nookAt+glow)*gain; return sqrt(clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.)); }
     vec3 S(vec2 uv){ return film(texture2D(tScene,uv).rgb); }
     float Y(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
     void main(){
-      vec3 wet = lensRain(); vec2 at = vUv+wet.xy; vec2 o = vUv-.5; float r = dot(o,o); vec2 off = o*r*uSplit;
-      glow = texture2D(tGlow,vUv).rgb*.42; gain = uExposure*(1.+wet.z)*(1.-r*.75);
+      vec2 at = vUv, o = vUv-.5; float r = dot(o,o); vec2 off = o*r*uSplit;
+      glow = texture2D(tGlow,vUv).rgb*.42; gain = uExposure*(1.-r*.75);
       vec3 mid = texture2D(tScene,at).rgb; nookAt = corner(at,mid); vec3 c = film(mid); float m = Y(c);
       float a = Y(S(at+vec2(-1.,-1.)*uTexel)), b = Y(S(at+vec2(1.,-1.)*uTexel)), d = Y(S(at+vec2(-1.,1.)*uTexel)), e = Y(S(at+uTexel));
       float lo = min(m,min(min(a,b),min(d,e))), hi = max(m,max(max(a,b),max(d,e)));
@@ -227,7 +212,7 @@ export function createPost(renderer) {
       gl_FragColor = vec4(c+n*.02,1.);
     }`, {
     tScene: { value: scene.texture }, tGlow: final.material.uniforms.tGlow, uTexel: smooth.material.uniforms.uTexel, uTime: smooth.material.uniforms.uTime,
-    uSplit: final.material.uniforms.uSplit, uExposure: final.material.uniforms.uExposure, ...drops, ...book, ...corners,
+    uSplit: final.material.uniforms.uSplit, uExposure: final.material.uniforms.uExposure, ...book, ...corners,
   });
 
   // Shafts of light: walk from each point toward the source, counting how much open sky lies on the way. The towers cut the gaps
@@ -242,7 +227,7 @@ export function createPost(renderer) {
       }
       float away = length((vUv-uAt)*vec2(uWide,1.)), own = step(.99999,texture2D(tDepth,vUv).r);
       gl_FragColor = vec4(uInk*sum*.34*exp(-away*.7)*(1.-.7*own),1.);
-    }`, { tDepth: optics.tDepth, uAt: { value: new THREE.Vector2() }, uInk: { value: new THREE.Vector3() }, uWide: drops.uWide });
+    }`, { tDepth: optics.tDepth, uAt: { value: new THREE.Vector2() }, uInk: { value: new THREE.Vector3() }, uWide: shape });
   rays.material.blending = THREE.CustomBlending;
   rays.material.blendSrc = rays.material.blendDst = THREE.OneFactor;
   rays.material.transparent = true;
@@ -260,9 +245,8 @@ export function createPost(renderer) {
     target: scene, grade: F, grain: E.uTime,
     set film(name) { book.tLut.value = lut(name); },
     set easy(on) { wide = on ? 4 : GLOW.length; corners.uSoft.value = !on && fine ? 1 : 0; simple = on; }, // the widest, faintest halos go
-    // sheen: rain on the lens. source: { dir, ink } of what throws the shafts of light
-    air(cam, time, sheen, source) {
-      drops.uClock.value = time; drops.uDrops.value = sheen;
+    // source: { dir, ink } of what throws the shafts of light
+    air(cam, time, source) {
       Y.uInk.value.set(0, 0, 0);
       if (!source || source.ink.lengthSq() < 1e-5) return;
       beam.copy(source.dir).applyQuaternion(cam.quaternion.clone().invert());
@@ -287,7 +271,7 @@ export function createPost(renderer) {
       down.forEach((rt, i) => by(rt, 4 << i));
       up.forEach((rt, i) => by(rt, 4 << i));
       L.uTexel.value.set(1 / w, 1 / h); E.uTexel.value.set(1 / w, 1 / h);
-      L.uAspect.value = drops.uWide.value = w / h;
+      L.uAspect.value = shape.value = w / h;
       L.uTaps.value = taps;
       F.uLens.value = taps ? 1 : 0;
     },
