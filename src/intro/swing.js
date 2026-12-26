@@ -69,9 +69,22 @@ export function solveSwing(walls, endZ) {
     t += dt;
   }
   const length = t;
+  // Where scrolling almost stops time: the top of the first free flight, half way through his somersault
+  const slow = (at) => ramp(at, 4.68, 4.92) * (1 - ramp(at, 5.24, 5.5));
+  const spent = [0];
+  for (let i = 1; i < frames.length; i++) spent.push(spent[i - 1] + (1 + 3.6 * slow(i / HZ)) / HZ);
+  const whole = spent.at(-1);
   const out = { p: new THREE.Vector3(), v: new THREE.Vector3(), eye: new THREE.Vector3(), aim: new THREE.Vector3() };
   return {
-    length, lines, frames,
+    length, lines, frames, slow,
+    // The second of flight at a point of the scroll, 0 to 1, and the other way round
+    when(s) {
+      const want = clamp(s) * whole;
+      let lo = 0, hi = spent.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (spent[m] <= want) lo = m; else hi = m; }
+      return (lo + (want - spent[lo]) / (spent[hi] - spent[lo])) / HZ;
+    },
+    scrollAt: (at) => spent[Math.min(spent.length - 1, Math.round(at * HZ))] / whole,
     at(time) {
       const f = clamp(time * HZ, 0, frames.length - 1.001), i = Math.floor(f), k = f - i, a = frames[i], b = frames[i + 1];
       for (const key of ['p', 'v', 'eye', 'aim']) out[key].lerpVectors(a[key], b[key], k);

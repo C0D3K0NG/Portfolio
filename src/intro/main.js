@@ -247,6 +247,7 @@ async function start() {
   new ResizeObserver(measure).observe($('main'));
 
   /* ---------- One clock drives every shot ---------- */
+  let hanging = false;
   let frozen = false, t = 0, time = 0, playing = false, last = 0, scroll = 0, finished = false;
   const cues = [
     [3.9, 'thunder'], [4.5, 'wind'], [8.5, 'rush'],
@@ -441,10 +442,10 @@ async function start() {
     }
     if (finished) {
       const target = clamp(scrollY / (innerHeight * 3.4));
-      const from = scroll * city.flight.length;
+      const from = city.flight.when(scroll);
       scroll = reduced ? 0 : scroll + (target - scroll) * (1 - Math.exp(-dt * FOLLOW));
       // Swinging forward past the moment a line leaves his wrist, while he can be seen
-      const now = scroll * city.flight.length;
+      const now = city.flight.when(scroll);
       if (now > from && scrollY < innerHeight * 4.3) {
         const i = city.flight.lines.findLastIndex((l) => l.fired > from && l.fired <= now);
         if (i >= 0) audio.shot(-city.flight.lines[i].side); // the camera looks down the avenue, so sides are mirrored
@@ -469,6 +470,8 @@ async function start() {
         scroll = 1;
       } else end = null;
       hearCity();
+      const hung = !craft && !end && city.slow > 0.5;
+      if (hung !== hanging) audio.hush((hanging = hung)); // the sound sinks with the picture, and snaps back with it
       if (!here && !end && scrollY > (reduced ? 1.2 : 4.6) * innerHeight) return; // stage is fully covered
     }
     overlays();

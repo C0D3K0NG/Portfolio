@@ -99,6 +99,7 @@ export function createSigns(walls, flight, u, haze) {
         float on = smoothstep(88.,66.,ahead), stutter = step(.35,fract(sin(floor(ahead*.7)*12.9+slot)*437.5));
         vK = vec3(slot, on*mix(stutter,1.,smoothstep(.55,.95,on)), smoothstep(110.,92.,ahead)); // nothing to see behind the title
         gl_Position = projectionMatrix*viewMatrix*w;
+        if(ahead < -.5) gl_Position = vec4(2.,2.,2.,1.); // looking back at him, no blank backs of signs already passed
       }`,
     fragmentShader: `
       varying vec2 vU; varying vec3 vN, vW; flat varying vec3 vK; uniform float uTime, uFlash; uniform sampler2D uSigns;

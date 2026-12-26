@@ -16,7 +16,7 @@ export function createRain(low, uFlash) {
   };
   const U = {
     uCam: { value: new THREE.Vector3() }, uShift: { value: new THREE.Vector3() }, uRel: { value: new THREE.Vector3(0, -9, 0) },
-    uTime: { value: 0 }, uSlow: { value: 0 }, uPix: { value: 0.0015 }, uFlash,
+    uTime: { value: 0 }, uSlow: { value: 0 }, uBead: { value: 1 }, uPix: { value: 0.0015 }, uFlash,
   };
   U.uSnow = { value: 0 };
   const make = (geo, vertexShader, fragmentShader, extra) => {
@@ -30,7 +30,7 @@ export function createRain(low, uFlash) {
   const DROPS = low ? 1700 : 6500;
   const drops = make(
     quad([['seed', 4]], DROPS),
-    `attribute vec4 seed; uniform vec3 uCam, uShift, uRel; uniform float uSlow, uPix, uSnow, uTime; varying vec2 vQ; varying float vA, vWarm, vDrop;
+    `attribute vec4 seed; uniform vec3 uCam, uShift, uRel; uniform float uSlow, uBead, uPix, uSnow, uTime; varying vec2 vQ; varying float vA, vWarm, vDrop;
     void main(){
       float size = .55+seed.w*seed.w*.9;
       vec3 c = mod(seed.xyz*${BOX}.+uShift*(.86+.28*seed.w)-uCam, ${BOX}.)-${BOX / 2}.+uCam;
@@ -42,8 +42,8 @@ export function createRain(low, uFlash) {
       float real = .0011*size, w = max(real, uPix*dist*.62);
       vec3 side = normalize(cross(dir, c-cameraPosition)+vec3(1e-5));
       // In slow motion the streak shrinks into a hanging, trembling drop
-      len = mix(len, .0085*size*(1.+.25*sin(seed.x*60.+uSlow*3.)), step(.5,uSlow));
-      w = mix(w, max(.0036*size, uPix*dist*.6), step(.5,uSlow));
+      len = mix(len, .0085*uBead*size*(1.+.25*sin(seed.x*60.+uSlow*3.)), step(.5,uSlow));
+      w = mix(w, max(.0036*uBead*size, uPix*dist*.6), step(.5,uSlow));
       if(uSnow > .5){
         c += vec3(sin(uTime*.9+seed.x*40.),0.,cos(uTime*.7+seed.y*40.))*.35;
         real = .017*size; w = max(real, uPix*dist*1.1); len = max(w*2., speed*.011);
@@ -51,7 +51,7 @@ export function createRain(low, uFlash) {
       vec3 p = c+side*position.x*w-dir*(position.y-.5)*len;
       vQ = vec2(position.x, position.y); vDrop = step(.5,uSlow);
       vA = min(1.,real*2.4/w)*smoothstep(${BOX / 2}.,${BOX / 2 - 5}.,dist)*smoothstep(.25,.9,dist);
-      vA = mix(vA, min(1.,.0036*size/w)*smoothstep(9.,4.,dist)*smoothstep(.2,.6,dist), vDrop);
+      vA = mix(vA, min(1.,.0036*uBead*size/w)*smoothstep(4.+5.*uBead,4.,dist)*smoothstep(.2,.6,dist), vDrop);
       if(uSnow > .5) vA = min(1.,real*1.6/w)*smoothstep(13.,8.,dist)*smoothstep(.5,1.6,dist);
       vWarm = exp(-max(p.y,0.)/34.);
       gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
@@ -145,7 +145,8 @@ export function createRain(low, uFlash) {
       if (k === 'snow') FALL.set(0.9, -1.7, -0.5); else FALL.set(1.5, -9.2, -0.7);
     },
     // time runs slower during slow motion; clock is real seconds
-    update(camera, time, clock, slow, roof) {
+    update(camera, time, clock, slow, roof, bead = 1) {
+      U.uBead.value = bead; // how big the hanging drops are
       const dt = last === null ? 0 : clock - last;
       last = clock;
       U.uTime.value = time;

@@ -376,7 +376,9 @@ const BUMP = `
   }`;
 const RIM = `
   float fres = pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);
-  outgoingLight += uRim*fres*(.35+.65*smoothstep(-.4,.7,normal.y));`;
+  outgoingLight += uRim*fres*(.35+.65*smoothstep(-.4,.7,normal.y));
+  // The nearest neon drawn along the side of him that faces it, so black cloth never sinks into a dark street
+  outgoingLight += uHalo*pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.2)*smoothstep(-.1,.8,dot(normal,uHaloDir));`;
 // A soft sheen on every rounded shape, from the open sky on one side and the street on the other, so muscle reads on black cloth
 const FORM = `
   float turned = 1.-saturate(dot(normal,normalize(vViewPosition)));
@@ -400,7 +402,7 @@ function suitMaterial(u, light) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         flat varying float vReg; varying vec3 vR; varying vec2 vT; varying mat3 vB;
-        uniform sampler2D tN, tAO; uniform float uGlow, uCivil, uRain, uTime; uniform vec3 uRim; ${DYE} ${NOISE} ${BUMP}
+        uniform sampler2D tN, tAO; uniform float uGlow, uCivil, uRain, uTime; uniform vec3 uRim, uHalo, uHaloDir; ${DYE} ${NOISE} ${BUMP}
         float groove(float d){ return -smoothstep(.0035,.0,abs(d)); }
         float stitch(float d, float along){ return smoothstep(.0016,.0006,abs(abs(d)-.006))*step(.35,fract(along*110.)); }`)
       .replace('#include <color_fragment>', `
@@ -491,7 +493,7 @@ function clothMaterial(u, kind, count = 1) {
     Object.assign(s.uniforms, dye, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = uv;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vT; uniform vec3 uRim; uniform float uRain, uTime; ${DYE} ${NOISE} ${BUMP}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vT; uniform vec3 uRim, uHalo, uHaloDir; uniform float uRain, uTime; ${DYE} ${NOISE} ${BUMP}`)
       .replace('#include <color_fragment>', `
         const vec2 S = vec2(${size});
         ${kind === 'ribbon'
@@ -662,7 +664,7 @@ const TWIST = new THREE.Vector3(0, 1, 0), TILT = new THREE.Vector3(0, 0, 1);
 const CALM = { x: 0, y: 0, z: 0 }, DOWN = { x: 0, y: -9.81, z: 0 };
 export function createHero({ masked = true, shadows = false, low = false } = {}) {
   const group = new THREE.Group();
-  const u = { uGlow: { value: masked ? 2.4 : 0 }, uRim: { value: new THREE.Color('#3b5a60') }, uCivil: { value: masked ? 0 : 1 }, uRain: { value: 0 }, uTime: { value: 0 } };
+  const u = { uGlow: { value: masked ? 2.4 : 0 }, uRim: { value: new THREE.Color('#3b5a60') }, uHalo: { value: new THREE.Vector3() }, uHaloDir: { value: new THREE.Vector3(0, 1, 0) }, uCivil: { value: masked ? 0 : 1 }, uRain: { value: 0 }, uTime: { value: 0 } };
   const mesh = new THREE.SkinnedMesh(body, twin(suitMaterial(u), suitMaterial(u, true)));
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = shadows;
@@ -721,6 +723,8 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
     },
     setGlow: (v) => (u.uGlow.value = v),
     setRain: (v) => (u.uRain.value = v),
+    // ink: the light's colour. dir: where it comes from, as the camera sees it
+    setHalo(ink, dir) { u.uHalo.value.copy(ink); u.uHaloDir.value.copy(dir); },
     setRim: (hex, k) => u.uRim.value.set(hex).multiplyScalar(k),
     // wind and gravity are in the hero's own space; time drives the cloth
     update(from, to, k, { wind = CALM, gravity = DOWN, time = 0, firm = 0 } = {}) {

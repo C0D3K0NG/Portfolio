@@ -743,8 +743,9 @@ export function createCity(low, env) {
       u.uNeonInk.value[i].copy(inkOf[v.s.i % inkOf.length]);
     });
   }
+  const halo = new THREE.Vector3(), haloDir = new THREE.Vector3();
   const hands = [0, 1, 2].map(() => new THREE.Vector3());
-  let onLedge = false, struck = 0, called = -9, calls = 0, clock = 0;
+  let onLedge = false, struck = 0, called = -9, calls = 0, clock = 0, held = 0;
 
   function lightHero() {
     key.target.position.copy(pos);
@@ -763,6 +764,18 @@ export function createCity(low, env) {
       warm.position.lerp(a.set(n.x, n.y, n.z), Math.min(1, k * 1.4));
     }
     for (const l of [key, warm, edge]) l.target.updateMatrixWorld();
+    // An edge of light all the way along the street: the sky's own colour, taken over by whichever sign is closest
+    camera.lookAt(look);
+    halo.set(edge.color.r, edge.color.g, edge.color.b).multiplyScalar(onLedge ? 0 : camera.aspect < 1 ? 0.62 : 0.42);
+    haloDir.set(-0.55, 0.75, 0.35);
+    if (!onLedge) for (const s of signs.visible ? signs.userData.spots : []) {
+      const near = 1 - ramp(Math.hypot(s.x - pos.x, s.y - pos.y, s.z - pos.z), 14, 46);
+      if (!near) continue;
+      halo.lerp(c.copy(inkOf[s.i % inkOf.length]).multiplyScalar(1.35), near);
+      haloDir.lerp(a.set(s.x - pos.x, s.y - pos.y, s.z - pos.z).normalize().transformDirection(camera.matrixWorldInverse), near);
+    }
+    haloDir.z = Math.min(haloDir.z, 0.05); // from the side or behind: from the front it would wash his suit out
+    hero.setHalo(halo, haloDir.normalize());
   }
 
   const web = createWeb(low);
@@ -845,10 +858,15 @@ export function createCity(low, env) {
     burst.visible = true;
   }
 
+  // Three times on the way the camera leaves his back. First to his side, where time hangs still in the middle of a somersault,
+  // then twice right round to meet his eyes: he lets go, flies free and fires the next web past the lens.
+  // Seconds of flight: starts round, is there, starts back, is behind him again. Then how far round, how close, and how high to look
+  const MEET = [[4.5, 4.96, 5.2, 5.72, 0.95, 3.3, 0], [7.1, 8.35, 9.65, 10.65, 2.72, 3.5, 0.42], [20.3, 21.5, 22.4, 23.4, -2.72, 3.5, 0.42]];
+
   // Third person flight: body, line and camera all read from the solved motion
   // live: the same picture, steered by the visitor in the endless swing
   function ride(s, time, live) {
-    const f = live ?? flight.at(s * flight.length), { p, v, line } = f, now = f.time;
+    const f = live ?? flight.at(flight.when(s)), { p, v, line } = f, now = f.time;
     pos.copy(p);
     hero.group.position.copy(p);
     fwd.copy(v).setY(0).normalize();
@@ -904,7 +922,7 @@ export function createCity(low, env) {
     lean.copy(hero.group.quaternion).invert();
     wind.copy(v).multiplyScalar(-0.42).add(a.set(1, 0, 0)).clampLength(0, 11).applyQuaternion(lean);
     pull.set(0, -9.81, 0).applyQuaternion(lean).multiplyScalar(on ? Math.min(f.load, 2.2) : 0.5);
-    hero.update(P1, P1, 0, { wind, gravity: pull, time });
+    hero.update(P1, P1, 0, { wind, gravity: pull, time: time - held });
     wings.update(spreadOut, hero.joints, time);
     shield.mesh.position.copy(p).add(a.set(0, 0.2, 0).applyQuaternion(hero.group.quaternion));
     shield.update(live?.shield ? 1 : 0, gone);
@@ -964,9 +982,18 @@ export function createCity(low, env) {
       camera.position.lerp(a.set(p.x * 0.975, f.eye.y + 1.1, f.eye.z - 3.3), slim);
       look.lerp(a.set(p.x * 0.95, p.y + v.y * 0.05 - 0.3, p.z + 12), slim);
     }
+    let facing = 0;
+    if (!live) for (const [from, there, back, home, round, close, lift] of MEET) {
+      const k = ramp(now, from, there) * (1 - ramp(now, back, home));
+      if (!k) continue;
+      facing = k;
+      const o = a.subVectors(camera.position, p), far = Math.hypot(o.x, o.z), angle = Math.atan2(o.x, o.z) + round * k * (round < 1 && camera.aspect < 1 ? 0.2 : 1), R = far + (close - far) * k;
+      camera.position.set(p.x + Math.sin(angle) * R, p.y + o.y + (0.3 - o.y) * k, p.z + Math.cos(angle) * R);
+      look.lerp(b.set(p.x, p.y + lift, p.z), Math.min(1, k * (camera.aspect < 1 ? 6 : 3)));
+    }
     camera.position.y += Math.sin(time * 0.6) * 0.3 * (1 - join);
     if (live) camera.fov = 60 + (live.calm ? 0 : clamp((v.length() - 22) / 22) * 9 + 5 * aloft) + (camera.aspect < 1 ? 12 : 0);
-    else camera.fov = 52 + join * (2 + clamp((v.length() - 16) / 16) * 11) + (camera.aspect < 1 ? 10 * join : 0);
+    else camera.fov = 52 + join * (2 + clamp((v.length() - 16) / 16) * 11) + (camera.aspect < 1 ? 10 * join : 0) - 14 * facing;
     if (!live?.calm) { camera.fov += 1.8 * tug * join; camera.position.y -= 0.05 * tug * join; }
     if (shot >= 0 && shot < 0.45) { camera.lookAt(look); spray(spot, shot, size); }
     key.position.set(pos.x - 4, pos.y + 6, pos.z - 5);
@@ -1020,11 +1047,15 @@ export function createCity(low, env) {
       const under = game ? runway.plan : plan; // the pavement follows whichever buildings are showing
       u.uPlan.value = under.map;
       u.uGrid.value = under.grid;
-      const strike = storm(show ? 99 : t, time);
+      const strike = storm(show ? 99 : t, time), free = t >= 11.75 && !posed && !game && !craft;
+      // Time hangs: rain stands in the air, his cloak floats, and a bolt of lightning stays where it struck
+      this.slow = free ? flight.slow(flight.when(scroll)) : 0;
+      held += clamp(time - clock, 0, 0.1) * 0.97 * this.slow;
       if ((t >= 11.75 || show) && clouds !== 'storm') strike.id = strike.power = 0;
       clock = time;
       if (time - called < 1.6 && t >= 11.75) Object.assign(strike, { id: 3000 + calls, power: strikeAt(time - called, 3000 + calls), near: 1 });
-      const flash = strike.power * (strike.id === 104 ? 0.55 : 1);
+      if (this.slow > 0.02 && clouds === 'storm') Object.assign(strike, { id: 3504, power: 0.95 * this.slow, near: 1 });
+      const flash = strike.power * (strike.id === 104 ? 0.55 : strike.id === 3504 ? 0.4 : 1);
       u.uTime.value = time;
       u.uFlash.value = flash;
       u.uSeat.value = t < 8.42 ? -1.75 : t < 9.3 ? -2.6 : 0; // the supercell stands where each shot can see it, and at the end of the avenue from then on
@@ -1054,7 +1085,7 @@ export function createCity(low, env) {
 
       neons(signs.visible, time);
       const fall = integrate(FALL, t);
-      const slowTime = riding || posed ? time : paced(RAIN, Math.max(t, 0));
+      const slowTime = riding || posed ? time - held : paced(RAIN, Math.max(t, 0));
 
       if (show) rooftop(show, time);
       else if (end) this.subject = landing(end, time);
@@ -1188,9 +1219,9 @@ export function createCity(low, env) {
       camera.updateProjectionMatrix();
       hero.fit(camera, camera.position.distanceTo(hero.group.position));
       finds.update(camera, time, riding && !game && !craft, scroll, !!craft && web.stops > 0, hero.group.position);
-      rain.update(camera, slowTime, time, t > 10.02 && t < 11.42, t < 9.4 || !!posed);
+      rain.update(camera, slowTime, time, (t > 10.02 && t < 11.42) || this.slow > 0.5, t < 9.4 || !!posed, this.slow > 0.5 ? 2.6 : 1);
       bolts.update(camera, strike);
-      chain.update(time, riding && !craft ? strike : { id: 0 }, camera.position, game ? faceAt : wallAt);
+      chain.update(time - held, riding && !craft ? strike : { id: 0 }, camera.position, game ? faceAt : wallAt);
       u.uBolt.value.copy(bolts.dir);
       if (strike.id && strike.id !== struck) this.onStrike?.(strike.near);
       struck = strike.id;
