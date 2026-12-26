@@ -158,7 +158,7 @@ export function createRunway(low, u, cityMat, haze, streetPlan) {
   group.visible = false;
   things.count = stars.count = 0;
   return {
-    group, plan: streetPlan(boxes, ROW, ROWS, 0),
+    group, plan: streetPlan(boxes, ROW, ROWS, 0), block: blocks[0], length: LENGTH,
     update(run, time) {
       const first = Math.floor((run.b.z - 70) / LENGTH);
       blocks.forEach((m, i) => { m.position.z = (first + i) * LENGTH; m.updateMatrixWorld(); });

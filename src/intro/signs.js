@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { content } from '../content.js';
 
 const SIZE = 10.5, COLS = 4, CELL = 512;
+export const SIGN_LIGHT = [[1, 0.5, 0.12], [0.2, 0.36, 1], [0.85, 0.11, 0.13]]; // the same three as light on a wall
 const INK = [['#ffb347', '#fff3dc'], ['#6f9bff', '#eaf1ff'], ['#ff5a62', '#ffe9ea']]; // gold, blue, red
 
 function atlas(signs) {

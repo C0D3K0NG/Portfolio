@@ -18,9 +18,9 @@ export const DYE = 'uniform vec3 uSuit, uMetalA, uMetalB, uA, uB; uniform float 
 
 // Night air and sky. Night holds the film's own values.
 export const AIR = {
-  night: { hazeA: [0.105, 0.07, 0.048], hazeB: [0.034, 0.058, 0.072], hazeC: [0.009, 0.018, 0.029], low: [0.036, 0.06, 0.074], high: [0.007, 0.014, 0.024], cloudA: [0.075, 0.05, 0.036], cloudB: [0.02, 0.035, 0.045], bounce: [0.016, 0.034, 0.042], ambient: '#2f5058', key: '#cfe0e6', edge: '#a9e2f2' },
-  dusk: { hazeA: [0.2, 0.085, 0.05], hazeB: [0.135, 0.06, 0.075], hazeC: [0.045, 0.026, 0.065], low: [0.36, 0.115, 0.06], high: [0.026, 0.02, 0.07], cloudA: [0.42, 0.12, 0.075], cloudB: [0.075, 0.035, 0.085], bounce: [0.05, 0.03, 0.048], ambient: '#7a4a5c', key: '#ffd0b0', edge: '#ffb08a' },
-  dawn: { hazeA: [0.15, 0.115, 0.09], hazeB: [0.115, 0.12, 0.145], hazeC: [0.055, 0.08, 0.13], low: [0.33, 0.235, 0.2], high: [0.045, 0.08, 0.16], cloudA: [0.33, 0.22, 0.2], cloudB: [0.11, 0.13, 0.18], bounce: [0.05, 0.062, 0.08], ambient: '#6b8298', key: '#fff0dc', edge: '#ffe6cc' },
+  night: { hazeA: [0.105, 0.07, 0.048], hazeB: [0.034, 0.058, 0.072], hazeC: [0.009, 0.018, 0.029], low: [0.036, 0.06, 0.074], high: [0.007, 0.014, 0.024], cloudA: [0.075, 0.05, 0.036], cloudB: [0.02, 0.035, 0.045], bounce: [0.016, 0.034, 0.042], ambient: '#2f5058', sun: [0.07, 0.115, 0.135], key: '#cfe0e6', edge: '#a9e2f2' },
+  dusk: { hazeA: [0.2, 0.085, 0.05], hazeB: [0.135, 0.06, 0.075], hazeC: [0.045, 0.026, 0.065], low: [0.36, 0.115, 0.06], high: [0.026, 0.02, 0.07], cloudA: [0.42, 0.12, 0.075], cloudB: [0.075, 0.035, 0.085], bounce: [0.05, 0.03, 0.048], ambient: '#7a4a5c', sun: [0.46, 0.17, 0.1], key: '#ffd0b0', edge: '#ffb08a' },
+  dawn: { hazeA: [0.15, 0.115, 0.09], hazeB: [0.115, 0.12, 0.145], hazeC: [0.055, 0.08, 0.13], low: [0.33, 0.235, 0.2], high: [0.045, 0.08, 0.16], cloudA: [0.33, 0.22, 0.2], cloudB: [0.11, 0.13, 0.18], bounce: [0.05, 0.062, 0.08], ambient: '#6b8298', sun: [0.4, 0.31, 0.23], key: '#fff0dc', edge: '#ffe6cc' },
 };
 
 const colour = new THREE.Color();

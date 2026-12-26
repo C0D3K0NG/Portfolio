@@ -1,6 +1,7 @@
 // Traffic with real height. The road draws each car's shadow and the light it throws; this puts the car itself on top.
 // Both ask CAR where the traffic is, so they always agree. Everything moves in the shader: no work per car for the processor.
 import * as THREE from 'three';
+import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const CAR = `
   float carH(float p){ return fract(sin(p*91.7)*43758.5453); }
@@ -21,7 +22,7 @@ export const CAR = `
   }`;
 
 // One car, nose toward +z. part: 0 paint, 1 glass, 2 black, 3 headlamp, 4 tail lamp, 5 taxi sign
-function shape() {
+function plainShape() {
   const pos = [], part = [];
   const quad = (p, a, b, c, d) => { for (const v of [a, b, c, a, c, d]) pos.push(...v), part.push(p); };
   // Slices from tail to nose: how far along, half width, height of the bonnet line, and of the cabin with its half width
@@ -57,13 +58,55 @@ function shape() {
   return g;
 }
 
+// The same car up close: rounded shoulders, a curved roof, arched wheels
+function fineShape() {
+  const pos = [], part = [];
+  const tri = (p, ...v) => { for (const q of v) pos.push(...q), part.push(p); };
+  // Skins a row of half outlines (sill up to the middle line), and their mirror image. kind(i, j) names each patch
+  const skin = (rows, kind) => {
+    for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < rows[i].length - 1; j++) for (const s of [1, -1]) {
+      const m = ([x, y, z]) => [x * s, y, z], a = m(rows[i][j]), b = m(rows[i + 1][j]), c = m(rows[i + 1][j + 1]), d = m(rows[i][j + 1]), p = kind(i, j);
+      if (s > 0) tri(p, a, c, b, a, d, c); else tri(p, a, b, c, a, c, d);
+    }
+  };
+  const smooth = (list, z) => { let i = 1; while (i < list.length - 1 && list[i][0] < z) i++; const [a, b] = [list[i - 1], list[i]], k = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0]))), e = k * k * (3 - 2 * k); return a.map((v, n) => v + (b[n] - v) * (n ? e : k)); };
+  const line = [[-2.24, 0.7, 0.76], [-2.0, 0.89, 0.93], [-1.3, 0.92, 0.96], [0.9, 0.92, 0.93], [1.9, 0.87, 0.77], [2.24, 0.68, 0.6]], body = [];
+  for (const z of [-2.24, -2.18, -2.02, -1.75, -1.35, -0.95, 0, 0.95, 1.35, 1.75, 2.0, 2.16, 2.24]) {
+    const [, w, h] = smooth(line, z), wheel = Math.max(0, 1 - ((Math.abs(z) - 1.35) / 0.42) ** 2), sill = 0.26 + 0.36 * Math.sqrt(wheel);
+    body.push([[w * 0.93, sill, z], [w, Math.max(sill + 0.02, 0.5), z], [w * 0.995, h - 0.2, z], [w * 0.96, h - 0.08, z], [w * 0.86, h - 0.015, z], [w * 0.45, h + 0.015, z], [0, h + 0.02, z]]);
+  }
+  for (const end of [body[0], body[body.length - 1]]) { const z = end[0][2], c = [0, 0.4, z], s = Math.sign(z); for (let j = 0; j < end.length - 1; j++) for (const k of [1, -1]) { const a = [end[j][0] * k, end[j][1], z], b = [end[j + 1][0] * k, end[j + 1][1], z]; if (s * k > 0) tri(0, c, a, b); else tri(0, c, b, a); } }
+  skin(body, () => 0);
+  // Cabin: glass below, paint from the edge of the roof inward
+  const cab = [[-1.78, 0.8, 0.9, 0], [-1.5, 0.79, 1.12, 0], [-1.12, 0.77, 1.35, 0.6], [-0.6, 0.76, 1.44, 1], [-0.1, 0.76, 1.45, 1], [0.32, 0.77, 1.38, 0.8], [0.72, 0.79, 1.14, 0], [1.08, 0.8, 0.9, 0]].map(([z, w, h]) => {
+    const r = w - 0.17 * ((h - 0.9) / 0.55);
+    return [[w, 0.88, z], [(w + r) / 2 + 0.02, 0.89 + (h - 0.9) * 0.5, z], [r, 0.9 + (h - 0.9) * 0.9, z], [r * 0.86, h, z], [r * 0.4, h + 0.02, z], [0, h + 0.025, z]];
+  });
+  skin(cab, (i, j) => (i > 1 && i < 5 && j > 1 ? 0 : 1));
+  const solid = (p, g) => { const a = g.toNonIndexed().attributes.position.array; for (let i = 0; i < a.length; i++) pos.push(a[i]); for (let i = 0; i < a.length / 3; i++) part.push(p); };
+  const box = (p, x, y, z, w, h, d) => solid(p, new THREE.BoxGeometry(w, h, d).translate(x, y, z));
+  for (const x of [-0.79, 0.79]) for (const z of [-1.35, 1.35]) solid(2, new THREE.CylinderGeometry(0.33, 0.33, 0.24, 14).rotateZ(Math.PI / 2).translate(x, 0.33, z));
+  box(2, 0, 0.36, 0, 1.5, 0.16, 4.1);
+  for (const x of [-0.93, 0.93]) box(0, x, 0.98, 0.72, 0.16, 0.12, 0.1);
+  for (const x of [-0.56, 0.56]) { box(3, x, 0.55, 2.19, 0.3, 0.13, 0.14); box(4, x, 0.7, -2.2, 0.36, 0.13, 0.1); }
+  box(5, 0, 1.56, -0.3, 0.62, 0.2, 0.24);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('part', new THREE.Float32BufferAttribute(part, 1));
+  return mergeVertices(toCreasedNormals(g, 0.75), 1e-3);
+}
+
 export function createCars(low, u, haze) {
-  const LANES = [-4, -3, -2, -1, 0, 1, 2, 3], DEEP = low ? 13 : 20, BEHIND = 4, slot = [];
+  const LANES = [-4, -3, -2, -1, 0, 1, 2, 3], DEEP = low ? 13 : 20, BEHIND = 4, NEAR = low ? 0 : 10, slot = [];
   // Nearest first, so what is hidden behind costs nothing
   for (let i = 0; i < DEEP; i++) for (const l of LANES) slot.push(l, i - BEHIND);
-  const geo = new THREE.InstancedBufferGeometry().copy(shape());
-  geo.instanceCount = slot.length / 2;
-  geo.setAttribute('slot', new THREE.InstancedBufferAttribute(new Float32Array(slot), 2));
+  const crowd = (shape, from) => {
+    const geo = new THREE.InstancedBufferGeometry().copy(shape), part = slot.slice(from * LANES.length * 2);
+    geo.instanceCount = part.length / 2;
+    geo.setAttribute('slot', new THREE.InstancedBufferAttribute(new Float32Array(part), 2));
+    return geo;
+  };
+  const plain = plainShape(), every = crowd(plain, 0), far = NEAR ? crowd(plain, NEAR) : every;
   const make = (defines) => new THREE.ShaderMaterial({
     uniforms: u, defines,
     vertexShader: `
@@ -103,7 +146,9 @@ export function createCars(low, u, haze) {
         #include <colorspace_fragment>
       }`,
   });
-  const mesh = new THREE.Mesh(geo, make({}));
+  const mesh = new THREE.Mesh(far, make({})), near = NEAR ? new THREE.Mesh(crowd(fineShape(), 0), mesh.material) : null;
   mesh.frustumCulled = false;
-  return { mesh, light: make({ LIGHT: 1 }) };
+  if (near) { near.geometry.instanceCount = NEAR * LANES.length; near.frustumCulled = false; mesh.add(near); }
+  // Smooth mode: the plain shape does for all of them
+  return { mesh, light: make({ LIGHT: 1 }), thin(on) { if (near) { near.visible = !on; mesh.geometry = on ? every : far; } } };
 }

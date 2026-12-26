@@ -9,11 +9,15 @@ import { createWeb, createWebShot } from './web.js';
 import { CAR, createCars } from './cars.js';
 import { topOff, capMeshes, mark } from './roofs.js';
 import { createRunway } from './runway.js';
-import { createSigns } from './signs.js';
+import { createSigns, SIGN_LIGHT } from './signs.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
 import { paced } from './pace.js';
 import { AIR } from './look.js';
 import { easy, twin } from './easy.js';
+import { LIT, lightUniforms, createShade } from './light.js';
+import { createLamps, createFittings, createSteam } from './street.js';
+import { createPeople } from './people.js';
+import { createMirror } from './mirror.js';
 
 const TOP = 120;
 const LEAP = 8.5; // his feet leave the ledge
@@ -60,6 +64,8 @@ export function createCity(low, env) {
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 900);
   const u = { uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector3(0, 0.3, 1) }, uClear: { value: 0 } };
   for (const k of ['HazeA', 'HazeB', 'HazeC', 'Low', 'High', 'CloudA', 'CloudB', 'Bounce']) u['u' + k] = { value: new THREE.Vector3().fromArray(AIR.night[k[0].toLowerCase() + k.slice(1)]) };
+
+  lightUniforms(u);
 
   // Sky
   const sky = new THREE.Mesh(
@@ -150,9 +156,10 @@ export function createCity(low, env) {
         gl_Position = projectionMatrix*viewMatrix*w;
       }`,
     fragmentShader: `
-      varying vec3 vL, vN, vW; flat varying float vS; uniform float uTime, uFlash; uniform vec3 uBolt, uBounce;
+      varying vec3 vL, vN, vW; flat varying float vS; uniform float uTime, uFlash; uniform vec3 uBounce;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       ${FOG}
+      ${LIT}
       ${SHOP}
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
@@ -161,7 +168,11 @@ export function createCity(low, env) {
         float street = exp(-max(vW.y,0.)/26.);
         // Teal sky light from above, warm bounce from the street below
         vec3 light = uBounce*(.55+.45*vN.y+.3*vN.x) + vec3(.13,.055,.02)*street;
-        light += uFlash*(vec3(.035,.045,.06)+vec3(.3,.37,.48)*max(0.,dot(vN,uBolt)+.12));
+        // Moonlight over the roofs, and lightning, both stopped by whatever stands in the way
+        float sun = sunAt(vW,vN);
+        vec3 neon = neonOn(vW,vN);
+        light += uSunInk*max(dot(vN,uSunDir),0.)*sun+neon;
+        light += uFlash*(vec3(.035,.045,.06)+vec3(.42,.52,.68)*max(0.,dot(vN,uStrikeDir)*.8+.2)*strikeOn(vW,vN));
         vec2 p = abs(vN.y)>.5 ? vL.xz : vec2(abs(vN.x)>.5 ? vL.z : vL.x, vL.y);
         float px = length(fwidth(p));
         float close = 1.-smoothstep(.05,.4,px);
@@ -180,6 +191,14 @@ export function createCity(low, env) {
         }
         if(deco) tint *= vec3(1.3,1.18,1.);
         vec3 c = light*stain*tint;
+        // Stone and brick are rough, but rain runs down them in smoother streaks
+        float rough = vS<0. ? .62 : brick ? .78 : deco ? .5 : .56;
+        #ifndef LIGHT
+        if(sun*close > 0.){
+          rough -= uWet*.24*smoothstep(.5,.8,n(vec2(p.x*1.3+vS*9.,p.y*.05)));
+          c += uSunInk*sun*shine(vN,V,uSunDir,rough)*.5*close;
+        }
+        #endif
         if(vS<-2.5) c = vec3(2.6,.16,.08)*(.25+.75*smoothstep(.2,.9,sin(uTime*2.2+vW.x*.31+vW.z*.17)));
         else if(vS<-1.5) c += vec3(.62,.33,.12)*(.16+.6*exp(-vL.y*.3))*(1.-.85*step(.8,vN.y))*(.35+.65*smoothstep(.12,.3,abs(fract(p.x/1.3)-.5))); // lamps along the foot of the crown, between its ribs
         if(vS>=0. && abs(vN.y)<.5 && vW.y<5.){
@@ -239,8 +258,24 @@ export function createCity(low, env) {
             // Distant windows burn hotter, so they open into discs of light when out of focus
             glow = w*(.2+.8*h(id+4.))*.95*room*(1.+1.6*smoothstep(35.,190.,distance(cameraPosition,vW)));
           }
-          float fres = pow(1.-abs(dot(V,vN)),4.);
-          vec3 glass = vec3(.008,.02,.026)+fres*vec3(.05,.12,.14)+street*vec3(.05,.022,.01);
+          vec3 glass = vec3(.008,.02,.026)+street*vec3(.05,.022,.01)+neon*.12;
+          float far = distance(cameraPosition,vW), traced = 0.;
+          #ifndef LIGHT
+          traced = smoothstep(150.,105.,far);
+          if(mask*traced > .01){
+            // Each pane hangs a hair out of true, so the street breaks up from one to the next
+            float facing = abs(dot(V,vN)), base = glassy ? .2 : band ? .15 : .09;
+            vec2 lean = (vec2(h(id+5.3),h(id*1.3+8.1))-.5)*.05*(1.-smoothstep(.25,1.,max(aa.x,aa.y)));
+            vec3 m = normalize(vN+(abs(vN.x)>.5 ? vec3(0.,lean.y,lean.x) : vec3(lean.x,lean.y,0.))), r = reflect(-V,m);
+            float F = fresnel(base,facing), side_ = step(.5,abs(vN.x));
+            glass += mirror(vW,r,37./max(abs(dot(r,vN)),.03),side_,px/far,far)*F*traced;
+            glow *= 1.-F*traced;
+            // The frame throws a shadow on the top and one side of the pane
+            glass *= mix(1.,smoothstep(0.,.1,1.-q.y)*smoothstep(-.02,.09,q.x),close*.7);
+            glass += uSunInk*sun*min(shine(m,V,uSunDir,.2),6.)*.25*traced;
+          }
+          #endif
+          if(traced < 1.) glass += pow(1.-abs(dot(V,vN)),4.)*vec3(.05,.12,.14)*(1.-traced); // far off, a plain sheen will do
           float mull = 1.-(glassy ? 0. : .75)*close*smoothstep(.03,.015,abs(q.x-.5));
           c = mix(c, (glow+glass)*mull, mask);
         }
@@ -264,6 +299,7 @@ export function createCity(low, env) {
   scene.add(city);
   const runway = createRunway(low, u, cityMat, FOG, streetPlan);
   scene.add(runway.group);
+  const shade = createShade(low, u, city, { mesh: runway.block, length: runway.length });
 
   // Wet street: kerbs, pavements that meet every wall, and traffic smeared into reflections
   const plan = streetPlan(boxes, 29, 21, -3);
@@ -276,11 +312,24 @@ export function createCity(low, env) {
       vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `
         varying vec3 vW; uniform float uTime, uFlash; uniform sampler2D uPlan; uniform vec3 uGrid;
+        ${FOG}
+        ${LIT}
         ${SHOP}
         float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
           return mix(mix(sh(i),sh(i+vec2(1,0)),f.x), mix(sh(i+vec2(0,1)),sh(i+vec2(1,1)),f.x), f.y); }
         ${CAR}
-        ${FOG}
+        #ifndef LIGHT
+        // Rings spreading from raindrops: one drop at a time in each square of a loose grid
+        vec2 rings(vec2 p, float scale, float t){
+          p *= scale; vec2 i = floor(p), s = vec2(0.);
+          for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+            vec2 k = i+vec2(x,y); float turn = t*(.8+.5*lh(k))+lh(k+7.), n0 = floor(turn), age = turn-n0;
+            vec2 d = p-k-.2-.6*vec2(lh(k+n0),lh(k*1.7+n0*3.)); float l = length(d), w = l-age*1.05;
+            s += d/max(l,.001)*sin(w*30.)*smoothstep(.17,0.,abs(w))*(1.-age)*(1.-age);
+          }
+          return s;
+        }
+        #endif
         void main(){
           float ax = abs(vW.x), side = sign(vW.x), px = max(length(fwidth(vW.xz)),.01), fine = 1.-smoothstep(.12,.7,px);
           #ifdef LIGHT
@@ -291,7 +340,7 @@ export function createCity(low, env) {
           // Street lamps along both kerbs: round pools that spill over road and pavement alike
           float zl = (fract(vW.z/28.56)-.5)*28.56;
           vec3 lamp = vec3(.27,.13,.05)*(exp(-dot(vec2((ax-11.)/6.5,zl/6.5),vec2((ax-11.)/6.5,zl/6.5)))+.12);
-          vec3 c;
+          vec3 c, V = normalize(cameraPosition-vW), up = vec3(0.,1.,0.); float dry = 1.;
           if(ax<12.){
             c = vec3(.024,.021,.021)*worn+lamp*worn;
             // Lane lines, and a pair down the middle
@@ -305,14 +354,15 @@ export function createCity(low, env) {
               float f = fract(z)-.28, x = abs(fract(vW.x/3.)-.5)*3., m = (f+.14)*16.; // metres from the middle of the car
               vec3 tail = vec3(1.9,.2,.07), head = vec3(1.5,1.2,.85), ink = side>0. ? tail : head;
               float in1 = smoothstep(px+.05,0.,max(x-.92,abs(m)-2.2)), under = exp(-max(max(x-.9,abs(m)-2.2),0.)*2.2);
-              c *= 1.-.7*under;
+              c *= 1.-.7*under; dry = 1.-in1;
               float glass = smoothstep(px+.05,0.,max(x-.7,abs(abs(m+.15*side)-1.15)-.32));
-              vec3 body = carPaint(floor(z),lane)*(.6+3.*lamp.r);
-              c = mix(c, mix(body, vec3(.012,.016,.02), glass), in1);
+              float drawn = smoothstep(120.,140.,abs(vW.z-cameraPosition.z)); // nearer than this a real car stands here, so only its shadow is painted
+              vec3 body = carPaint(floor(z),lane)*(.6+3.*lamp.r)*drawn;
+              c = mix(c, mix(body, vec3(.012,.016,.02)*(.3+.7*drawn), glass), in1);
               float beam = smoothstep(.75,.0,abs(x-.55))*smoothstep(.0,.03,f)*exp(-f*7.);
               c += ink*beam*go;
               float dots = smoothstep(.3+px*.5,.1,abs(x-.62));
-              dots *= go;
+              dots *= go*drawn;
               c += ink*1.3*dots*smoothstep(.22+px,.08,abs(m-2.15));
               c += (side>0. ? head*.7 : tail*.6)*dots*smoothstep(.18+px,.06,abs(m+2.15));
             }
@@ -334,6 +384,35 @@ export function createCity(low, env) {
             float mid = smoothstep(0.,.7,fract(along/5.5))*smoothstep(1.,.3,fract(along/5.5))*1.6;
             c += shop(along,b.w)*step(.1,b.y)*step(0.,max(e.x,e.y))*mid*exp(-d*.55)*.34*worn;
           }
+          float sun = sunAt(vW,up), hit = strikeOn(vW,up);
+          c += (uSunInk*sun*.09+uFlash*vec3(.05,.062,.08)*hit)*worn*dry;
+          if(uWet*dry > 0.){
+            // Water: a film over everything, gathering in the gutters, the wheel tracks and the low places
+            float low_ = n(vW.xz*vec2(.17,.075)+3.)*.68+n(vW.xz*vec2(.55,.4)+11.)*.32;
+            float pool = smoothstep(.465,.55,low_+.17*smoothstep(9.8,11.9,ax)*step(ax,12.)-.05*step(12.,ax)+.09*(uWet-1.))*dry;
+            vec3 m = up; float far = distance(cameraPosition,vW);
+            #ifndef LIGHT
+            float near = 1.-smoothstep(.02,.09,px);
+            m.xz += (vec2(n(vW.xz*1.9+uTime*.7),n(vW.xz*1.9+31.-uTime*.6))-.5)*mix(.16,.035,pool);
+            if(near*pool > 0.) m.xz += rings(vW.xz,1.3,uTime)*.16*near*step(.4,uWet);
+            m = normalize(m);
+            #endif
+            // Every lamp draws a long streak toward the eye
+            vec3 L = normalize(vec3(side*11.-vW.x,7.9,-zl)); float ll = length(vec3(ax-11.,7.9,zl));
+            #ifdef LIGHT
+            float spot = shine(m,V,L,mix(.45,.36,pool)); // still water without ripples would show a hard-edged disc
+            #else
+            float spot = shine(m,V,L,mix(.42,.2,pool));
+            #endif
+            c += vec3(1.,.55,.24)*9.*spot/(9.+spot)*mix(.17,.5,pool)*uWet/(1.+ll*ll*.012);
+            #ifndef LIGHT
+            if(pool > 0.){
+              vec3 r = reflect(-V,m); r.y = abs(r.y);
+              float F = fresnel(.13,max(dot(m,V),0.))*pool, t = (17.-ax*sign(r.x)*side)/max(abs(r.x),.03);
+              c = mix(c*(1.-.35*pool), mirror(vW,r,t,1.,max(px/far,.011),far)*1.35, min(F*1.7,.9));
+            }
+            #endif
+          }
           gl_FragColor = vec4(haze(c, distance(cameraPosition,vW), 0.),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -348,16 +427,22 @@ export function createCity(low, env) {
   const cars = createCars(low, u, FOG);
   twin(cars.mesh.material, cars.light);
   scene.add(cars.mesh);
+  const lamps = createLamps(low, u, FOG), steam = createSteam(low, u, FOG);
+  const people = createPeople(low, u, FOG), mirror = low ? null : createMirror(TOP);
+  scene.add(lamps, steam, people.mesh);
 
   // Rooftop: parapet and a few silhouettes behind the hero
   const concrete = (light) => {
   const m = new THREE.MeshStandardMaterial({ color: '#2a2c2e', roughness: 1 });
   m.customProgramCacheKey = () => (light ? 'light concrete' : 'concrete');
+  const wetTop = mirror && !light;
   m.onBeforeCompile = (s) => {
+    if (wetTop) Object.assign(s.uniforms, mirror.uniforms, { uTime: u.uTime, uWet: u.uWet });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vWp;
+      ${wetTop ? 'uniform sampler2D uMirror; uniform mat4 uMirrorTo; uniform float uMirrorOn, uTime, uWet;' : ''}
       float rh(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
       float rn(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(mix(rh(i),rh(i+vec3(1,0,0)),f.x),mix(rh(i+vec3(0,1,0)),rh(i+vec3(1,1,0)),f.x),f.y),
@@ -373,7 +458,20 @@ export function createCity(low, env) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float hg = cb*.0035; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition);
           vec3 r1=cross(sy,normal), r2=cross(normal,sx); float det=dot(sx,r1);
-          normal = normalize(max(abs(det),1e-9)*normal-sign(det)*(dFdx(hg)*r1+dFdy(hg)*r2)); }`);
+          normal = normalize(max(abs(det),1e-9)*normal-sign(det)*(dFdx(hg)*r1+dFdy(hg)*r2)); }`)
+      .replace('#include <opaque_fragment>', `${wetTop ? `
+        // Standing water on the ledge mirrors him and the sky, broken by the rain
+        if(uMirrorOn > .5 && uWet > 0. && abs(vWp.y-${TOP.toFixed(1)}) < .01){
+          vec2 bend = vec2(rn(vec3(vWp.xz*7.,uTime*1.3)),rn(vec3(vWp.zx*7.,9.-uTime*1.1)))-.5;
+          vec2 cell = floor(vWp.xz*6.); float beat = uTime*1.4+rh(vec3(cell,2.)), n0 = floor(beat), age = beat-n0;
+          vec2 off = vWp.xz*6.-cell-.3-.4*vec2(rh(vec3(cell,n0)),rh(vec3(cell,n0+5.))); float ring = length(off)-age*.3;
+          bend = bend*.25+off/max(length(off),.01)*sin(ring*60.)*smoothstep(.09,0.,abs(ring))*(1.-age)*step(.4,uWet)*.5;
+          vec4 at = uMirrorTo*vec4(vWp,1.);
+          vec3 seen = min(texture2D(uMirror,at.xy/at.w+bend*.045).rgb,vec3(3.));
+          float film = smoothstep(.36,.6,big)*uWet*(1.-.8*joint), graze = 1.-saturate(normalize(cameraPosition-vWp).y);
+          outgoingLight = mix(outgoingLight, outgoingLight*.35+seen*(.3+.7*graze*graze), film*.8);
+        }` : ''}
+        #include <opaque_fragment>`);
   };
   return m;
   };
@@ -386,7 +484,7 @@ export function createCity(low, env) {
     return m;
   };
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-  add(B(22.6, 1.3, 0.8), 0, TOP - 0.65, -0.2);
+  const ledge = add(B(22.6, 1.3, 0.8), 0, TOP - 0.65, -0.2);
   add(B(0.7, 1, 30), -10.8, TOP - 0.5, -15);
   add(B(0.7, 1, 30), 10.8, TOP - 0.5, -15);
   add(B(3, 1.6, 2.4), 5, TOP - 0.2, -7);
@@ -438,7 +536,22 @@ export function createCity(low, env) {
   const finds = createFinds(city, walls, flight, low);
   const signs = createSigns(walls, flight, u, FOG);
   scene.add(signs);
-  let struck = 0, called = -9, calls = 0, clock = 0;
+  const clearOf = [];
+  for (let i = 0; i <= 500; i++) { const f = flight.at((flight.length * i) / 500); clearOf.push(f.p.clone(), f.eye.clone()); }
+  const fittings = createFittings(low, boxes.slice(0, towers).filter((b) => b.w >= 17 && Math.abs(b.x) > 20 && Math.abs(b.x) < 35), clearOf, cityMat);
+  scene.add(fittings);
+  // Neon that reaches the walls, and him: the nearest signs that are lit
+  const inkOf = SIGN_LIGHT.map((c) => new THREE.Vector3(...c)), neonLight = new THREE.Color(), plainWarm = warm.color.clone();
+  function neons(on, t) {
+    const near = on ? signs.userData.spots.map((s) => ({ s, ahead: s.z - camera.position.z })).filter((v) => v.ahead > -14 && v.ahead < 88).sort((p, q) => p.ahead - q.ahead) : [];
+    u.uNeon.value.forEach((n, i) => {
+      const v = near[i];
+      if (!v) return void (n.w = 0);
+      n.set(v.s.x, v.s.y, v.s.z - 0.6, clamp((88 - v.ahead) / 22) * clamp((v.ahead + 14) / 10) * (0.97 + 0.03 * Math.sin(t * 31 + v.s.i * 9)));
+      u.uNeonInk.value[i].copy(inkOf[v.s.i % inkOf.length]);
+    });
+  }
+  let onLedge = false, struck = 0, called = -9, calls = 0, clock = 0;
 
   function lightHero() {
     key.target.position.copy(pos);
@@ -447,6 +560,15 @@ export function createCity(low, env) {
     edge.position.subVectors(pos, camera.position).normalize().multiplyScalar(5).add(pos);
     edge.position.y += 4.5;
     edge.target.position.copy(pos);
+    // Passing a sign, he takes its colour
+    const n = u.uNeon.value[0], k = n.w ? n.w * clamp(1.15 - Math.hypot(n.x - pos.x, n.y - pos.y, n.z - pos.z) / 24) : 0;
+    warm.color.copy(plainWarm);
+    warm.intensity = 1.25 + 3.2 * k;
+    if (k > 0) {
+      const ink = u.uNeonInk.value[0];
+      warm.color.lerp(neonLight.setRGB(ink.x, ink.y, ink.z), Math.min(1, k * 1.4));
+      warm.position.lerp(a.set(n.x, n.y, n.z), Math.min(1, k * 1.4));
+    }
     for (const l of [key, warm, edge]) l.target.updateMatrixWorld();
   }
 
@@ -506,6 +628,8 @@ export function createCity(low, env) {
     for (const k of ['hazeA', 'hazeB', 'hazeC', 'low', 'high', 'cloudA', 'cloudB', 'bounce']) u['u' + k[0].toUpperCase() + k.slice(1)].value.fromArray(air[k]);
     ambient.color.set(air.ambient);
     key.color.set(air.key);
+    u.uSunInk.value.fromArray(air.sun).multiplyScalar({ storm: 0.85, drizzle: 0.95, clear: 1.2, snow: 1 }[weather]);
+    u.uWet.value = { storm: 1, drizzle: 0.8, clear: 0.3, snow: 0 }[weather];
     edge.color.set(air.edge);
     clouds = weather;
     u.uClear.value = weather === 'clear' ? 1 : 0;
@@ -649,7 +773,13 @@ export function createCity(low, env) {
     subject: 3, // distance from lens to hero, for focus
     // craft: { p, dt, active, nudge } while the skills web is on screen
     // stage: { flight, run } while the endless swing is open, { show } in the dressing room, { end } behind the last section
-    thin: (on) => rain.thin(on),
+    thin(on) { rain.thin(on); people.thin(on); cars.thin(on); fittings.visible = !on; steam.visible = !on; },
+    // The shadows of the towers, drawn before the picture when they are out of date. forget: the graphics chip lost them
+    shade(renderer) {
+      shade.prepare(renderer, runway.group.visible, u.uFlash.value > 0.01 ? struck || 1 : 0, u.uBolt.value);
+      mirror?.draw(renderer, scene, camera, [ledge, street, cars.mesh, lamps, steam, people.mesh, fittings, rain.group], !easy.value && onLedge);
+    },
+    forget: () => shade.forget(),
     update(t, time, scroll, craft, stage) {
       const game = stage?.run ? stage : null, show = stage?.show, end = stage?.end, posed = show || end;
       // In the air his shadow only ever falls on himself, so smooth mode does without it there
@@ -676,8 +806,10 @@ export function createCity(low, env) {
       key.intensity = 2 + flash * 5;
       beacon.visible = Math.sin(time * 3) > -0.2;
       const riding = t >= 11.75 && !posed;
+      onLedge = !!posed || t < LEAP;
       if (riding) camera.userData.shot = 5;
       signs.visible = riding && !game && !craft;
+      fittings.visible = !game && !easy.value;
       hero.group.visible = game ? !game.flight.blink : !riding || scroll > 0.004;
       hero.group.quaternion.identity();
       thread.visible = loose.visible = splat.visible = burst.visible = false;
@@ -691,6 +823,7 @@ export function createCity(low, env) {
       thread.material.uniforms.uFade.value = 1;
       web.group.visible = false;
 
+      neons(signs.visible, time);
       const fall = integrate(FALL, t);
       const slowTime = riding || posed ? time : paced(RAIN, Math.max(t, 0));
 
