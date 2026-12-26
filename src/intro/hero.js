@@ -409,11 +409,12 @@ function suitMaterial(u, light) {
         int id = int(vReg+.5);
         if(uCivil > .5 && (id==2||id>=5)) discard;
         vec3 q = vec3(abs(vR.x),vR.yz);
-        float near = 1.-smoothstep(.0008,.003,length(fwidth(vR)));
+        float grain = length(fwidth(vR)), near = 1.-smoothstep(.0008,.003,grain);
         const bool full = ${!light}; // smooth mode leaves out the finest grain and the wet patches
         float wear = sn(vR*8.), fine = .5;
         if(full){ wear = wear*.6+sn(vR*29.)*.4; fine = sn(vR*340.); }
-        float weave = sin((vR.x+vR.y)*1250.)*sin((vR.y-vR.x+vR.z)*1250.);
+        float weave = sin((vR.x+vR.y)*1250.)*sin((vR.y-vR.x+vR.z)*1250.)*(1.-smoothstep(.0004,.0011,grain)); // gone before it is finer than the screen can draw
+        fine = mix(.5,fine,1.-smoothstep(.0007,.0018,grain));
         bool own = vT.x < -.5, bare = uCivil > .5 && id<=1; // the hood too: with no cloak over it, its hem is plain cotton
         float ao = bare ? 1. : own ? vT.y : texture2D(tAO,vT).r, bump = 0., rough = .85, metal = 0., wetk = .5, lit = 0.;
         vec3 col = vec3(.02);
@@ -433,6 +434,9 @@ function suitMaterial(u, light) {
           col *= 1.+.5*(full ? smoothstep(.35,.65,sn(vR*vec3(5.,3.,5.))) : .5)*step(1.02,q.y); bump += weave*.3*near; }
         } else if(id==1||id==2){ // hood and mantle: heavy cloth
           col = vec3(.0165,.016,.0185); bump = (fine*.8+weave*.6)*near; rough = .95; wetk = .18;
+          if(full && !bare){ // soft creases hanging from the shoulders, over the big sculpted folds
+            float fall = sn(vec3(vR.x*26.+sn(vR*7.)*3.,vR.y*7.,vR.z*26.)); bump += (fall-.5)*5.; col *= .82+.36*fall;
+          }
           if(bare){ float fold = abs(sn(vR*vec3(13.,8.,13.)+sn(vR*9.)*1.6)-.5)*2.; col = vec3(.026,.027,.032)*(.7+.5*fold); bump = smoothstep(0.,.5,fold)*4.+fine*.5*near; col *= 1.-.4*smoothstep(.0055,.002,abs(vR.x)); wetk = 0.; }
         } else if(id==3){ col = vec3(.014,.0135,.015); bump = fine*.4*near; rough = .5+.2*wear; wetk = .8; }
         else if(id==4){ col = vec3(.0125,.0125,.014); bump = (fine*.4+weave*.2)*near; rough = .55; wetk = .7; }
@@ -458,8 +462,16 @@ function suitMaterial(u, light) {
         } else { col = mix(vec3(.02,.016,.014),vec3(.045,.032,.025),wear); rough = .5; bump = fine*.4*near; wetk = .7; }
         if(uCivil < .5 && (id<=5||id==10)) col *= uSuit;
         // Rain: darkened cloth, shining patches and beads
-        float soaked = .4, bead = 0.;
-        if(full){ soaked = smoothstep(.35,.75,sn(vR*vec3(11.,5.,11.)+4.)); bead = smoothstep(.72,.83,sn(vR*230.))*near; }
+        float soaked = .4, bead = 0.; vec3 dome = vec3(0.);
+        if(full){ soaked = smoothstep(.35,.75,sn(vR*vec3(11.,5.,11.)+4.));
+          // Beads of water: round drops of every size, some large and most small, each with its own bright spot
+          float seen = 1.-smoothstep(.0009,.0024,grain);
+          if(seen > 0. && uRain > 0. && !bare) for(int i=0;i<2;i++){
+            float k = i == 0 ? 85. : 190.; vec3 g = vR*k+float(i)*7.3, c_ = floor(g), o = fract(g)-.5; float r1 = sh(c_+3.1);
+            vec3 d = o-(vec3(r1,sh(c_+5.7),sh(c_+9.2))-.5)*.5; float size = .1+.16*fract(r1*17.), l = length(d);
+            float on = step(.45,fract(r1*5.3))*smoothstep(size,size*.8,l)*seen; if(on > bead){ bead = on; dome = d/size; }
+          }
+        }
         // Water running down him: each stream finds its own way, with a bright bead at its head
         if(full && uRain > 0. && !bare && id!=6 && id!=8){
           float seen = 1.-smoothstep(.0025,.008,length(fwidth(vR))), k = vR.x*62.+sn(vR*vec3(9.,14.,9.))*2.6, lane = floor(k)+step(0.,vR.z)*57.;
@@ -468,14 +480,15 @@ function suitMaterial(u, light) {
           wetk = max(wetk,.35*uRain); col *= 1.-.3*uRain*(1.-metal)*smoothstep(.2,.7,soaked+.25);
           rough = mix(rough,.16,stream*.8); bump += stream*1.3+head*2.2; col *= 1.-.4*stream*(1.-metal);
         }
-        rough = mix(rough,rough*.5,soaked*wetk); rough = mix(rough,.08,bead*.8); bump += bead*1.2;
+        rough = mix(rough,rough*.5,soaked*wetk); rough = mix(rough,.06,bead); col = mix(col,col*.7+vec3(.006,.008,.01),bead);
         col *= (.75+.5*wear)*(1.-.25*soaked*wetk);
         diffuseColor.rgb = col*mix(.35,1.,ao);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <normal_fragment_maps>', `
         if(!bare && !own) normal = normalize(vB*(texture2D(tN,vT).xyz*2.-1.));
-        normal = bumped(normal,-vViewPosition,bump*.0009);`)
+        normal = bumped(normal,-vViewPosition,bump*.0009);
+        if(bead > 0.) normal = normalize(normal+vB*dome*1.1*bead);`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao*ao;')
       .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*ao*(bare ? .4 : 1.)')}${FORM}
         outgoingLight = min(outgoingLight,vec3(2.2)); // no sparkle bright enough to flare in the glow
@@ -502,7 +515,7 @@ function clothMaterial(u, kind, count = 1) {
         if(t.y > tip) discard;
         vec2 m = t*S;
         float near = 1.-smoothstep(.0008,.003,length(fwidth(m)));
-        float weave = sin((m.x+m.y)*1250.)*sin((m.y-m.x)*1250.), wear = sn(vec3(m*13.,1.)), soak = smoothstep(.3,.7,sn(vec3(m*vec2(16.,6.),7.)));
+        float weave = sin((m.x+m.y)*1250.)*sin((m.y-m.x)*1250.)*(1.-smoothstep(.0004,.0011,length(fwidth(m)))), wear = sn(vec3(m*13.,1.)), soak = smoothstep(.3,.7,sn(vec3(m*vec2(16.,6.),7.)));
         float edge = min(min(t.x,1.-t.x)*S.x, (tip-t.y)*S.y*.62);
         vec3 red = mix(vec3(.27,.012,.02),uA*.27,uDyed), blue = mix(vec3(.03,.036,.21),uB*.21,uDyed), col; float metal = 0.;
         ${kind === 'cape' ? `

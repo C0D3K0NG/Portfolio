@@ -39,7 +39,7 @@ const FOG = `
     vec3 f = mix(uHazeA, uHazeB, smoothstep(-8.,70.,y));
     f = mix(f, uHazeC, smoothstep(45.,190.,y));
     f += uFlash*vec3(.12,.17,.28);
-    return mix(f, c, exp(-d*.0062));
+    return mix(f, c, exp(-d*(.0062+.0024*exp(-max(y,0.)/38.)))); // mist lies thickest low between the blocks
   }`;
 
 // Shops at street level. The walls and the pavement in front of them ask the same question, so the light on the ground matches the window
@@ -367,12 +367,14 @@ export function createCity(low, env) {
           }
           #endif
           float r = h(id+vS*91.);
+          // Lights go on by the room and by the floor: two or three windows side by side, whole storeys asleep, one house livelier than the next
+          bool office = glassy || band; float floor_ = h(vec2(id.y,vS*37.)), alive = .55+.9*fract(vS*61.);
+          float flat_ = h(vec2(floor((id.x+floor(floor_*9.))/(office ? 5. : 2.)),id.y*1.7+vS*53.));
+          float dens = (office ? step(.62,floor_)*.55 : step(.3,floor_)*.24)*alive;
           #ifdef LIGHT
-          float lit = step(.88-step(.84,h(vec2(id.y,vS*13.)))*.16, r); // half as many people still up
-          #else
-          float lit = step(.77-step(.76,h(vec2(id.y,vS*13.)))*.22, r);
+          dens *= .6; // half as many people still up
           #endif
-          if(glassy||band) lit *= step(.45,h(vec2(id.y,vS*37.))+.35*step(.8,h(vec2(floor(id.x/3.),id.y+vS*7.)))); // offices go dark a floor at a time
+          float lit = step(1.-dens,flat_)*step(.16,r);
           // A little room behind the glass: ceiling light, blinds, someone's furniture
           vec3 glow = vec3(0.);
           if(lit*mask > 0.){ // only where a lit window can be seen
@@ -414,8 +416,11 @@ export function createCity(low, env) {
             }
             #endif
             // Distant windows burn hotter, so they open into discs of light when out of focus
-            glow = w*(.2+.8*h(id+4.))*.95*inside*(1.+1.6*smoothstep(35.,190.,distance(cameraPosition,vW)));
+            glow = w*(.2+.8*h(id+4.))*.95*inside*(1.+1.3*smoothstep(35.,190.,distance(cameraPosition,vW)));
           }
+          // Too small to draw one by one, they melt into the glow of the whole floor instead of flickering
+          float melt = smoothstep(.4,1.1,max(aa.x,aa.y));
+          if(melt > 0.) glow = mix(glow, vec3(.8,.6,.42)*dens*.62, melt);
           vec3 glass = vec3(.008,.02,.026)+street*vec3(.05,.022,.01)+neon*.12;
           #ifndef LIGHT
           if(lit < .5 && hand > 0. && !glassy && h(id+77.+vS) > .4){
