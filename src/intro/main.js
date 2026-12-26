@@ -273,7 +273,7 @@ async function start() {
     if (!inRoom && city.cleared) renderer.shadowMap.needsUpdate = true;
     if (black === 1) return; // unseen frames would only pile up and then stall the picture
     // Lift exposure while the city is only visible through the letters
-    renderer.toneMappingExposure = inRoom ? 1.25 : t < TITLE ? 1.25 : lerp(4.2, 1.3, ramp(t, 13.1, 14.3));
+    renderer.toneMappingExposure = inRoom ? (post ? 1.5 : 1.25) : t < TITLE ? 1.25 : lerp(4.2, 1.3, ramp(t, 13.1, 14.3));
     if (post) {
       post.aim(shot.camera, dt, focusPull());
       post.grain.value = time;

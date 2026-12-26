@@ -258,3 +258,99 @@ export function createBolts() {
     },
   };
 }
+
+/* ---------- Chain lightning ---------- */
+// After a near strike the charge hops down the avenue, from one wall to the one across, each arc lit a moment after the last.
+const HOPS = 7, BITS = 16, GAP = 0.055;
+// faceAt(side, z): how far from the middle of the avenue the wall stands there
+export function createChain(low) {
+  const forks = low ? 1 : 3, strips = HOPS * (1 + forks), n = strips * (BITS + 1) * 2;
+  const P = new Float32Array(n * 3), T = new Float32Array(n * 3), I = new Float32Array(n * 3), idx = [];
+  for (let s = 0; s < strips; s++) for (let i = 0; i < BITS; i++) {
+    const v = (s * (BITS + 1) + i) * 2;
+    idx.push(v, v + 1, v + 2, v + 2, v + 1, v + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, a] of [['position', P], ['along', T], ['info', I]]) g.setAttribute(name, new THREE.BufferAttribute(a, 3));
+  g.setIndex(idx);
+  const u = { uAge: { value: 9 }, uPower: { value: 1 } };
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `attribute vec3 along, info; varying float vX; varying vec2 vI;
+      void main(){
+        vec4 p = viewMatrix*vec4(position,1.); vec3 t = mat3(viewMatrix)*along;
+        vec2 s = normalize(vec2(-t.y,t.x)+1e-5);
+        // Never thinner than a pixel or two far off, and wide enough to carry its own halo
+        p.xy += s*info.x*max(.5,-p.z*.0085)*info.z;
+        vX = info.x; vI = info.yz; gl_Position = projectionMatrix*p;
+      }`,
+    fragmentShader: `varying float vX; varying vec2 vI; uniform float uAge, uPower;
+      void main(){
+        float a = uAge-vI.x*${GAP}; if(a < 0.) discard;
+        // Lit hard, then two weaker flickers as the channel dies
+        float life = exp(-a*9.)+.5*exp(-abs(a-.19)*38.)+.35*exp(-abs(a-.33)*30.);
+        float x = abs(vX), core = smoothstep(.2,.06,x), halo = pow(max(1.-x,0.),3.)*.2;
+        gl_FragColor = vec4((vec3(1.,.98,1.)*core*5.+vec3(.4,.52,1.)*halo)*life*uPower*vI.y,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.renderOrder = 13;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), side = new THREE.Vector3(), lift = new THREE.Vector3();
+  let current = 0, born = -9;
+  const strip = (s, hop, from, to, rough, bright, rnd) => {
+    const pts = [], span = from.distanceTo(to);
+    side.subVectors(to, from).normalize();
+    lift.set(0, 1, 0).addScaledVector(side, -side.y).normalize();
+    side.cross(lift);
+    let x = 0, y = 0;
+    for (let i = 0; i <= BITS; i++) {
+      const k = i / BITS, pin = Math.sin(k * Math.PI) ** 0.6;
+      x += (rnd() - 0.5) * rough; y += (rnd() - 0.5) * rough;
+      pts.push(new THREE.Vector3().lerpVectors(from, to, k).addScaledVector(side, x * pin * span).addScaledVector(lift, (y + 0.09 * Math.sin(k * Math.PI)) * pin * span));
+    }
+    pts.forEach((p, i) => {
+      d.subVectors(pts[Math.min(BITS, i + 1)], pts[Math.max(0, i - 1)]);
+      for (const e of [0, 1]) {
+        const v = (s * (BITS + 1) + i) * 2 + e, thin = bright < 1 ? 1 - (i / BITS) * 0.8 : 1;
+        p.toArray(P, v * 3); d.toArray(T, v * 3);
+        I[v * 3] = e ? 1 : -1; I[v * 3 + 1] = hop + (i / BITS) * 0.8; I[v * 3 + 2] = bright * thin;
+      }
+    });
+    return pts;
+  };
+  return {
+    mesh,
+    // s: the strike happening now. at: where he is
+    update(time, s, at, faceAt) {
+      if (s.id && s.id !== current) {
+        current = s.id;
+        if (s.near > 0.3) {
+          const rnd = seeded(s.id * 7 + 3);
+          let way = rnd() < 0.5 ? 1 : -1, z = at.z + 46 + rnd() * 14;
+          born = time;
+          const node = (v) => v.set(way * (faceAt(way, z) - 0.3), at.y + 8 + rnd() * 26, z);
+          node(a);
+          for (let h = 0; h < HOPS; h++) {
+            way = rnd() < 0.82 ? -way : way;
+            z += 24 + rnd() * 20;
+            node(b);
+            const pts = strip(h * (1 + forks), h, a, b, 0.075, 1, rnd);
+            for (let k = 0; k < forks; k++) {
+              const from = pts[3 + Math.floor(rnd() * (BITS - 6))];
+              c.set((rnd() - 0.5) * 16, (rnd() - 0.65) * 18, 4 + rnd() * 14).add(from);
+              strip(h * (1 + forks) + 1 + k, h + 0.3, from, c, 0.12, 0.42, rnd);
+            }
+            a.copy(b);
+          }
+          for (const name of ['position', 'along', 'info']) g.attributes[name].needsUpdate = true;
+        }
+      }
+      const age = time - born;
+      mesh.visible = age >= 0 && age < 1.1;
+      u.uAge.value = age - 0.05;
+    },
+  };
+}

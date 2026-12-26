@@ -2,6 +2,7 @@
 // scene -> lens blur at half size -> glow at quarter size and below -> one final pass that
 // joins them and grades the colour -> edge smoothing on the finished picture. Built so an integrated graphics chip keeps up.
 import * as THREE from 'three';
+import { lut, LOOKUP } from './grade.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 const SHUTTER = 0.005; // seconds the virtual shutter stays open
@@ -52,6 +53,7 @@ export function createPost(renderer) {
     uNear: { value: 0.1 }, uFar: { value: 900 }, uFocus: { value: 4 }, uAperture: { value: 0 }, uKeep: { value: 0 }, uShutter: { value: 0 },
   };
   const drops = { uDrops: { value: 0 }, uClock: { value: 0 }, uWide: { value: 1 } };
+  const book = { tLut: { value: lut('film') } }; // which film stock is loaded
   const make = (fragmentShader, uniforms) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false }));
 
   const lens = make(`
@@ -102,7 +104,7 @@ export function createPost(renderer) {
     }`, { tIn: { value: null }, tSame: { value: null }, uTexel: { value: new THREE.Vector2() }, uSame: { value: 0 }, uIn: { value: 1 } });
 
   const final = make(`
-    uniform sampler2D tScene, tHalf, tGlow; ${DROPS}
+    uniform sampler2D tScene, tHalf, tGlow; ${DROPS} ${LOOKUP}
     uniform float uSplit, uExposure, uLens; ${OPTICS}
     vec3 S(vec2 uv){ return texture2D(tScene,uv).rgb; }
     void main(){
@@ -118,16 +120,11 @@ export function createPost(renderer) {
       c *= uExposure*(1.-r*.75);
       c = clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14), 0., 1.);
       c = pow(c, vec3(1./2.2));
-      // Film grade: teal shadows, amber highlights, gentle contrast, richer midtones
-      float l = dot(c, vec3(.2126,.7152,.0722));
-      c += (1.-smoothstep(0.,.45,l))*vec3(-.012,.008,.014)*smoothstep(0.,.08,l);
-      c *= mix(vec3(1.), vec3(1.06,1.,.9), smoothstep(.35,.95,l));
-      c = mix(c, c*c*(3.-2.*c), .3);
-      c = mix(vec3(dot(c, vec3(.2126,.7152,.0722))), c, .9);
+      c = grade(c);
       gl_FragColor = vec4(c,1.);
     }`, {
     ...optics, tScene: { value: scene.texture }, tHalf: { value: half.texture }, tGlow: { value: null },
-    uSplit: { value: 0 }, uExposure: { value: 1 }, uLens: { value: 1 }, ...drops,
+    uSplit: { value: 0 }, uExposure: { value: 1 }, uLens: { value: 1 }, ...drops, ...book,
   });
   // Edge smoothing along each edge's own direction (after FXAA), then film grain over the top
   const smooth = make(`
@@ -151,7 +148,7 @@ export function createPost(renderer) {
 
   // Grading and edge smoothing in one go, for when the lens is off: same sums, but one full-size picture less to write and read back
   const swift = make(`
-    uniform sampler2D tScene, tGlow; ${DROPS} uniform vec2 uTexel; uniform float uTime, uSplit, uExposure;
+    uniform sampler2D tScene, tGlow; ${DROPS} ${LOOKUP} uniform vec2 uTexel; uniform float uTime, uSplit, uExposure;
     vec3 glow; float gain;
     vec3 film(vec3 c){ c = (max(c,0.)+glow)*gain; return sqrt(clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.)); }
     vec3 S(vec2 uv){ return film(texture2D(tScene,uv).rgb); }
@@ -172,16 +169,12 @@ export function createPost(renderer) {
       c = max(c+tint,0.);
       c = clamp(c+clamp((Y(c)-(a+b+d+e)*.25)*.45,-.07,.07),0.,1.);
       c = pow(c,vec3(2./2.2));
-      float l = dot(c, vec3(.2126,.7152,.0722));
-      c += (1.-smoothstep(0.,.45,l))*vec3(-.012,.008,.014)*smoothstep(0.,.08,l);
-      c *= mix(vec3(1.), vec3(1.06,1.,.9), smoothstep(.35,.95,l));
-      c = mix(c, c*c*(3.-2.*c), .3);
-      c = mix(vec3(dot(c, vec3(.2126,.7152,.0722))), c, .9);
+      c = grade(c);
       float n = fract(sin(dot(gl_FragCoord.xy+fract(uTime)*91.,vec2(12.9898,78.233)))*43758.5453)-.5;
       gl_FragColor = vec4(c+n*.02,1.);
     }`, {
     tScene: { value: scene.texture }, tGlow: final.material.uniforms.tGlow, uTexel: smooth.material.uniforms.uTexel, uTime: smooth.material.uniforms.uTime,
-    uSplit: final.material.uniforms.uSplit, uExposure: final.material.uniforms.uExposure, ...drops,
+    uSplit: final.material.uniforms.uSplit, uExposure: final.material.uniforms.uExposure, ...drops, ...book,
   });
 
   // Shafts of light: walk from each point toward the source, counting how much open sky lies on the way. The towers cut the gaps
@@ -211,6 +204,7 @@ export function createPost(renderer) {
   };
   return {
     target: scene, grade: F, grain: E.uTime,
+    set film(name) { book.tLut.value = lut(name); },
     set easy(on) { wide = on ? 4 : GLOW.length; }, // the widest, faintest halos go
     // sheen: rain on the lens. source: { dir, ink } of what throws the shafts of light
     air(cam, time, sheen, source) {

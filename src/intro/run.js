@@ -20,6 +20,9 @@ export function avenue() {
 const LOTS = avenue();
 const lot = (side, row) => LOTS[(((row % ROWS) + ROWS) % ROWS) * 2 + (side > 0 ? 0 : 1)];
 
+// How far from the middle of the avenue the wall on one side stands
+export const faceAt = (side, z) => ROW - lot(side, Math.round(z / ROW)).w / 2;
+
 // The nearest real wall to a wished-for spot
 function grab(side, y, z) {
   let best = null, cost = Infinity;

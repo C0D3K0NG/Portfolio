@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { createHero, stretch, mixPose, POSES } from './hero.js';
 import { solveSwing } from './swing.js';
-import { createRain, createBolts, storm, strikeAt } from './weather.js';
+import { faceAt } from './run.js';
+import { createRain, createBolts, createChain, storm, strikeAt } from './weather.js';
 import { createFinds } from './finds.js';
 import { createThread, createSplat, createBurst } from './thread.js';
 import { createWeb, createWebShot } from './web.js';
@@ -63,7 +64,7 @@ export function createCity(low, env) {
   scene.environment = env;
   scene.environmentIntensity = 0.55;
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 900);
-  const u = { uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector3(0, 0.3, 1) }, uClear: { value: 0 } };
+  const u = { uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector3(0, 0.3, 1) }, uClear: { value: 0 }, uCell: { value: 1 }, uSeat: { value: 0 } };
   for (const k of ['HazeA', 'HazeB', 'HazeC', 'Low', 'High', 'CloudA', 'CloudB', 'Bounce']) u['u' + k] = { value: new THREE.Vector3().fromArray(AIR.night[k[0].toLowerCase() + k.slice(1)]) };
 
   lightUniforms(u);
@@ -75,7 +76,7 @@ export function createCity(low, env) {
       side: THREE.BackSide, depthWrite: false, uniforms: u,
       vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: `
-        varying vec3 vP; uniform float uTime, uFlash, uClear; uniform vec3 uBolt, uLow, uHigh, uCloudA, uCloudB;
+        varying vec3 vP; uniform float uTime, uFlash, uClear, uCell, uSeat; uniform vec3 uBolt, uLow, uHigh, uCloudA, uCloudB;
         float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
           return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
@@ -93,6 +94,26 @@ export function createCity(low, env) {
             col += vec3(.75,.85,1.)*step(.9965,s)*smoothstep(.5,.1,length(fract(g)-.5))*(.6+.4*sin(uTime*2.+s*900.))*smoothstep(.05,.3,vP.y)*smoothstep(.75,.4,c);
             float m = dot(vP,normalize(vec3(.035,.25,1.)));
             col += vec3(.95,.93,.85)*smoothstep(.99885,.99905,m)*(.75+.25*n(vP.xy*60.))+vec3(.1,.13,.18)*pow(max(m,0.),160.);
+          }
+          // The supercell: one huge turning column at the end of the avenue, banded like stacked plates, spreading into an anvil
+          float az = mod(atan(vP.x,vP.z)-uSeat+9.42478,6.28318)-3.14159, up = vP.y, body = 0.;
+          if(uCell > 0. && abs(az) < 1.7 && up > .01 && up < .95){
+            float wide = .3+1.25*smoothstep(.2,.66,up)+.16*smoothstep(.17,.05,up), a = az/wide;
+            float edge = abs(a)+.24*(n(vec2(az*7.,up*16.-uTime*.03))-.5)+.1*(n(vec2(az*19.,up*40.))-.5);
+            body = smoothstep(1.,.74,edge)*smoothstep(.03,.12,up)*smoothstep(.95,.6,up)*uCell;
+            if(body > 0.){
+              float phi = asin(clamp(a,-.97,.97))+uTime*.045, round_ = sqrt(max(1.-a*a,0.));
+              float tilt = up+.035*sin(phi*1.+.6), band = n(vec2(phi*1.6,tilt*34.))*.5+n(vec2(phi*4.+9.,tilt*70.))*.27+n(vec2(phi*11.,tilt*46.+4.))*.23;
+              band = smoothstep(.22,.8,band);
+              vec3 cell = (uLow*.5+uCloudB*1.1)*(.16+1.15*band)*(.3+.7*round_);
+              cell += uCloudA*1.5*band*exp(-up*6.); // the city lights its underside
+              // It never stops flickering inside
+              float spark = n(vec2(uTime*2.7,3.)); spark *= spark; spark *= spark;
+              vec2 seat = vec2((n(vec2(floor(uTime*1.4),5.))-.5)*1.2, .2+.35*n(vec2(floor(uTime*1.4),11.)));
+              cell += vec3(.3,.36,.7)*spark*1.3*exp(-dot(vec2(a,up)-seat,vec2(a,up)-seat)*16.)*(.3+band);
+              col = mix(col, cell, body*.94);
+              c = mix(c, .25+.6*band, body);
+            }
           }
           // Lightning lives inside the cloud: brightest at the strike, spilling outward
           float toward = max(0.,dot(vP,uBolt));
@@ -559,8 +580,10 @@ export function createCity(low, env) {
   scene.add(beacon);
 
   const rain = createRain(low, u.uFlash);
-  const bolts = createBolts();
-  scene.add(rain.group, bolts.mesh);
+  const bolts = createBolts(), chain = createChain(low);
+  // The wall beside the avenue here, for the arcs to land on
+  const wallAt = (side, z) => { const w = walls.reduce((p, q) => (q.side === side && Math.abs(q.z - z) < Math.abs(p.z - z) ? q : p), { z: 1e6, face: side * 18 }); return Math.abs(w.face); };
+  scene.add(rain.group, bolts.mesh, chain.mesh);
 
   // Hero and light
   const hero = createHero({ shadows: !low, low });
@@ -685,13 +708,16 @@ export function createCity(low, env) {
     return camera.position.distanceTo(a.set(x, TOP + 0.6, 0));
   }
 
+  // Tenebrism: little light that comes from everywhere, and more from one side, so forms step out of the dark
+  const DARK = { bounce: 0.6, hazeB: 0.8, hazeC: 0.8 };
   let clouds = 'storm', hour = 'night';
   function setting({ weather, time }) {
     const air = AIR[time];
-    for (const k of ['hazeA', 'hazeB', 'hazeC', 'low', 'high', 'cloudA', 'cloudB', 'bounce']) u['u' + k[0].toUpperCase() + k.slice(1)].value.fromArray(air[k]);
+    for (const k of ['hazeA', 'hazeB', 'hazeC', 'low', 'high', 'cloudA', 'cloudB', 'bounce']) u['u' + k[0].toUpperCase() + k.slice(1)].value.fromArray(air[k]).multiplyScalar(DARK[k] ?? 1);
     ambient.color.set(air.ambient);
     key.color.set(air.key);
-    u.uSunInk.value.fromArray(air.sun).multiplyScalar({ storm: 0.85, drizzle: 0.95, clear: 1.2, snow: 1 }[weather]);
+    u.uSunInk.value.fromArray(air.sun).multiplyScalar({ storm: 0.85, drizzle: 0.95, clear: 1.2, snow: 1 }[weather] * 1.6);
+    u.uCell.value = { storm: 1, drizzle: 0.55, clear: 0, snow: 0 }[weather];
     u.uWet.value = { storm: 1, drizzle: 0.8, clear: 0.3, snow: 0 }[weather];
     edge.color.set(air.edge);
     clouds = weather;
@@ -872,6 +898,7 @@ export function createCity(low, env) {
       const flash = strike.power * (strike.id === 104 ? 0.55 : 1);
       u.uTime.value = time;
       u.uFlash.value = flash;
+      u.uSeat.value = t < 8.42 ? -1.75 : t < 9.3 ? -2.6 : 0; // the supercell stands where each shot can see it, and at the end of the avenue from then on
       ambient.intensity = 0.55 + flash * 1.5;
       key.intensity = 2 + flash * 5;
       beacon.visible = Math.sin(time * 3) > -0.2;
@@ -1035,6 +1062,7 @@ export function createCity(low, env) {
       finds.update(camera, time, riding && !game && !craft, scroll, !!craft && web.stops > 0);
       rain.update(camera, slowTime, time, t > 10.02 && t < 11.42, t < 9.4 || !!posed);
       bolts.update(camera, strike);
+      chain.update(time, riding && !craft ? strike : { id: 0 }, camera.position, game ? faceAt : wallAt);
       u.uBolt.value.copy(bolts.dir);
       if (strike.id && strike.id !== struck) this.onStrike?.(strike.near);
       struck = strike.id;
