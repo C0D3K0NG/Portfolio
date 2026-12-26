@@ -1,5 +1,6 @@
 // People on the pavements: one draw call, and every step is worked out by the graphics chip.
 import * as THREE from 'three';
+import { END } from './util.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const GAP = 6.5; // metres of pavement for each person in a lane
@@ -68,6 +69,7 @@ export function createPeople(low, u, haze) {
         if(P == 6. || P == 7.) p += vec3(.12,0.,.2);
         if(P != 8.) p.y += .022*cos(step_*2.)*step(.5,p.y);
         float here = step(.36,k)*((P == 6. || P == 7.) ? step(.4,uWet)*step(k,.36+.64*(.45+.4*uWet)) : 1.);
+        here *= step(abs(z-cameraPosition.z),${END}.);
         p.y *= tall; p.xz *= way; n.xz *= way;
         vec4 w = vec4(p.x+side*(inner > .5 ? 14.6 : 13.55)+(j-.5)*.5, p.y+.03, p.z+z, 1.);
         vP = P; vQ = position.xz*2.; vN = n; vW = w.xyz;

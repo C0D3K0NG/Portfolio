@@ -25,3 +25,6 @@ export const seeded = (s) => () => {
   x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
   return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
 };
+
+// Where the fog closes for good, in metres. Nothing further off is drawn, except the domed tower that ends the avenue
+export const END = 260;

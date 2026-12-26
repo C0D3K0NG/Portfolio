@@ -12,7 +12,7 @@ import { topOff, capMeshes, mark } from './roofs.js';
 import { createImpact } from './impact.js';
 import { createRunway } from './runway.js';
 import { createSigns, place, SIGN_LIGHT } from './signs.js';
-import { ramp, lerp, clamp, integrate, seeded } from './util.js';
+import { ramp, lerp, clamp, integrate, seeded, END } from './util.js';
 import { paced } from './pace.js';
 import { AIR } from './look.js';
 import { easy, twin } from './easy.js';
@@ -34,14 +34,21 @@ const FALL = [[9.2, 0], [9.201, 26], [9.95, 46], [10.15, 3], [11.3, 3], [11.55, 
 const RAIN = [[0, 1], [9.95, 1], [10.1, 0.035], [11.3, 0.035], [11.6, 1], [99, 1]];
 
 const FOG = `
-  uniform vec3 uHazeA, uHazeB, uHazeC;
-  vec3 haze(vec3 c, float d, float y){
+  uniform vec3 uHazeA, uHazeB, uHazeC, uFogLow, uFogTop; uniform float uLand;
+  // The fog itself, by how high one looks. The sky wears it too, so whatever sinks into it leaves no outline
+  vec3 fogAt(float up){
+    return mix(mix(uHazeA*.9, uFogLow, smoothstep(-.32,.02,up)), uFogTop, smoothstep(.0,.42,up))+uFlash*vec3(.12,.17,.28);
+  }
+  float clearing(float d){ return 1.-smoothstep(${(END * 0.3).toFixed(1)},${END.toFixed(1)},d); }
+  vec3 haze(vec3 c, float d, float y, float up){
     // Sodium glow rising off the streets into deep teal air
     vec3 f = mix(uHazeA, uHazeB, smoothstep(-8.,70.,y));
     f = mix(f, uHazeC, smoothstep(45.,190.,y));
     f += uFlash*vec3(.12,.17,.28);
-    return mix(f, c, exp(-d*(.0062+.0024*exp(-max(y,0.)/38.)))); // mist lies thickest low between the blocks
-  }`;
+    f = mix(f, fogAt(up), smoothstep(40.,170.,d));
+    return mix(f, c, clearing(d)*exp(-d*(.0062+.0024*exp(-max(y,0.)/38.)))); // mist lies thickest low between the blocks
+  }
+  vec3 haze(vec3 c, float d, float y){ return haze(c, d, y, clamp((y-cameraPosition.y)/max(d,1.),-1.,1.)); }`;
 
 // Shops at street level. The walls and the pavement in front of them ask the same question, so the light on the ground matches the window
 const SHOP = `
@@ -70,7 +77,7 @@ export function createCity(low, env) {
   scene.environment = env;
   scene.environmentIntensity = 0.55;
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 900);
-  const u = { uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector3(0, 0.3, 1) }, uClear: { value: 0 }, uCell: { value: 1 }, uSeat: { value: 0 } };
+  const u = { uTime: { value: 0 }, uFlash: { value: 0 }, uBolt: { value: new THREE.Vector3(0, 0.3, 1) }, uClear: { value: 0 }, uCell: { value: 1 }, uSeat: { value: 0 }, uLand: { value: 1 }, uFogLow: { value: new THREE.Vector3() }, uFogTop: { value: new THREE.Vector3() } };
   for (const k of ['HazeA', 'HazeB', 'HazeC', 'Low', 'High', 'CloudA', 'CloudB', 'Bounce']) u['u' + k] = { value: new THREE.Vector3().fromArray(AIR.night[k[0].toLowerCase() + k.slice(1)]) };
 
   lightUniforms(u);
@@ -83,10 +90,17 @@ export function createCity(low, env) {
       vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: `
         varying vec3 vP; uniform float uTime, uFlash, uClear, uCell, uSeat; uniform vec3 uBolt, uLow, uHigh, uCloudA, uCloudB;
+        ${FOG}
         float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
           return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
         void main(){
+          float open_ = smoothstep(.13,.5,vP.y); vec3 veil = fogAt(vP.y); // fog up to there: no cloud to work out behind it
+          float moon = uClear > .5 ? dot(vP,normalize(vec3(.035,.25,1.))) : 0.;
+          if(open_ <= 0. && moon < .9){ gl_FragColor = vec4(veil,1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+            return; }
           vec2 q = vP.xz/(abs(vP.y)+.18)*1.6 + uTime*.015;
           // Low storm cloud, folded over itself so it boils instead of sliding
           vec2 fold = vec2(n(q*.8+uTime*.02), n(q*.8+7.-uTime*.017));
@@ -125,6 +139,7 @@ export function createCity(low, env) {
           float toward = max(0.,dot(vP,uBolt));
           float inside = pow(toward,18.)*1.5+pow(toward,3.)*.35+.07;
           col += uFlash*inside*mix(vec3(.2,.27,.5), vec3(.85,.93,1.1), smoothstep(.3,.75,c))*smoothstep(.12,.7,c);
+          col = mix(veil, col, max(open_, .85*smoothstep(.985,1.,moon)));
           gl_FragColor = vec4(col,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -178,12 +193,15 @@ export function createCity(low, env) {
   const cityMat = new THREE.ShaderMaterial({
     uniforms: u,
     vertexShader: `
-      varying vec3 vL, vN, vW; flat varying float vS; attribute float seed;
+      varying vec3 vL, vN, vW; flat varying float vS; attribute float seed; uniform float uLand;
       void main(){
         vec3 s = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
         vL = (position+.5)*s; vN = normal; vS = seed;
         vec4 w = modelMatrix*instanceMatrix*vec4(position,1.); vW = w.xyz;
         gl_Position = projectionMatrix*viewMatrix*w;
+        // A block wholly inside the fog is not drawn at all
+        vec3 mid = (modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+        if(length(max(abs(cameraPosition-mid)-s*.5,0.)) > ${END.toFixed(1)} && !(uLand > .5 && mid.z > 515.)) gl_Position = vec4(2.,2.,2.,1.);
       }`,
     fragmentShader: `
       varying vec3 vL, vN, vW; flat varying float vS; uniform float uTime, uFlash; uniform vec3 uBounce;
@@ -449,7 +467,7 @@ export function createCity(low, env) {
           }
           #endif
           if(traced < 1.) glass += pow(1.-min(abs(dot(V,vN)),1.),4.)*vec3(.05,.12,.14)*(1.-traced); // far off, a plain sheen will do
-          float mull = 1.-(glassy ? 0. : .75)*close*smoothstep(.03,.015,abs(q.x-.5));
+          float mull = 1.-(glassy ? 0. : .75)*close*smoothstep(.022+aa.x*.7,max(.022-aa.x*.7,0.),abs(q.x-.5))*min(1.,.045/max(aa.x,.001)); // fades when finer than the screen can draw
           vec3 pane = (glow+glass)*mull;
           if(hand > 0. && !glassy){
             // Painted frame round the glass, and a rail across it
@@ -460,7 +478,8 @@ export function createCity(low, env) {
           }
           c = mix(c, pane, mask);
         }
-        c = haze(c, distance(cameraPosition,vW), vW.y);
+        float off = distance(cameraPosition,vW);
+        c = haze(c, uLand > .5 && vW.z > 515. ? min(off,${(END * 0.66).toFixed(1)}) : off, vW.y, clamp((vW.y-cameraPosition.y)/off,-1.,1.)); // the domed tower always looms through
         gl_FragColor = vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -843,6 +862,8 @@ export function createCity(low, env) {
   function setting({ weather, time }) {
     const air = AIR[time];
     for (const k of ['hazeA', 'hazeB', 'hazeC', 'low', 'high', 'cloudA', 'cloudB', 'bounce']) u['u' + k[0].toUpperCase() + k.slice(1)].value.fromArray(air[k]).multiplyScalar(DARK[k] ?? 1);
+    u.uFogLow.value.copy(u.uHazeB.value).lerp(u.uLow.value, 0.4);
+    u.uFogTop.value.copy(u.uLow.value).lerp(u.uHigh.value, 0.7).addScaledVector(u.uCloudB.value, 0.45);
     ambient.color.set(air.ambient);
     key.color.set(air.key);
     u.uSunInk.value.fromArray(air.sun).multiplyScalar({ storm: 0.85, drizzle: 0.95, clear: 1.2, snow: 1 }[weather] * 1.6);
@@ -1053,6 +1074,7 @@ export function createCity(low, env) {
         shatter.update(game.run.b.t);
       } else { shatter.mesh.visible = shield.mesh.visible = wings.mesh.visible = false; spreadOut = aloft = 0; }
       street.position.z = game ? game.run.b.z + 450 : 250;
+      u.uLand.value = game ? 0 : 1;
       const under = game ? runway.plan : plan; // the pavement follows whichever buildings are showing
       u.uPlan.value = under.map;
       u.uGrid.value = under.grid;

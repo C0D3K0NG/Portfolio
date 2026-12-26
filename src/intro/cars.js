@@ -1,6 +1,7 @@
 // Traffic with real height. The road draws each car's shadow and the light it throws; this puts the car itself on top.
 // Both ask CAR where the traffic is, so they always agree. Everything moves in the shader: no work per car for the processor.
 import * as THREE from 'three';
+import { END } from './util.js';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const CAR = `
@@ -202,7 +203,7 @@ export function createCars(low, u, haze) {
         #endif
         vN = vec3(normal.x*way,normal.y,normal.z*way);
         p.xz *= way;
-        float keep = carOn(n,lane)*mine;
+        float keep = carOn(n,lane)*mine*step(abs((n+.28-flow)*16.-cameraPosition.z),${END}.);
         #if SHAPE == 0
         if(part>4.5) keep *= step(.5,kind)*step(kind,1.5);
         #elif SHAPE == 6

@@ -39,7 +39,7 @@ export function createLamps(low, u, haze) {
       varying vec3 vN, vW; varying vec2 vQ; flat varying float vP; uniform float uFlash; uniform vec3 uBounce;
       ${haze}
       void main(){
-        if(vP > 1.5){ float f = max(1.-length(vQ),0.); gl_FragColor = vec4(vec3(1.,.55,.24)*f*f*f*.75*exp(-distance(cameraPosition,vW)*.0062),0.); }
+        if(vP > 1.5){ float f = max(1.-length(vQ),0.); gl_FragColor = vec4(vec3(1.,.55,.24)*f*f*f*.75*exp(-distance(cameraPosition,vW)*.0062)*clearing(distance(cameraPosition,vW)),0.); }
         else {
           vec3 c = vP > .5 ? vec3(3.1,1.85,.85) : (vec3(.03,.034,.036)+uBounce*.6+uFlash*.1)*(.6+.4*vN.y)+vec3(.12,.06,.025)*smoothstep(8.6,5.,vW.y)*(.5+.5*abs(vN.x));
           gl_FragColor = vec4(haze(c, distance(cameraPosition,vW), vW.y),1.);
@@ -155,7 +155,7 @@ export function createBeams(u, haze) {
         float a = atan(vQ.x,vQ.z)*14., lane = floor(a), y = vQ.y*.55+uTime*(4.+2.*h(lane+3.))+h(lane)*9.;
         float drop = smoothstep(.5,.1,abs(fract(a)-.5))*smoothstep(.75,1.,fract(y))*step(.45,h(floor(y)+lane*7.))*smoothstep(60.,20.,d);
         float k = pow(face,1.7)*(.12+.88*down*down)*smoothstep(0.,.12,down)*(.3+.7*min(uWet,1.)+drop*uWet*1.5);
-        gl_FragColor = vec4(vec3(1.,.58,.27)*k*.17*exp(-d*.0075)*smoothstep(3.,9.,d),1.);
+        gl_FragColor = vec4(vec3(1.,.58,.27)*k*.17*exp(-d*.0075)*clearing(d)*smoothstep(3.,9.,d),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
