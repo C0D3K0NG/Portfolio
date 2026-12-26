@@ -19,7 +19,7 @@ function film(c) {
   return sink(saturate(c, 0.9), 0.42);
 }
 export const FILMS = {
-  film: ['Storm', film],
+  classic: ['Classic', film],
   noir: ['Noir', (c) => {
     // Silver and ink. Only reds and the warm lamps keep a breath of colour
     const l = clamp(grey(c) * 1.12), hot = ease(0.05, 0.4, c[0] - Math.max(c[1], c[2]) * 0.92), s = lerp(l, l * l * (3 - 2 * l), 0.75);
@@ -43,7 +43,7 @@ export const FILMS = {
 const half = THREE.DataUtils.toHalfFloat, made = {};
 export function lut(name) {
   if (made[name]) return made[name];
-  const make = (FILMS[name] ?? FILMS.film)[1], data = new Uint16Array(N ** 3 * 4);
+  const make = (FILMS[name] ?? FILMS.classic)[1], data = new Uint16Array(N ** 3 * 4);
   for (let b = 0, i = 0; b < N; b++) for (let g = 0; g < N; g++) for (let r = 0; r < N; r++, i += 4) {
     const c = make([r / (N - 1), g / (N - 1), b / (N - 1)]);
     for (let k = 0; k < 3; k++) data[i + k] = half(clamp(c[k]));

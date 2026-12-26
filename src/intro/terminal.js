@@ -1,7 +1,7 @@
 // A small command line that knows what is on this site. Press the ` key, or use the >_ button near the end.
 import { content } from '../content.js';
 import { secrets } from './secrets.js';
-import { SUITS, WEATHERS, TIMES } from './look.js';
+import { SUITS, WEATHERS, TIMES, STOCK } from './look.js';
 import { wallet, stars } from './wallet.js';
 
 const root = document.documentElement, $ = (s) => document.querySelector(s);
@@ -48,6 +48,7 @@ const COMMANDS = {
   stars: ['how many you can spend', () => say(`You have ${stars(wallet.stars)}. Catch them in the game, spend them in Customise.`)],
   weather: ['e.g. weather snow', pick('weather', WEATHERS)],
   time: ['e.g. time dawn', pick('time', TIMES)],
+  film: ['e.g. film noir', pick('film', STOCK)],
   smooth: ['smooth on, off or auto', (want = '') => {
     if (!terminal.smooth) return say('The 3D city is not running here, so everything is smooth already.');
     if (want && !['on', 'off', 'auto'].includes(want)) return say('smooth can be: on, off, auto.');

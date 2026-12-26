@@ -168,7 +168,12 @@ async function start() {
   root.classList.add('web-on');
   await document.fonts.ready;
   const craftEl = $('#skills'), skills = createSkills(craftEl, city.web, city.camera, audio, reduced);
-  const game = createGame(audio, reduced), tune = createTune(city, audio, reduced);
+  const game = createGame(audio, reduced), tune = createTune(city, audio, reduced, (film) => {
+    if (post) post.film = film;
+    // Phones draw straight to the screen, so there the browser tints the finished picture
+    else renderer.domElement.style.filter = { noir: 'grayscale(.92) contrast(1.18)', neon: 'saturate(1.5) hue-rotate(-10deg)', golden: 'sepia(.42) saturate(1.25)' }[film] ?? '';
+    frameKey = '';
+  });
   Object.assign(terminal, { scene: tune, city });
   secrets.onFind(() => audio.play('life'));
   // Knocking three times on the name brings the thunder
@@ -220,7 +225,7 @@ async function start() {
     const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(budget / (w * h)));
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
-    post?.setSize(renderer.domElement.width, renderer.domElement.height, samples, taps);
+    post?.setSize(renderer.domElement.width, renderer.domElement.height, samples, taps, level < 2);
     for (const s of [room, city]) s.camera.aspect = w / h;
     room.camera.fov = w < h ? 58 : 38;
     room.camera.updateProjectionMatrix();

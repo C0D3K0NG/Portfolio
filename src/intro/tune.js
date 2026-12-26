@@ -1,18 +1,18 @@
 // The dressing room: he stands on his ledge while the visitor picks his colours, the weather and the hour.
 // Anything can be tried on. What costs stars only stays on if it is bought.
-import { SUITS, TRIMS, WEATHERS, TIMES, FIRST, wear, saved } from './look.js';
+import { SUITS, TRIMS, WEATHERS, TIMES, STOCK, FIRST, wear, saved } from './look.js';
 import { secrets } from './secrets.js';
 import { wallet, stars } from './wallet.js';
 
 const root = document.documentElement, box = document.querySelector('#tune'), form = box.querySelector('form'), cut = document.querySelector('#cut');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export function createTune(city, audio, calm) {
+export function createTune(city, audio, calm, develop) {
   const deal = box.querySelector('.deal'), note = box.querySelector('.note'), done = box.querySelector('.go'), purse = box.querySelector('.purse b');
   let look = wallet.allow(saved.get()), trying = {}, busy = false, angle = 0.55, spin = 0, drag = null, opener = null;
   const show = { angle };
-  const LISTS = { suit: SUITS, trim: TRIMS, weather: WEATHERS, time: TIMES };
+  const LISTS = { suit: SUITS, trim: TRIMS, weather: WEATHERS, time: TIMES, film: STOCK };
   const worn = () => ({ ...look, ...trying });
-  const apply = () => { const l = worn(); wear(l); city.setting(l); audio.weather(l.weather); };
+  const apply = () => { const l = worn(); wear(l); city.setting(l); develop(l.film); audio.weather(l.weather); };
   const fill = () => {
     const l = worn();
     for (const k of Object.keys(LISTS)) form.elements[k].value = l[k];
@@ -79,7 +79,7 @@ export function createTune(city, audio, calm) {
     const thread = (key, hex) => { const v = wallet.cost(key, hex) <= left ? hex : look[key]; left -= wallet.cost(key, v); return v; };
     // Two threads from different sides of the colour wheel
     const h = Math.random() * 360, hex = (hue) => { const f = (n) => { const k = (n + hue / 30) % 12; return Math.round(255 * (0.58 - 0.4 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return `#${f(0)}${f(8)}${f(4)}`; };
-    change({ suit: within('suit', SUITS), trim: within('trim', TRIMS), weather: any(WEATHERS), time: any(TIMES), a: thread('a', hex(h)), b: thread('b', hex((h + 90 + Math.random() * 150) % 360)) });
+    change({ suit: within('suit', SUITS), trim: within('trim', TRIMS), weather: any(WEATHERS), time: any(TIMES), film: any(STOCK), a: thread('a', hex(h)), b: thread('b', hex((h + 90 + Math.random() * 150) % 360)) });
     fill();
   };
 

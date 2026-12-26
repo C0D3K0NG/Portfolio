@@ -10,13 +10,14 @@ import { createWeb, createWebShot } from './web.js';
 import { CAR, createCars } from './cars.js';
 import { topOff, capMeshes, mark } from './roofs.js';
 import { createRunway } from './runway.js';
-import { createSigns, SIGN_LIGHT } from './signs.js';
+import { createSigns, place, SIGN_LIGHT } from './signs.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
 import { paced } from './pace.js';
 import { AIR } from './look.js';
 import { easy, twin } from './easy.js';
 import { LIT, lightUniforms, createShade } from './light.js';
 import { createLamps, createFittings, createSteam, createBeams } from './street.js';
+import { createHolograms } from './holo.js';
 import { createTrails } from './trail.js';
 import { createPeople } from './people.js';
 import { createMirror } from './mirror.js';
@@ -619,6 +620,10 @@ export function createCity(low, env) {
   const lean = new THREE.Quaternion(), basis = new THREE.Matrix4(), flip = new THREE.Quaternion(), P1 = {}, P2 = {};
   const finds = createFinds(city, walls, flight, low);
   const signs = createSigns(walls, flight, u, FOG);
+  // Holograms hang where the neon does not, clear of his path in the same way
+  const holos = createHolograms(place(walls, flight, 8, 8).filter((s) => signs.userData.spots.every((n) => Math.abs(n.z - s.z) > 13 || n.side !== s.side)).map((s) => ({ ...s, size: 3 })), u);
+  const above = createHolograms([0, 1, 2, 3, 4].map((i) => ({ x: i % 2 ? 9.5 : -9.5, y: 94 + (i % 3) * 5, z: (i * runway.length) / 5 + 14, size: 4 })), u, runway.length); // over the game, too high to be taken for a hurdle
+  scene.add(holos, above);
   scene.add(signs);
   const clearOf = [];
   for (let i = 0; i <= 500; i++) { const f = flight.at((flight.length * i) / 500); clearOf.push(f.p.clone(), f.eye.clone()); }
@@ -906,6 +911,8 @@ export function createCity(low, env) {
       onLedge = !!posed || t < LEAP;
       if (riding) camera.userData.shot = 5;
       signs.visible = riding && !game && !craft;
+      holos.visible = signs.visible && !easy.value;
+      above.visible = !!game && !easy.value;
       fittings.visible = !game && !easy.value;
       hero.group.visible = game ? !game.flight.blink : !riding || scroll > 0.004;
       hero.group.quaternion.identity();

@@ -2,7 +2,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import { content } from '../content.js';
 import { csp } from '../csp.js';
-import { SUITS, TRIMS, WEATHERS, TIMES, FIRST, PRICES } from '../intro/look.js';
+import { SUITS, TRIMS, WEATHERS, TIMES, STOCK, FIRST, PRICES } from '../intro/look.js';
 const base = import.meta.env.BASE_URL;
 const site = Astro.site ?? Astro.url, here = new URL(base, site).href, card = new URL(`${base}share.jpg`, site).href;
 const { name, share, search, role, loadingText, resume, origin, skills, projects, game, quick, contact } = content;
@@ -111,7 +111,7 @@ const ART = {
         <div class="till"><h2>Make it yours</h2><p class="purse"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0l2.600 7.400L20 10l-7.400 2.600L10 20l-2.600-7.400L0 10l7.400-2.600z" /></svg><b>0</b><span class="sr">stars to spend</span></p></div>
         <div class="extras"><button type="button" class="lucky">Surprise me</button><button type="button" class="first">Original look</button></div>
         <div class="picks">
-        {[['suit', 'Suit', SUITS], ['trim', 'Trim', TRIMS], ['weather', 'Weather', WEATHERS], ['time', 'Time', TIMES]].map(([key, label, list], i) => <>
+        {[['suit', 'Suit', SUITS], ['trim', 'Trim', TRIMS], ['weather', 'Weather', WEATHERS], ['time', 'Time', TIMES], ['film', 'Film', STOCK]].map(([key, label, list], i) => <>
           <fieldset><legend>{label}</legend>
             {Object.entries(list).map(([id, [text, dot]]) => <label class:list={['pick', { locked: id === 'aurora' }]}><input type="radio" name={key} value={id} checked={FIRST[key] === id} disabled={id === 'aurora'} />{dot && <i style={`background:${dot}`}></i>}<span>{text}</span>{id === 'aurora' && <small></small>}{PRICES[key]?.[id] && <small class="price" data-item={`${key}:${id}`}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0l2.600 7.400L20 10l-7.400 2.600L10 20l-2.600-7.400L0 10l7.400-2.600z" /></svg>{PRICES[key][id]}<span class="sr"> stars</span></small>}</label>)}
           </fieldset>

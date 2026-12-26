@@ -6,11 +6,13 @@ const v = (...n) => new THREE.Vector3(...n);
 export const SUITS = { shadow: ['Shadow', '#1b1c22', v(1, 1, 1)], midnight: ['Midnight', '#1c2c63', v(0.75, 1.2, 4.6)], crimson: ['Crimson', '#6d1420', v(6.5, 0.75, 1)], moss: ['Moss', '#24482f', v(1.1, 3.2, 1.5)], ghost: ['Ghost', '#d5dae4', v(23, 24, 26)], aurora: ['Aurora', 'linear-gradient(120deg, #2fd6a3, #3f7bff, #b04dff)', v(2, 9, 8)] };
 export const TRIMS = { gold: ['Gold', '#e0a040', v(0.5, 0.27, 0.075), v(0.86, 0.55, 0.2)], silver: ['Silver', '#c8d0dd', v(0.4, 0.43, 0.48), v(0.78, 0.82, 0.88)], copper: ['Copper', '#d0714c', v(0.45, 0.15, 0.08), v(0.86, 0.4, 0.26)], jade: ['Jade', '#4fc795', v(0.06, 0.33, 0.2), v(0.27, 0.78, 0.52)] };
 export const WEATHERS = { storm: ['Storm'], drizzle: ['Drizzle'], clear: ['Clear'], snow: ['Snow'] };
+// How the picture is developed: see grade.js
+export const STOCK = { classic: ['Classic'], noir: ['Noir'], neon: ['Neon'], golden: ['Golden'] };
 export const TIMES = { night: ['3 AM'], dusk: ['Dusk'], dawn: ['Dawn'] };
 // In stars caught in the game. What is not listed is free: the look he arrives in, Ghost, the weather and the hour.
 // Aurora is not for sale; the seven secrets unlock it. A new thread colour costs the web price each time.
 export const PRICES = { suit: { moss: 5, midnight: 7, crimson: 10 }, trim: { silver: 3, copper: 4, jade: 5 }, web: 2 };
-export const FIRST = { suit: 'shadow', trim: 'gold', a: '#e2323f', b: '#3b6cff', weather: 'storm', time: 'night' };
+export const FIRST = { suit: 'shadow', trim: 'gold', a: '#e2323f', b: '#3b6cff', weather: 'storm', time: 'night', film: 'classic' };
 
 // Shared by every material that wears his colours. uDyed 0 keeps the exact original reds and blues.
 export const dye = { uSuit: { value: v(1, 1, 1) }, uMetalA: { value: v(0.5, 0.27, 0.075) }, uMetalB: { value: v(0.86, 0.55, 0.2) }, uA: { value: v(1, 0.05, 0.07) }, uB: { value: v(0.1, 0.2, 1) }, uDyed: { value: 0 } };
@@ -46,7 +48,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 // Only known choices are accepted, whatever is in storage
 export function tidy(raw) {
   const out = { ...FIRST };
-  for (const [key, list] of [['suit', SUITS], ['trim', TRIMS], ['weather', WEATHERS], ['time', TIMES]]) if (Object.hasOwn(list, raw?.[key] ?? '')) out[key] = raw[key];
+  for (const [key, list] of [['suit', SUITS], ['trim', TRIMS], ['weather', WEATHERS], ['time', TIMES], ['film', STOCK]]) if (Object.hasOwn(list, raw?.[key] ?? '')) out[key] = raw[key];
   for (const key of ['a', 'b']) if (HEX.test(raw?.[key])) out[key] = raw[key].toLowerCase();
   return out;
 }
