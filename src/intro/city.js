@@ -150,7 +150,7 @@ export function createCity(low, env) {
       if (h > 80) boxes.push({ x: gx * 29, z: gz * 29, w: w * 0.6, d: d * 0.6, h: h + 9 + rnd() * 12 });
     }
   }
-  boxes.push({ x: 0, z: 540, w: 44, d: 30, h: 210 }); // tower closing the avenue
+  boxes.push({ x: 0, z: 540, w: 44, d: 30, h: 186, dome: true }); // tower closing the avenue
   // Nearest first, so the graphics chip can skip whatever is hidden behind
   boxes.sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z));
   if (low) {
@@ -282,7 +282,11 @@ export function createCity(low, env) {
           c += uSunInk*sun*shine(vN,V,uSunDir,rough)*.5*close;
         }
         #endif
-        if(vS<-5.5 && vS>-6.5){
+        if(vS<-8.5){
+          // The great dome: lamps behind its columns, washing up between the ribs
+          float turn = atan(vN.z,vN.x)*3.8197, lane = abs(fract(turn)-.5);
+          c = c*1.3+vec3(1.5,.82,.32)*(.1+.95*exp(-vL.y*.13))*(.35+.65*smoothstep(.46,.3,lane))*step(abs(vN.y),.98);
+        } else if(vS<-5.5 && vS>-6.5){
           // Zigzags of light climbing the spire
           float z = fract(vL.y/3.4), w = 1.-2.*abs(fract(p.x/2.2)-.5), a = max(length(fwidth(p))*.7,.03);
           float tri = smoothstep(z-a,z+a,w*.95)*smoothstep(.02,.1,z);

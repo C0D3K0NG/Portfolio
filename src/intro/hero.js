@@ -218,7 +218,7 @@ const near = (a, b, ...p) => {
   const d = b.map((v, i) => v - a[i]), e = p.map((v, i) => v - a[i]), k = Math.min(1, Math.max(0, (d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
   return Math.hypot(e[0] - d[0] * k, e[1] - d[1] * k, e[2] - d[2] * k);
 };
-// A stronger build, shaped as he loads: muscle swells away from the bone, the waist draws in, the hood sits closer.
+// A stronger build, shaped as he loads: muscle swells away from the bone, the waist stays broad under the chest, the hood sits closer and the head fills it.
 // Everything he wears moves with it, and the file stays the same size
 const SWELL = [ // bone from, to, where along it, how long, how much
   ['sh', 'el', 0.16, 0.24, 0.2], ['sh', 'el', 0.54, 0.2, 0.26], ['el', 'ha', 0.24, 0.2, 0.28],
@@ -228,8 +228,22 @@ const SWELL = [ // bone from, to, where along it, how long, how much
   return { s, from, u: u.divideScalar(len), len, at, wide, by };
 }));
 const off = V(), grown = V();
-function shape(p, head) {
-  if (head) { p.x *= 0.92; p.y = 1.52 + (p.y - 1.52) * 0.93; p.z *= 0.92; return p; }
+const raw = V();
+let eyes = []; // where his eyes are, to tell their rims from the gold edge of the hood
+const besideEye = (p) => p.z > 0 && Math.abs(p.x) < 0.1 && eyes.some((e) => (e[0] - p.x) ** 2 + (e[1] - p.y) ** 2 + (e[2] - p.z) ** 2 < 0.012 ** 2);
+function shape(p, head, r) {
+  if (head) {
+    raw.copy(p);
+    p.x *= 0.92; p.y = 1.52 + (p.y - 1.52) * 0.93; p.z *= 0.92;
+    // The mask, its eyes and their gold rims: wider and rounder from the jaw up, so the hood has a head to sit on
+    if (r === FACE || r === EYES || (r === GOLD && besideEye(raw))) {
+      const up = THREE.MathUtils.smoothstep(p.y, 1.53, 1.61), crown = THREE.MathUtils.smoothstep(p.y, 1.67, 1.77);
+      p.x *= 1 + 0.23 * up + 0.12 * crown;
+      p.z *= 1 + (p.z < 0 ? 0.2 : 0.03 + 0.22 * crown) * up;
+      p.y += 0.24 * Math.max(0, p.y - 1.61);
+    }
+    return p;
+  }
   grown.set(0, 0, 0);
   for (const { s, from, u, len, at, wide, by } of SWELL) {
     if ((s === 'L') !== (p.x > 0)) continue;
@@ -242,8 +256,8 @@ function shape(p, head) {
     if (d > 0.13) continue; // some other part of him
     grown.addScaledVector(off, by * Math.exp(-(((k - at) / wide) ** 2)) * (1 - THREE.MathUtils.smoothstep(d, 0.085, 0.13)));
   }
-  const trunk = 1 - THREE.MathUtils.smoothstep(Math.abs(p.x), 0.17, 0.24), waist = 0.075 * Math.exp(-(((p.y - 1.09) / 0.075) ** 2)) * trunk;
-  p.x *= 1 - waist; p.z *= 1 - waist * 0.7;
+  const trunk = 1 - THREE.MathUtils.smoothstep(Math.abs(p.x), 0.17, 0.24), waist = 0.13 * Math.exp(-(((p.y - 1.07) / 0.085) ** 2)) * trunk;
+  p.x *= 1 + waist; p.z *= 1 + waist * 0.7;
   return p.add(grown);
 }
 const SOLID = SKIN.map((b, k) => ({ b, k })).filter(({ b }) => b.a).map(({ b, k }) => {
@@ -259,6 +273,8 @@ export async function loadHero(base) {
   const { n, P, UV, N, index: corners } = unpack(buf);
   const pos = new Float32Array(n * 3), region = new Uint8Array(n), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4);
   const index = Object.fromEntries(SKIN.map((b, i) => [b.name, i]));
+  eyes = [];
+  for (let i = 0; i < n; i++) if (N[i * 4 + 3] === EYES) eyes.push([P[i * 4], P[i * 4 + 1], P[i * 4 + 2]].map((v) => (v / 32767) * 2));
   const made = V(), top = new Uint8Array(4), best = new Float64Array(4), smooth = THREE.MathUtils.smoothstep;
   for (let i = 0; i < n; i++) {
     const x = (P[i * 4] / 32767) * 2, y = (P[i * 4 + 1] / 32767) * 2, z = (P[i * 4 + 2] / 32767) * 2, r = N[i * 4 + 3];
@@ -267,7 +283,7 @@ export async function loadHero(base) {
     const rigid = r === HOOD || r === FACE || r === EYES || r === LINING || (r === GOLD && y > 1.475 && Math.abs(x) < 0.2) ? 'head'
       : r === TRINKETS || r === GEM ? (y > 1.2 ? 'chest' : 'pelvis')
       : r === POUCHES ? (y < 0.87 ? 'thighR' : 'pelvis') : null;
-    shape(made.set(x, y, z), rigid === 'head').toArray(pos, i * 3);
+    shape(made.set(x, y, z), rigid === 'head', r).toArray(pos, i * 3);
     if (rigid) { si[i * 4] = index[rigid]; sw[i * 4] = 255; continue; }
     // Middle and ring fingers: a gap either side separates them from the others
     const s = x > 0 ? 'L' : 'R', h = HAND[s], wr = restV['ha' + s];

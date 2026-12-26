@@ -1,8 +1,8 @@
-// What makes one tower different from the next above the walls: stepped tops, pointed roofs, water tanks, lit crowns and warning lights.
+// What makes one tower different from the next above the walls: stepped tops, pointed roofs, a great dome, water tanks, lit crowns and warning lights.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-// Seeds below zero have no rooms: -1 plain, -2 lit gold from below, -3 a red light that blinks, -4 helipad, -5 limestone, -6 lit spire, -7 weathered wood, -8 old copper.
+// Seeds below zero have no rooms: -1 plain, -2 lit gold from below, -3 a red light that blinks, -4 helipad, -5 limestone, -6 lit spire, -7 weathered wood, -8 old copper, -9 the great dome.
 // b.of: the tower a piece stands on, so one building is one material from the pavement to the point
 const STONE = (r) => (Math.floor(r * 22) + 0.52 + 0.16 * r) / 23; // a seed the walls read as limestone
 const stony = (s) => s >= 0 && (s * 23) % 1 > 0.5 && (s * 23) % 1 <= 0.7;
@@ -29,12 +29,22 @@ function shapes() {
   // Art deco: eight sides, drawn in step by step until only a needle is left
   const spire = flat(new THREE.LatheGeometry([[0.5, -0.5], [0.5, -0.36], [0.41, -0.345], [0.41, -0.2], [0.31, -0.185], [0.31, -0.06], [0.21, -0.04], [0.19, 0.06], [0.1, 0.09], [0.07, 0.2], [0.025, 0.24], [0, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 8).rotateY(Math.PI / 8));
   const pad = flat(new THREE.CylinderGeometry(0.5, 0.44, 1, 24));
-  return { point, tank, spire, pad };
+  // The dome: a round hall, sixteen ribs drawn up to a lantern, and a needle on top
+  const round = [];
+  for (let i = 0; i <= 14; i++) { const a = (i / 14) * 1.45; round.push(new THREE.Vector2(0.485 * Math.cos(a), -0.5 + 0.74 * Math.sin(a))); }
+  const shell = new THREE.LatheGeometry([...round, new THREE.Vector2(0.075, 0.25), new THREE.Vector2(0.075, 0.34), new THREE.Vector2(0.09, 0.345), new THREE.Vector2(0.03, 0.4), new THREE.Vector2(0.008, 0.42), new THREE.Vector2(0, 0.5)], 48);
+  const at = shell.attributes.position;
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), z = at.getZ(i), k = Math.round((Math.atan2(z, x) / Math.PI) * 24) % 3 === 0 && at.getY(i) < 0.24 ? 1.03 : 1;
+    at.setX(i, x * k); at.setZ(i, z * k);
+  }
+  const dome = flat(shell), drum = flat(new THREE.CylinderGeometry(0.5, 0.5, 1, 48));
+  return { point, tank, spire, pad, dome, drum };
 }
 
 // Adds to the list of boxes, and gives back the shapes that are not boxes
 export function topOff(boxes, rnd) {
-  const caps = { point: [], tank: [], spire: [], pad: [] }, ground = boxes.filter((b) => !b.plain && !b.y), crowns = ground.filter((b) => b.w < 15.5);
+  const caps = { point: [], tank: [], spire: [], pad: [], dome: [], drum: [] }, ground = boxes.filter((b) => !b.plain && !b.y), crowns = ground.filter((b) => b.w < 15.5);
   const cell = (b) => `${Math.round(b.x / 29)},${Math.round(b.z / 29)}`, base = new Map();
   for (const b of ground) if (b.w > 16 && b.w < 30) base.set(cell(b), b);
   const tall = new Set(crowns.map(cell));
@@ -101,6 +111,14 @@ export function topOff(boxes, rnd) {
       barrel(b, side * 0.24, (rnd() - 0.5) * 0.5, s);
       if (rnd() < 0.35) barrel(b, side * -0.2, (rnd() - 0.5) * 0.5, s * 0.8);
     }
+  }
+  // The tower that closes the avenue carries the dome, on a drum lit from its foot
+  for (const b of boxes.filter((v) => v.dome)) {
+    boxes.push({ x: b.x, z: b.z, w: b.w + 2.4, d: b.d + 2.4, h: 2, y: b.h - 1, plain: true, as: -5 });
+    const w = b.w * 0.94, d = b.d * 0.94, top = b.h + 1;
+    caps.drum.push({ x: b.x, z: b.z, w, d, h: 9, y: top, as: -9 }, { x: b.x, z: b.z, w: w * 1.05, d: d * 1.05, h: 1.4, y: top + 9, as: -5 });
+    caps.dome.push({ x: b.x, z: b.z, w, d, h: 38, y: top + 10.4, as: -9 });
+    lamp(b.x, top + 48.4, b.z);
   }
   return caps;
 }
