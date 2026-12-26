@@ -2,6 +2,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import { content } from '../content.js';
 import { csp } from '../csp.js';
+import { POWERS } from '../intro/powers.js';
 import { SUITS, TRIMS, WEATHERS, TIMES, STOCK, FIRST, PRICES } from '../intro/look.js';
 const base = import.meta.env.BASE_URL;
 const site = Astro.site ?? Astro.url, here = new URL(base, site).href, card = new URL(`${base}share.jpg`, site).href;
@@ -93,6 +94,7 @@ const ART = {
         <p class="stars"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0l2.600 7.400L20 10l-7.400 2.600L10 20l-2.600-7.400L0 10l7.400-2.600z" /></svg><b>0</b><span class="sr">stars</span></p>
         <p class="lives" role="img" aria-label="3 lives">{[1, 2, 3].map(() => <svg class="him" viewBox="0 0 24 24"><path class="hood" d="M12 1C6 5 3.500 10 4 15.500 4.400 20 8 23 12 23s7.600-3 8-7.500C20.500 10 18 5 12 1Z" /><path class="eyes" d="M10.800 16.500C7.500 16 6.300 13.500 6.500 11 9 12 10.700 13.800 10.800 16.500ZM13.200 16.500C16.500 16 17.700 13.500 17.500 11 15 12 13.300 13.800 13.200 16.500Z" /></svg>)}</p>
         <button class="pause">Pause</button>
+        <div class="gear" aria-hidden="true">{Object.entries(POWERS).map(([id, p]) => <svg viewBox="0 0 36 36" data-power={id} style={`--ink:rgb(${p.ink.map((v) => Math.round(255 * Math.sqrt(v))).join(' ')})`} hidden><circle cx="18" cy="18" r="16" /><circle class="left" cx="18" cy="18" r="16" pathLength="1" /><path d={p.path} transform="translate(9 9) scale(.9)" /></svg>)}</div>
       </div>
       <p class="note" role="status"></p>
       <div class="card">
@@ -639,6 +641,8 @@ const ART = {
   .hud .score span { margin-left: 0.5rem; font-size: 1.05rem; }
   .hud .stars { display: flex; align-items: center; gap: 0.45rem; font-size: 1.3rem; } .hud .stars svg { width: 1.3rem; fill: var(--amber); filter: drop-shadow(0 0 4px #000); }
   .hud .lives { display: flex; gap: 0.35rem; margin-left: auto; } .hud .him { width: 1.9rem; height: 1.9rem; transition: opacity 0.3s, transform 0.3s; } .hud .lost { opacity: 0.28; transform: scale(0.8); }
+  .hud .gear { position: absolute; top: 100%; left: clamp(1rem, 2.5vw, 2rem); display: flex; gap: 0.5rem; } .gear svg { width: 2.7rem; height: 2.7rem; filter: drop-shadow(0 0 5px #000); } .gear svg[hidden] { display: none; }
+  .gear circle { fill: rgb(5 8 15 / 0.72); stroke: rgb(255 255 255 / 0.16); stroke-width: 2.5; } .gear .left { fill: none; stroke: var(--ink); stroke-dasharray: var(--left, 1) 1; transform: rotate(-90deg); transform-origin: center; } .gear path { fill: var(--ink); }
   .hud .pause { pointer-events: auto; font: inherit; font-weight: 600; min-height: 44px; padding: 0.4rem 1rem; border: 0; border-radius: 5px; color: var(--text); background: rgb(5 8 15 / 0.72); cursor: pointer; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(34rem, calc(100vw - 2rem)); max-height: calc(100svh - 2rem); overflow: auto; padding: clamp(1.4rem, 4vw, 2.6rem); border-radius: 14px; background: rgb(8 14 28 / 0.94); }

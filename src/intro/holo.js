@@ -55,13 +55,13 @@ export function createHolograms(spots, u, loop = 0) {
         gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.);
       }`,
     fragmentShader: `
-      varying vec3 vN, vW, vInk; varying float vY, vBeam, vLit; uniform float uTime;
+      varying vec3 vN, vW, vInk; varying float vY, vBeam, vLit; uniform float uTime, uDim;
       void main(){
         if(vLit < .01) discard;
         vec3 V = normalize(cameraPosition-vW); float rim = 1.-abs(dot(normalize(vN),V));
         float fine = smoothstep(.55,.12,fwidth(vY*22.)), scan = mix(.75, .45+.55*step(.35,fract(vY*22.-uTime*1.6)), fine), sweep = smoothstep(.12,0.,abs(fract(vY*.35-uTime*.25)-.5));
         vec3 c = vBeam > .5 ? vInk*.07*smoothstep(-.95,-1.9,vY)*(.6+.4*rim) : vInk*(.045+.62*rim*rim+.16*sweep)*scan;
-        gl_FragColor = vec4(c*vLit,1.);
+        gl_FragColor = vec4(c*vLit*uDim,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

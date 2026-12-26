@@ -3,6 +3,7 @@
 const LIST = [
   ['m300', 'Swing 300 metres', 300, 2, (r) => r.metres],
   ['s6', 'Catch 6 stars', 6, 2, (r) => r.caught],
+  ['u1', 'Catch a glowing power', 1, 2, (r) => r.used],
   ['n2', 'Have 2 close calls', 2, 2, (r) => r.near],
   ['c400', 'Swing 400 metres without a knock', 400, 3, (r) => r.clean],
   ['k1', 'Skim the street without touching it', 1, 2, (r) => r.skims],
@@ -14,6 +15,7 @@ const LIST = [
   ['n6', 'Have 6 close calls', 6, 3, (r) => r.near],
   ['c1000', 'Swing 1,000 metres without a knock', 1000, 4, (r) => r.clean],
   ['k4', 'Skim the street 4 times', 4, 4, (r) => r.skims],
+  ['u6', 'Catch 6 powers', 6, 4, (r) => r.used],
   ['p3000', 'Score 3,000', 3000, 4, (r) => r.score],
   ['m2000', 'Swing 2,000 metres', 2000, 5, (r) => r.metres],
 ].map(([id, text, need, pay, count]) => ({ id, text, need, pay, count }));

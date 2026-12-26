@@ -116,6 +116,9 @@ export function createAudio() {
     near: () => tone('sine', 520, 880, 0.1, 0.22, 0.01),
     life: () => [587, 784, 1174].forEach((f, i) => tone('triangle', f, f, 0.16, 0.45, 0.005, i * 0.09)),
     hit: () => { burst('lowpass', 900, 70, 1.1, 0.35, 0.003); tone('triangle', 170, 45, 0.6, 0.3); },
+    power: () => [392, 587, 880, 1174].forEach((f, i) => tone('triangle', f, f * 1.01, 0.13, 0.5, 0.005, i * 0.055)),
+    // Glass: one hard crack, then pieces ringing as they fall
+    glass: () => { burst('highpass', 2600, 900, 1, 0.18, 0.002); for (let i = 0; i < 9; i++) { const f = 2100 + Math.random() * 3600; tone('sine', f, f * 0.985, 0.05, 0.14 + Math.random() * 0.2, 0.002, 0.05 + Math.random() * 0.55); } },
     land: () => { burst('lowpass', 420, 55, 0.8, 0.4, 0.003); tone('sine', 96, 42, 0.5, 0.32); },
     rush: () => burst('bandpass', 300, 2600, 0.6, 1.3, 0.7),
   };

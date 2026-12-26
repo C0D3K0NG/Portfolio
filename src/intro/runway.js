@@ -169,6 +169,7 @@ export function createRunway(low, u, cityMat, haze, streetPlan) {
         look.setXY(n++, kind, face);
       };
       for (const h of run.hurdles) {
+        if (h.broke) continue;
         const [a, b] = parts(h, run.b.t);
         if (h.kind === 'sign') {
           put(0, h.face, ...a);
@@ -209,7 +210,7 @@ export function createRunway(low, u, cityMat, haze, streetPlan) {
         const k = s.got ? (run.b.t - s.got) / 0.25 : 0;
         if (k >= 1) continue;
         q.setFromAxisAngle(axis, time * 2.6 + s.z);
-        stars.setMatrixAt(n++, m4.compose(pos.set(s.x, s.y + k * 1.5, s.z), q, size.setScalar(1 + k * 1.2 - k * k * 2)));
+        stars.setMatrixAt(n++, m4.compose(pos.set(s.x, s.y + k * 1.5, s.z), q, size.setScalar(Math.max(0, 1 + k * 1.2 - k * k * 2) * Math.min(1, Math.max(0, (s.z - run.b.z + 4) / 4)))));
       }
       stars.count = n;
       stars.instanceMatrix.needsUpdate = true;

@@ -1,6 +1,7 @@
 // The endless swing as the visitor meets it: controls, score, lives and the cards between runs.
 import * as THREE from 'three';
 import { createRun, HZ, LIVES, DARE } from './run.js';
+import { POWERS } from './powers.js';
 import { createGoals } from './goals.js';
 import { wallet, stars } from './wallet.js';
 
@@ -8,7 +9,7 @@ const $ = (s) => document.querySelector(s), root = document.documentElement;
 const box = $('#game'), card = box.querySelector('.card'), go = box.querySelector('.go'), quit = box.querySelector('.quit');
 const title = card.querySelector('h2'), tell = card.querySelector('.tell'), tally = card.querySelector('.tally'), shop = card.querySelector('.shop'), fund = card.querySelector('.fund');
 const score = box.querySelector('.score b'), starred = box.querySelector('.stars b'), lives = box.querySelector('.lives'), pauseBtn = box.querySelector('.pause');
-const todo = card.querySelector('.goals'), note = box.querySelector('.note');
+const todo = card.querySelector('.goals'), note = box.querySelector('.note'), gear = [...box.querySelectorAll('.gear svg')];
 const touch = matchMedia('(pointer: coarse)').matches;
 const HOW = touch
   ? 'Hold the left or right side of the screen to fire a web at that wall. Let go to fly.'
@@ -56,11 +57,18 @@ export function createGame(audio, calm) {
     }));
     todo.hidden = !todo.children.length;
   }
-  // One short line near the top, gone in a moment. A finished goal is never pushed aside by a close call
+  // One short line near the top, gone in a moment. Important ones are never pushed aside: they wait for each other
   let until = 0;
   function say(text, big) {
-    if (!big && performance.now() < until) return;
-    if (big) until = performance.now() + 2200;
+    const wait = until - performance.now();
+    if (!big && wait > 0) return;
+    if (big) {
+      until = performance.now() + Math.max(0, wait) + 1900;
+      if (wait > 0) { setTimeout(() => { if (mode === 'play' && run.state === 'play') show(text, true); }, wait); return; }
+    }
+    show(text, big);
+  }
+  function show(text, big) {
     note.textContent = text;
     note.classList.remove('on', 'won');
     void note.offsetWidth;
@@ -119,7 +127,7 @@ export function createGame(audio, calm) {
     run.demo();
     goals.begin();
     tally.textContent = best.get() ? `Your best score is ${best.get().toLocaleString('en')}.` : '';
-    deal('card', 'Endless swing', HOW, 'Start');
+    deal('card', 'Endless swing', `${HOW} Fly through a glowing orb for a power.`, 'Start');
     await sleep(160);
     cut.classList.remove('on');
     busy = false;
@@ -185,6 +193,17 @@ export function createGame(audio, calm) {
       [...lives.children].forEach((el, i) => el.classList.toggle('lost', i >= run.lives));
     }
   }
+  // Powers at work: one small icon each, its ring running out
+  function gears() {
+    const now = Object.fromEntries(mode === 'play' && !over ? run.active() : []);
+    for (const el of gear) {
+      const left = now[el.dataset.power], key = `g-${el.dataset.power}`, step = left === undefined ? -1 : Math.ceil(left * 50) / 50;
+      if (shown[key] === step) continue;
+      shown[key] = step;
+      el.toggleAttribute('hidden', step < 0);
+      if (step >= 0) el.style.setProperty('--left', step);
+    }
+  }
   const flash = (name) => { box.classList.remove('hurt', 'gain'); void box.offsetWidth; box.classList.add(name); };
 
   return {
@@ -207,7 +226,9 @@ export function createGame(audio, calm) {
           if (mode !== 'play') continue;
           if (e === 'fire') audio.shot(-run.b.line.side);
           else if (e === 'star' || e === 'life') { audio.play(e); if (e === 'life') flash('gain'); else wallet.earn(); }
-          else if (e === 'hit' || e === 'street') { audio.play('hit'); flash('hurt'); }
+          else if (e.startsWith('power:')) { audio.play('power'); flash('gain'); say(POWERS[e.slice(6)].say, true); }
+          else if (e === 'smash') { audio.play('glass'); say('Smashed it'); }
+          else if (e === 'hit' || e === 'street') { audio.play('hit'); if (e === 'hit') audio.play('glass'); flash('hurt'); }
           else if (e === 'near' || e === 'skim') { audio.play('near'); say(`${e === 'near' ? 'Close call' : 'Street skim'} +${DARE}`); }
           else if (e === 'over') over = 0.45;
         }
@@ -224,6 +245,7 @@ export function createGame(audio, calm) {
       if (was.distanceToSquared(flight.p) < 4) flight.p.lerpVectors(was, flight.p, k);
       flight.v.set(b.vx, b.vy, b.vz);
       Object.assign(flight, { load: b.load, bank: b.vx, time: b.t - (1 - k) / HZ, line: line(b.line), last: line(b.last) });
+      Object.assign(flight, { glide: b.t < b.glide, fly: b.t < b.fly, boost: b.t < b.boost, shield: run.shield });
       flight.loose = flight.last && b.t - flight.last.end < 1.1 ? flight.last : null;
       flight.blink = run.state === 'play' && b.t < run.safe && b.t - run.from > 0 && run.lives < LIVES && Math.sin(b.t * 38) > 0.35;
       // The camera hangs back further than in the film, so hurdles can be read in time
@@ -236,6 +258,7 @@ export function createGame(audio, calm) {
       flight.aim.lerp(tgt.set(p.x * (tall ? 0.94 : 0.8), p.y + v.y * 0.05 + 0.4, p.z + 13), 1 - Math.exp(-9 * dt));
       flight.aim.z = p.z + 13;
       hud();
+      gears();
       if (over && (over -= raw * 0.4) <= 0) { over = 0; finish(); }
       return dt;
     },

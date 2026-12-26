@@ -17,6 +17,9 @@ import { AIR } from './look.js';
 import { easy, twin } from './easy.js';
 import { LIT, lightUniforms, createShade } from './light.js';
 import { createLamps, createFittings, createSteam, createBeams } from './street.js';
+import { createOrbs, createWings, createShield } from './gear.js';
+import { createShatter } from './shatter.js';
+import { dye } from './look.js';
 import { createHolograms } from './holo.js';
 import { createTrails } from './trail.js';
 import { createPeople } from './people.js';
@@ -624,6 +627,11 @@ export function createCity(low, env) {
   const holos = createHolograms(place(walls, flight, 8, 8).filter((s) => signs.userData.spots.every((n) => Math.abs(n.z - s.z) > 13 || n.side !== s.side)).map((s) => ({ ...s, size: 3 })), u);
   const above = createHolograms([0, 1, 2, 3, 4].map((i) => ({ x: i % 2 ? 9.5 : -9.5, y: 94 + (i % 3) * 5, z: (i * runway.length) / 5 + 14, size: 4 })), u, runway.length); // over the game, too high to be taken for a hurdle
   scene.add(holos, above);
+  for (const m of [holos, above]) m.material.uniforms.uDim = { value: low ? 0.5 : 1 }; // phones add light without the film curve, so it piles up faster
+  const orbs = createOrbs(u), wings = createWings(u, dye), shield = createShield(u), shatter = createShatter(low, u);
+  scene.add(orbs.mesh, shield.mesh, shatter.mesh);
+  hero.group.add(wings.mesh);
+  let spreadOut = 0, aloft = 0, broke = null, gearAt = 0;
   scene.add(signs);
   const clearOf = [];
   for (let i = 0; i <= 500; i++) { const f = flight.at((flight.length * i) / 500); clearOf.push(f.p.clone(), f.eye.clone()); }
@@ -777,6 +785,12 @@ export function createCity(low, env) {
         hero.group.quaternion.multiply(flip.setFromAxisAngle(b.set(1, 0, 0), k * Math.PI * 2));
       }
     }
+    // Flying or gliding he lies along the wind, not upright
+    const gone = clamp(time - gearAt, 0, 0.1);
+    gearAt = time;
+    aloft += ((live?.fly ? 1 : 0) - aloft) * Math.min(1, gone * 6);
+    spreadOut += ((live?.glide && !live.fly && !line && v.y < 3 ? 1 : 0) - spreadOut) * Math.min(1, gone * 7);
+    if (aloft > 0.01 || spreadOut > 0.01) hero.group.quaternion.multiply(flip.setFromAxisAngle(b.set(1, 0, 0), aloft * clamp(1.32 - v.y * 0.035, 0.5, 1.45) + spreadOut * 1.05));
     const side = (line || f.last)?.side > 0 ? 'L' : '';
     // In the air: arch open while rising, tuck over the top, then reach for the next wall
     const air = f.last ? now - f.last.end : now + 0.4;
@@ -790,12 +804,17 @@ export function createCity(low, env) {
     mixPose(POSES['sweep' + side], POSES['hang' + side], ramp(past, -0.65, -0.12), P2);
     mixPose(P2, POSES['drive' + side], ramp(past, -0.02, 0.45), P2);
     mixPose(P1, P2, hold, P1);
+    if (spreadOut > 0.01) mixPose(P1, POSES.spread, spreadOut, P1);
+    if (aloft > 0.01) mixPose(P1, POSES.fly, aloft, P1);
     // Wind is simply his own speed, felt from his own point of view
     lean.copy(hero.group.quaternion).invert();
     wind.copy(v).multiplyScalar(-0.42).add(a.set(1, 0, 0)).clampLength(0, 11).applyQuaternion(lean);
     pull.set(0, -9.81, 0).applyQuaternion(lean).multiplyScalar(on ? Math.min(f.load, 2.2) : 0.5);
     hero.update(P1, P1, 0, { wind, gravity: pull, time });
-    hero.setGlow(2.4 + (line ? 1.6 + 2.5 * Math.exp(-(now - line.fired) * 9) : 0));
+    wings.update(spreadOut, hero.joints, time);
+    shield.mesh.position.copy(p).add(a.set(0, 0.2, 0).applyQuaternion(hero.group.quaternion));
+    shield.update(live?.shield ? 1 : 0, gone);
+    hero.setGlow(2.4 + 3 * aloft + (line ? 1.6 + 2.5 * Math.exp(-(now - line.fired) * 9) : 0));
     let shot = -1, size = 1, tug = 0; // sparks: how long ago, and how big
 
     if (line) {
@@ -852,14 +871,14 @@ export function createCity(low, env) {
       look.lerp(a.set(p.x * 0.95, p.y + v.y * 0.05 - 0.3, p.z + 12), slim);
     }
     camera.position.y += Math.sin(time * 0.6) * 0.3 * (1 - join);
-    if (live) camera.fov = 60 + (live.calm ? 0 : clamp((v.length() - 22) / 22) * 9) + (camera.aspect < 1 ? 12 : 0);
+    if (live) camera.fov = 60 + (live.calm ? 0 : clamp((v.length() - 22) / 22) * 9 + 5 * aloft) + (camera.aspect < 1 ? 12 : 0);
     else camera.fov = 52 + join * (2 + clamp((v.length() - 16) / 16) * 11) + (camera.aspect < 1 ? 10 * join : 0);
     if (!live?.calm) { camera.fov += 1.8 * tug * join; camera.position.y -= 0.05 * tug * join; }
     if (shot >= 0 && shot < 0.45) { camera.lookAt(look); spray(spot, shot, size); }
     key.position.set(pos.x - 4, pos.y + 6, pos.z - 5);
     lightHero();
     ['haR', 'haL', 'neck'].forEach((j, i) => hands[i].copy(hero.joints[j]).applyQuaternion(hero.group.quaternion).add(p));
-    trails.update(time, hands, camera, live?.calm || live?.blink ? 0 : live ? 0.55 : join) /* fainter in the game, where the web must stand out */;
+    trails.update(time, hands, camera, live?.calm || live?.blink ? 0 : live ? (live.fly || live.boost ? 1 : 0.55) : join) /* fainter in the game, where the web must stand out */;
     wetting = (live ? (live.calm ? 0 : 0.35) : join) * trails.speed; // only in real flight: never over something being read
     return live?.calm ? 0 : clamp(-f.bank * 0.035, -0.16, 0.16) * join * (live ? 0.6 : 1);
   }
@@ -892,6 +911,19 @@ export function createCity(low, env) {
       city.visible = !game;
       runway.group.visible = !!game;
       if (game) runway.update(game.run, time);
+      orbs.mesh.visible = !!game;
+      if (game) {
+        orbs.update(game.run);
+        const hit = game.run.broken;
+        if (hit && hit !== broke) {
+          broke = hit;
+          const b = game.run.b, [x, y, z, w, h, d] = hit.part;
+          // A small part of something bigger only loses what he struck
+          if (hit.whole) shatter.burst(b.t, [x, y, z], [w, h, d], [b.vx, b.vy, b.vz], hit.kind === 'firewall' ? [1.6, 0.14, 0.08] : hit.kind === 'drone' ? [0.09, 0.1, 0.13] : [0.75, 0.6, 0.42]);
+          else shatter.burst(b.t, [clamp(b.x, x - w / 2, x + w / 2), clamp(b.y, y - h / 2, y + h / 2), z - d / 2], [2.5, 2.5, 0.5], [b.vx, b.vy, -b.vz * 0.3], null, 0.55);
+        }
+        shatter.update(game.run.b.t);
+      } else { shatter.mesh.visible = shield.mesh.visible = wings.mesh.visible = false; spreadOut = aloft = 0; }
       street.position.z = game ? game.run.b.z + 450 : 250;
       const under = game ? runway.plan : plan; // the pavement follows whichever buildings are showing
       u.uPlan.value = under.map;
