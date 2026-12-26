@@ -134,3 +134,39 @@ export function createSteam(low, u, haze) {
   mesh.renderOrder = 14;
   return mesh;
 }
+
+// The light under each lamp, made visible by the rain falling through it
+export function createBeams(u, haze) {
+  const geo = new THREE.InstancedBufferGeometry().copy(new THREE.CylinderGeometry(0.42, 3.3, 7.6, 28, 1, true).translate(0, 3.95, 0)), slot = [];
+  for (let i = 0; i < 13; i++) slot.push(1, i - 1, -1, i - 1);
+  geo.instanceCount = slot.length / 2;
+  geo.setAttribute('slot', new THREE.InstancedBufferAttribute(new Float32Array(slot), 2));
+  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute vec2 slot; varying vec3 vN, vW, vQ;
+      void main(){
+        vQ = position; vN = normal;
+        vec3 p = position+vec3(slot.x*11., 0., (floor(cameraPosition.z/${GAP})+slot.y+.5)*${GAP});
+        vW = p; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 vN, vW, vQ; uniform float uFlash, uTime, uWet;
+      ${haze}
+      float h(float x){ return fract(sin(x*91.7)*43758.5453); }
+      void main(){
+        vec3 V = cameraPosition-vW; float d = length(V), face = abs(dot(normalize(vN),V/d));
+        float down = clamp(vQ.y/7.7,0.,1.);
+        // Rain: short bright strokes, each lane falling at its own pace
+        float a = atan(vQ.x,vQ.z)*14., lane = floor(a), y = vQ.y*.55+uTime*(4.+2.*h(lane+3.))+h(lane)*9.;
+        float drop = smoothstep(.5,.1,abs(fract(a)-.5))*smoothstep(.75,1.,fract(y))*step(.45,h(floor(y)+lane*7.))*smoothstep(60.,20.,d);
+        float k = pow(face,1.7)*(.12+.88*down*down)*smoothstep(0.,.12,down)*(.3+.7*min(uWet,1.)+drop*uWet*1.5);
+        gl_FragColor = vec4(vec3(1.,.58,.27)*k*.17*exp(-d*.0075)*smoothstep(3.,9.,d),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 12;
+  return mesh;
+}

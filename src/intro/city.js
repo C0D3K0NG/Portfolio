@@ -15,7 +15,8 @@ import { paced } from './pace.js';
 import { AIR } from './look.js';
 import { easy, twin } from './easy.js';
 import { LIT, lightUniforms, createShade } from './light.js';
-import { createLamps, createFittings, createSteam } from './street.js';
+import { createLamps, createFittings, createSteam, createBeams } from './street.js';
+import { createTrails } from './trail.js';
 import { createPeople } from './people.js';
 import { createMirror } from './mirror.js';
 
@@ -241,22 +242,43 @@ export function createCity(low, env) {
           if(lit*mask > 0.){ // only where a lit window can be seen
             vec3 w = mix(vec3(1.,.66,.36), vec3(1.,.86,.66), h(id*1.7+vS));
             if(h(id+9.1) > .78) w = vec3(.5,.82,.9);
-            float room = .62;
+            vec3 inside = vec3(.62);
             #ifdef LIGHT
-            room = mix(.62, .34+.5*q.y*q.y+.12*q.y, close); // just the ceiling light
+            inside = vec3(1.)*mix(.62, .34+.5*q.y*q.y+.12*q.y, close); // just the ceiling light
             #else
             if(close > 0.){
+              // A real room: the line of sight carries on through the glass until it meets a wall, the floor or the ceiling
               vec3 T = abs(vN.x)>.5 ? vec3(V.z,V.y,abs(V.x)) : vec3(V.x,V.y,abs(V.z));
-              vec2 back = q-T.xy/max(T.z,.25)*.32;
-              room = .45+.55*smoothstep(-.1,1.,back.y);
-              room *= .55+.45*step(0.,back.x)*step(back.x,1.);
-              room *= 1.-.6*step(back.y,.3*h(id+3.))*step(.5,h(id*2.+floor(back.x*3.)));
-              room *= 1.-.72*step(1.-h(id+6.)*.75,q.y)*(.8+.2*sin(q.y*90.)*close);
-              room = mix(.62, room, close);
+              vec3 d = vec3(-T.xy/((hi-lo)*cell), max(T.z,.04)/4.2);
+              vec2 R0 = vec2(-.3,-.45), R1 = vec2(1.3,1.16), tw = (mix(R0,R1,step(0.,d.xy))-q)/(d.xy+sign(d.xy)*1e-4+1e-6);
+              float tz = 1./d.z, tm = min(min(tw.x,tw.y),tz), k1 = h(id*2.3+vS), k2 = h(id+31.+vS);
+              vec3 at = vec3(q,0.)+d*tm; vec2 b = (at.xy-R0)/(R1-R0);
+              vec3 paint = k1 < .4 ? vec3(1.,.86,.7) : k1 < .6 ? vec3(.62,.85,.8) : k1 < .8 ? vec3(1.,.62,.5) : vec3(.78,.8,1.);
+              float lampAt = length(vec2(b.x-.5,(at.z-.5)*1.2)); vec3 s3;
+              if(tm == tz){ // the far wall, with a picture or a doorway on it
+                s3 = paint*(.42+.5*b.y);
+                vec2 pic = abs(b-vec2(.3+.4*k2,.6))-vec2(.13,.1); float in_ = max(pic.x,pic.y);
+                s3 = in_ < 0. ? (in_ < -.02 ? mix(vec3(.2,.3,.36),vec3(.75,.4,.2),h(floor(b*14.)+id)) : vec3(.1)) : s3;
+                if(k1 > .55 && abs(b.x-.85+.7*step(.5,k2)) < .1 && b.y < .72) s3 = vec3(.16,.1,.07);
+              } else if(tm == tw.x) s3 = paint*(.3+.42*b.y)*(1.-.35*at.z); // side walls
+              else if(d.y > 0.) s3 = vec3(.8)+1.6*smoothstep(.2,.1,lampAt); // the lamp overhead
+              else s3 = vec3(.42,.25,.14)*(.75+.25*step(.5,fract(at.x*6.)));
+              // Someone's things halfway in: a sofa or a table, a plant, now and then a person
+              vec2 m = q+d.xy*(.55/d.z); m = (m-R0)/(R1-R0);
+              if(.55 < tm*d.z){
+                float thing = step(m.y,.2+.1*step(abs(m.x-.5),.27*step(.4,k2)+.1))*step(abs(m.x-.5),.38);
+                vec2 w2 = (m-vec2(.18+.6*k2,.42))*vec2(2.1,1.);
+                float who = step(.72,k1)*max(step(length(w2-vec2(0.,.2+.004*sin(uTime+k2*9.))),.065),step(length(w2*vec2(1.,.5)),.115)*step(w2.y,.12));
+                s3 = mix(s3, vec3(.13,.1,.09)*(1.+k1), max(thing,who));
+              }
+              vec3 full = s3*(.8-.3*at.z);
+              full *= 1.-.8*step(1.-h(id+6.)*.55,q.y)*(.8+.2*sin(q.y*90.)); // the blind
+              full *= 1.-.55*smoothstep(.16,.13,min(q.x,1.-q.x)+.02*sin(q.y*3.+k1*6.))*step(.5,k2); // curtains
+              inside = mix(inside, full, close);
             }
             #endif
             // Distant windows burn hotter, so they open into discs of light when out of focus
-            glow = w*(.2+.8*h(id+4.))*.95*room*(1.+1.6*smoothstep(35.,190.,distance(cameraPosition,vW)));
+            glow = w*(.2+.8*h(id+4.))*.95*inside*(1.+1.6*smoothstep(35.,190.,distance(cameraPosition,vW)));
           }
           vec3 glass = vec3(.008,.02,.026)+street*vec3(.05,.022,.01)+neon*.12;
           float far = distance(cameraPosition,vW), traced = 0.;
@@ -432,7 +454,9 @@ export function createCity(low, env) {
   scene.add(cars.mesh);
   const lamps = createLamps(low, u, FOG), steam = createSteam(low, u, FOG);
   const people = createPeople(low, u, FOG), mirror = low ? null : createMirror(TOP);
-  scene.add(lamps, steam, people.mesh);
+  const beams = low ? null : createBeams(u, FOG), trails = createTrails();
+  scene.add(lamps, steam, people.mesh, trails.mesh);
+  if (beams) scene.add(beams);
 
   // Rooftop: parapet and a few silhouettes behind the hero
   const concrete = (light) => {
@@ -554,6 +578,8 @@ export function createCity(low, env) {
       u.uNeonInk.value[i].copy(inkOf[v.s.i % inkOf.length]);
     });
   }
+  const hands = [0, 1, 2].map(() => new THREE.Vector3());
+  let wetting = 0;
   let onLedge = false, struck = 0, called = -9, calls = 0, clock = 0;
 
   function lightHero() {
@@ -625,7 +651,7 @@ export function createCity(low, env) {
     return camera.position.distanceTo(a.set(x, TOP + 0.6, 0));
   }
 
-  let clouds = 'storm';
+  let clouds = 'storm', hour = 'night';
   function setting({ weather, time }) {
     const air = AIR[time];
     for (const k of ['hazeA', 'hazeB', 'hazeC', 'low', 'high', 'cloudA', 'cloudB', 'bounce']) u['u' + k[0].toUpperCase() + k.slice(1)].value.fromArray(air[k]);
@@ -636,6 +662,8 @@ export function createCity(low, env) {
     edge.color.set(air.edge);
     clouds = weather;
     u.uClear.value = weather === 'clear' ? 1 : 0;
+    hour = time;
+    hero.setRain(u.uWet.value);
     rain.weather(weather);
   }
 
@@ -765,6 +793,9 @@ export function createCity(low, env) {
     if (shot >= 0 && shot < 0.45) { camera.lookAt(look); spray(spot, shot, size); }
     key.position.set(pos.x - 4, pos.y + 6, pos.z - 5);
     lightHero();
+    ['haR', 'haL', 'neck'].forEach((j, i) => hands[i].copy(hero.joints[j]).applyQuaternion(hero.group.quaternion).add(p));
+    trails.update(time, hands, camera, live?.calm || live?.blink ? 0 : live ? 0.55 : join) /* fainter in the game, where the web must stand out */;
+    wetting = (live ? (live.calm ? 0 : 0.35) : join) * trails.speed; // only in real flight: never over something being read
     return live?.calm ? 0 : clamp(-f.bank * 0.035, -0.16, 0.16) * join * (live ? 0.6 : 1);
   }
 
@@ -773,14 +804,16 @@ export function createCity(low, env) {
     // One strike on demand, never closer together than two seconds
     strike() { if (clock - called > 2) { called = clock; calls++; } },
     onStrike: null,
+    sheen: 0, // rain on the lens, 0 to 1
+    rays: { dir: new THREE.Vector3(), ink: new THREE.Vector3() }, // what throws shafts of light between the towers
     subject: 3, // distance from lens to hero, for focus
     // craft: { p, dt, active, nudge } while the skills web is on screen
     // stage: { flight, run } while the endless swing is open, { show } in the dressing room, { end } behind the last section
-    thin(on) { rain.thin(on); people.thin(on); cars.thin(on); fittings.visible = !on; steam.visible = !on; },
+    thin(on) { rain.thin(on); people.thin(on); cars.thin(on); fittings.visible = !on; steam.visible = !on; if (beams) beams.visible = !on; },
     // The shadows of the towers, drawn before the picture when they are out of date. forget: the graphics chip lost them
     shade(renderer) {
       shade.prepare(renderer, runway.group.visible, u.uFlash.value > 0.01 ? struck || 1 : 0, u.uBolt.value);
-      mirror?.draw(renderer, scene, camera, [ledge, street, cars.mesh, lamps, steam, people.mesh, fittings, rain.group], !easy.value && onLedge);
+      mirror?.draw(renderer, scene, camera, [ledge, street, cars.mesh, lamps, beams, trails.mesh, steam, people.mesh, fittings, rain.group], !easy.value && onLedge);
     },
     forget: () => shade.forget(),
     update(t, time, scroll, craft, stage) {
@@ -820,6 +853,7 @@ export function createCity(low, env) {
       thread.material.uniforms.uZing.value = -9;
       loose.material.uniforms.uTime.value = time;
       let roll = 0;
+      wetting = 0;
       thread.material.uniforms.uTime.value = time;
       thread.material.uniforms.uWhip.value = 0;
       thread.material.uniforms.uTaper.value = riding ? 0 : 0.78;
@@ -950,6 +984,16 @@ export function createCity(low, env) {
       } else if (game) roll = ride(1, time, game.flight);
       else if (craft) { this.subject = webShot(craft.p, craft.dt, time, craft); roll = web.roll; }
       else roll = ride(clamp(scroll), time);
+      if (!riding || craft) trails.clear();
+      if (!riding && !posed) wetting = ramp(t, 9.7, 9.95) * (1 - ramp(t, 10.7, 11.05)); // clear again before he aims
+      wetting *= clouds === 'snow' ? 0 : u.uWet.value;
+      this.sheen += (wetting - this.sheen) * (wetting > this.sheen ? 0.05 : 0.09);
+      const { dir, ink } = this.rays;
+      ink.set(0, 0, 0);
+      if (flash > 0.02) { dir.copy(u.uBolt.value); ink.set(0.5, 0.64, 1).multiplyScalar(flash * 0.5); }
+      else if (hour !== 'night') { dir.set(0, 0.09, 1); ink.copy(u.uCloudA.value).multiplyScalar(0.55); }
+      else if (u.uClear.value) { dir.set(0.035, 0.25, 1); ink.set(0.13, 0.15, 0.18); }
+      dir.normalize();
       camera.lookAt(look);
       if (roll) camera.rotateZ(roll);
       camera.updateProjectionMatrix();

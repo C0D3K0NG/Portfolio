@@ -377,7 +377,7 @@ function suitMaterial(u, light) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         flat varying float vReg; varying vec3 vR; varying vec2 vT; varying mat3 vB;
-        uniform sampler2D tN, tAO; uniform float uGlow, uCivil; uniform vec3 uRim; ${DYE} ${NOISE} ${BUMP}
+        uniform sampler2D tN, tAO; uniform float uGlow, uCivil, uRain, uTime; uniform vec3 uRim; ${DYE} ${NOISE} ${BUMP}
         float groove(float d){ return -smoothstep(.0035,.0,abs(d)); }
         float stitch(float d, float along){ return smoothstep(.0016,.0006,abs(abs(d)-.006))*step(.35,fract(along*110.)); }`)
       .replace('#include <color_fragment>', `
@@ -435,6 +435,14 @@ function suitMaterial(u, light) {
         // Rain: darkened cloth, shining patches and beads
         float soaked = .4, bead = 0.;
         if(full){ soaked = smoothstep(.35,.75,sn(vR*vec3(11.,5.,11.)+4.)); bead = smoothstep(.72,.83,sn(vR*230.))*near; }
+        // Water running down him: each stream finds its own way, with a bright bead at its head
+        if(full && uRain > 0. && !bare && id!=6 && id!=8){
+          float seen = 1.-smoothstep(.0025,.008,length(fwidth(vR))), k = vR.x*62.+sn(vR*vec3(9.,14.,9.))*2.6, lane = floor(k)+step(0.,vR.z)*57.;
+          float l1 = fract(sin(lane*12.99)*43758.5), l2 = fract(l1*37.7), y = vR.y*.8+uTime*(.16+.22*l2)+l1*3., f = fract(y);
+          float run = smoothstep(.5,.12,abs(fract(k)-.5))*step(.35,l2)*uRain*seen, stream = run*smoothstep(.55,0.,f), head = run*smoothstep(.05,.0,f);
+          wetk = max(wetk,.35*uRain); col *= 1.-.3*uRain*(1.-metal)*smoothstep(.2,.7,soaked+.25);
+          rough = mix(rough,.16,stream*.8); bump += stream*1.3+head*2.2; col *= 1.-.4*stream*(1.-metal);
+        }
         rough = mix(rough,rough*.5,soaked*wetk); rough = mix(rough,.08,bead*.8); bump += bead*1.2;
         col *= (.75+.5*wear)*(1.-.25*soaked*wetk);
         diffuseColor.rgb = col*mix(.35,1.,ao);`)
@@ -460,7 +468,7 @@ function clothMaterial(u, kind, count = 1) {
     Object.assign(s.uniforms, dye, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = uv;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vT; uniform vec3 uRim; ${DYE} ${NOISE} ${BUMP}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vT; uniform vec3 uRim; uniform float uRain, uTime; ${DYE} ${NOISE} ${BUMP}`)
       .replace('#include <color_fragment>', `
         const vec2 S = vec2(${size});
         ${kind === 'ribbon'
@@ -482,8 +490,15 @@ function clothMaterial(u, kind, count = 1) {
         col *= (.72+.5*wear)*(1.-.28*soak);
         col = mix(col, mix(uMetalA,uMetalB,wear), metal);
         float bump = weave*.4*near*(1.-metal)+metal*1.3+(sn(vec3(m*60.,3.))-.5)*.5;
+        float stream = 0.;
+        ${kind === 'cape' ? `
+        if(uRain > 0.){
+          float seen = 1.-smoothstep(.0025,.008,length(fwidth(m))), k = m.x*58.+sn(vec3(m*vec2(8.,11.),2.))*2.4, l1 = fract(sin(floor(k)*12.99)*43758.5), l2 = fract(l1*37.7), f = fract(uTime*(.2+.25*l2)+l1*3.-m.y*.8);
+          stream = smoothstep(.5,.12,abs(fract(k)-.5))*step(.3,l2)*uRain*seen*smoothstep(.55,0.,f);
+          col *= (1.-.3*uRain*soak*(1.-metal))*(1.-.4*stream*(1.-metal)); bump += stream*1.6;
+        }` : ''}
         diffuseColor.rgb = col;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.88,.5,soak),.32,metal);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(mix(.88,.5,soak),.16,stream*.8),.32,metal);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;')
       .replace('#include <normal_fragment_maps>', 'normal = bumped(normal,-vViewPosition,bump*.0011);')
       .replace('#include <opaque_fragment>', `${RIM.replace('uRim*fres', 'uRim*fres*.22')}\noutgoingLight *= min(1.,.55/max(max(outgoingLight.r,outgoingLight.g),max(outgoingLight.b,.001)));\n#include <opaque_fragment>`);
@@ -602,7 +617,7 @@ const TWIST = new THREE.Vector3(0, 1, 0), TILT = new THREE.Vector3(0, 0, 1);
 const CALM = { x: 0, y: 0, z: 0 }, DOWN = { x: 0, y: -9.81, z: 0 };
 export function createHero({ masked = true, shadows = false, low = false } = {}) {
   const group = new THREE.Group();
-  const u = { uGlow: { value: masked ? 2.4 : 0 }, uRim: { value: new THREE.Color('#3b5a60') }, uCivil: { value: masked ? 0 : 1 } };
+  const u = { uGlow: { value: masked ? 2.4 : 0 }, uRim: { value: new THREE.Color('#3b5a60') }, uCivil: { value: masked ? 0 : 1 }, uRain: { value: 0 }, uTime: { value: 0 } };
   const mesh = new THREE.SkinnedMesh(body, twin(suitMaterial(u), suitMaterial(u, true)));
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = shadows;
@@ -660,9 +675,11 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
       mesh.geometry = lite.index && dots < most ? lite : body;
     },
     setGlow: (v) => (u.uGlow.value = v),
+    setRain: (v) => (u.uRain.value = v),
     setRim: (hex, k) => u.uRim.value.set(hex).multiplyScalar(k),
     // wind and gravity are in the hero's own space; time drives the cloth
     update(from, to, k, { wind = CALM, gravity = DOWN, time = 0, firm = 0 } = {}) {
+      u.uTime.value = time;
       for (const n of JOINTS) T[n].set(lerp(from[n][0], to[n][0], k), lerp(from[n][1], to[n][1], k), lerp(from[n][2], to[n][2], k));
       const pitch = lerp(from.pitch, to.pitch, k), point = lerp(from.point, to.point, k);
       for (const h of DIALS) H[h] = lerp(from[h], to[h], k);
