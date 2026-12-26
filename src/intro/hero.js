@@ -613,6 +613,28 @@ function createWeight() {
 }
 
 /* ---------- The hero ---------- */
+// Sews the top rows of a cloth to the mantle: each point borrows the bones of the mantle right above it, and sits just inside its edge
+const sewn = new Map(); // the same for every copy of him
+function sew(cloth, pinned) {
+  const key = `${cloth.cols} ${cloth.rest[0]}`;
+  if (sewn.has(key)) return sewn.get(key);
+  const { position: P, region: R, skinIndex: I, skinWeight: W } = body.attributes, n = pinned * cloth.cols, out = [];
+  for (let i = 0; i < n; i++) {
+    const x = cloth.rest[i * 3], y = cloth.rest[i * 3 + 1];
+    let best = -1, cost = Infinity;
+    for (let k = 0; k < P.count; k++) {
+      const r = R.getX(k);
+      if ((r !== MANTLE && r !== GOLD) || P.getZ(k) > -0.07) continue;
+      const c = (P.getX(k) - x) ** 2 + (P.getY(k) - y) ** 2;
+      if (c < cost) { cost = c; best = k; }
+    }
+    out.push({ at: new THREE.Vector3(x, y, P.getZ(best) + 0.007), bones: [0, 1, 2, 3].map((j) => [I.getComponent(best, j), W.getComponent(best, j)]).filter(([, w]) => w > 0.02) });
+    const sum = out[i].bones.reduce((s, v) => s + v[1], 0);
+    for (const b of out[i].bones) b[1] /= sum;
+  }
+  sewn.set(key, out);
+  return out;
+}
 const TWIST = new THREE.Vector3(0, 1, 0), TILT = new THREE.Vector3(0, 0, 1);
 const CALM = { x: 0, y: 0, z: 0 }, DOWN = { x: 0, y: -9.81, z: 0 };
 export function createHero({ masked = true, shadows = false, low = false } = {}) {
@@ -629,12 +651,12 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
 
   // Cloth: each piece hangs from one bone
   const cloths = [];
-  const hang = (bone, cloth, pinned, material, colliders) => {
+  const hang = (bone, cloth, pinned, material, colliders, sewn = false) => {
     const m = new THREE.Mesh(cloth.geometry, material);
     m.castShadow = m.receiveShadow = shadows;
     m.frustumCulled = false;
     group.add(m);
-    cloths.push({ bone: B[bone], from: restV[BONES.find((b) => b.name === bone).from], cloth, pinned, colliders });
+    cloths.push({ bone: B[bone], from: restV[BONES.find((b) => b.name === bone).from], cloth, pinned, colliders, sewn, seam: null });
   };
   const legs = ['L', 'R'].flatMap(() => [{ a: V(), b: V(), r: 0.102 }, { a: V(), b: V(), r: 0.072 }]);
   const torso = { a: V(), b: V(), r: 0.15 }, body3 = [torso, ...legs];
@@ -642,10 +664,10 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
     // Half-cape from his left shoulder blade, with a blue layer beneath it
     const panel = (x0, x1, len, z, cols, rows) => new Cloth({
       cols, rows, drag: 1.7, lift: 4,
-      rest: (c, r, v) => { const s = r / (rows - 1), x = lerp(x0, x1, c / (cols - 1)); return v.set(x + 0.02 * s, 1.335 - s * len, z + 0.35 * x * x - 0.03 * s); },
+      rest: (c, r, v) => { const s = r / (rows - 1), x = lerp(x0, x1, c / (cols - 1)); return v.set(x + 0.02 * s, 1.362 - s * len, z + 0.35 * x * x - 0.03 * s); },
     });
-    hang('chest', panel(0.285, 0.085, 1.0, -0.15, low ? 9 : 12, low ? 18 : 26), 2, clothMaterial(u, 'cape'), body3);
-    hang('chest', panel(0.24, 0.13, 1.05, -0.143, 5, low ? 16 : 22), 2, clothMaterial(u, 'under'), body3);
+    hang('chest', panel(0.27, 0.085, 1.03, -0.135, low ? 9 : 12, low ? 18 : 26), 2, clothMaterial(u, 'cape'), body3, true);
+    hang('chest', panel(0.24, 0.13, 1.08, -0.128, 5, low ? 16 : 22), 2, clothMaterial(u, 'under'), body3, true);
     // Ribbons, in red and blue pairs
     const ribbons = (bone, at, len, rows, colliders) => hang(bone, new Cloth({
       cols: at.length * 2, rows, drag: 2.4, lift: 3, loops: 4, cut: (c) => c % 2 === 1,
@@ -765,7 +787,13 @@ export function createHero({ masked = true, shadows = false, low = false } = {})
       torso.a.copy(B.pelvis.position); torso.b.copy(B.chest.position);
       for (const c of cloths) {
         place.compose(c.bone.position, c.bone.quaternion, one).multiply(m4.makeTranslation(tmp.copy(c.from).negate()));
-        c.cloth.update(time, place, c.pinned, wind, gravity, c.colliders);
+        if (c.sewn && !c.seam && body.attributes.position.count > 3) c.seam = { points: sew(c.cloth, c.pinned), at: new Float32Array(c.pinned * c.cloth.cols * 3) };
+        c.seam?.points.forEach(({ at, bones: held }, i) => {
+          ha.set(0, 0, 0);
+          for (const [b, w] of held) ha.addScaledVector(tmp.copy(at).sub(restV[SKIN[b].from]).multiply(bones[b].scale).applyQuaternion(bones[b].quaternion).add(bones[b].position), w);
+          ha.toArray(c.seam.at, i * 3);
+        });
+        c.cloth.update(time, place, c.pinned, wind, gravity, c.colliders, c.seam?.at);
       }
     },
   };

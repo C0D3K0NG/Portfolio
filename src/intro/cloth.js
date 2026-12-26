@@ -40,13 +40,14 @@ export class Cloth {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setIndex(idx);
   }
-  // matrix places the resting shape; pinned rows follow it exactly
-  update(time, matrix, pinned, wind, gravity, colliders) {
+  // matrix places the resting shape; pinned rows follow it exactly, or follow seam: their places on the clothing they are sewn to
+  update(time, matrix, pinned, wind, gravity, colliders, seam = null) {
     let dt = this.last === null ? 9 : time - this.last;
     this.last = time;
     const e = matrix.elements, { rest: R, p, q, n, cols } = this;
     const place = (i, k) => {
       const j = i * 3, x = R[j], y = R[j + 1], z = R[j + 2];
+      if (seam && j < seam.length) { p[j] = seam[j]; p[j + 1] = seam[j + 1]; p[j + 2] = seam[j + 2]; return; }
       const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14];
       p[j] += (X - p[j]) * k; p[j + 1] += (Y - p[j + 1]) * k; p[j + 2] += (Z - p[j + 2]) * k;
     };
