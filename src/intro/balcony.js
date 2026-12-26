@@ -96,7 +96,7 @@ const SOLID = (haze) => `
       vec3 glass = mix(room+l*.03,fabric,cloth*(on > .5 || k < .7 ? 1. : 0.));
       #ifndef LIGHT
       vec3 m = normalize(vec3(sign(N.x),(h(vec2(id,k))-.5)*.03,(h(vec2(id,k+3.))-.5)*.04)), r = reflect(-V,m);
-      float F = fresnel(on > .5 ? .07 : .3,abs(dot(V,m)))*smoothstep(150.,105.,far);
+      float F = fresnel(on > .5 ? .07 : .3,abs(dot(V,m)))*smoothstep(115.,80.,far);
       glass = glass*(1.-F)+mirror(vW,r,37./max(abs(r.x),.03),1.,px/far,far)*F*1.2;
       glass += uSunInk*sun*min(shine(m,V,uSunDir,.2),6.)*.2;
       #else

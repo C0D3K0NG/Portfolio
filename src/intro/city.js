@@ -48,6 +48,8 @@ const FOG = `
     f = mix(f, fogAt(up), smoothstep(40.,170.,d));
     return mix(f, c, clearing(d)*exp(-d*(.0062+.0024*exp(-max(y,0.)/38.)))); // mist lies thickest low between the blocks
   }
+  // For reflections, where nobody can tell: the near air only
+  vec3 thin(vec3 c, float d, float y){ return mix(mix(uHazeA,uHazeB,smoothstep(-8.,70.,y)), c, exp(-d*.0075)); }
   vec3 haze(vec3 c, float d, float y){ return haze(c, d, y, clamp((y-cameraPosition.y)/max(d,1.),-1.,1.)); }`;
 
 // Shops at street level. The walls and the pavement in front of them ask the same question, so the light on the ground matches the window
@@ -228,6 +230,14 @@ export function createCity(low, env) {
       }
       #endif
       void main(){
+        // All but lost in the fog: only its colour is left to paint
+        float gone = distance(cameraPosition,vW);
+        if(gone > 225. && !(uLand > .5 && vW.z > 515.)){
+          gl_FragColor = vec4(fogAt((vW.y-cameraPosition.y)/gone),1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          return;
+        }
         vec3 V = normalize(cameraPosition-vW);
         float street = exp(-max(vW.y,0.)/26.);
         // Teal sky light from above, warm bounce from the street below
@@ -452,7 +462,7 @@ export function createCity(low, env) {
           #endif
           float far = distance(cameraPosition,vW), traced = 0.;
           #ifndef LIGHT
-          traced = smoothstep(150.,105.,far);
+          traced = smoothstep(115.,80.,far);
           if(mask*traced > .01){
             // Each pane hangs a hair out of true, so the street breaks up from one to the next
             float facing = abs(dot(V,vN)), base = glassy ? .2 : band ? .15 : .09;
@@ -531,6 +541,14 @@ export function createCity(low, env) {
         }
         #endif
         void main(){
+        // All but lost in the fog: only its colour is left to paint
+        float gone = distance(cameraPosition,vW);
+        if(gone > 225.){
+          gl_FragColor = vec4(fogAt((vW.y-cameraPosition.y)/gone),1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          return;
+        }
           float ax = abs(vW.x), side = sign(vW.x), px = max(length(fwidth(vW.xz)),.01), fine = 1.-smoothstep(.12,.7,px);
           #ifdef LIGHT
           float worn = .95;
@@ -612,7 +630,8 @@ export function createCity(low, env) {
             if(pool > 0.){
               vec3 r = reflect(-V,m); r.y = abs(r.y);
               float F = fresnel(.13,max(dot(m,V),0.))*pool, t = (17.-ax*sign(r.x)*side)/max(abs(r.x),.03);
-              c = mix(c*(1.-.35*pool), mirror(vW,r,t,1.,max(px/far,.011),far)*1.35, min(F*1.7,.9));
+              float seen = smoothstep(150.,110.,far); // further off the fog has the last word
+              c = mix(c*(1.-.35*pool), seen > 0. ? mix(fogAt(-.1),mirror(vW,r,t,1.,max(px/far,.011),far)*1.35,seen) : fogAt(-.1), min(F*1.7,.9));
             }
             #endif
           }

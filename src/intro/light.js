@@ -47,7 +47,7 @@ export const LIT = `
   // What a ray meets when it leaves a pane or a puddle: lit windows over the way, the glowing street, or the sky. along: which axis the far wall runs. ang: how wide one pixel sees
   vec3 mirror(vec3 p, vec3 r, float t, float alongZ, float ang, float from){
     vec3 q = p+r*t;
-    if(q.y < 0.){ t *= p.y/max(p.y-q.y,.01); return haze(vec3(.21,.1,.042), t, 0.); }
+    if(q.y < 0.){ t *= p.y/max(p.y-q.y,.01); return thin(vec3(.21,.1,.042), t, 0.); }
     float top = 104.+34.*(lh(vec2(floor((alongZ > .5 ? q.z : q.x)/29.+.5),alongZ > .5 ? sign(r.x) : 7.))-.4);
     if(q.y > top) return mix(uLow, uHigh, smoothstep(0.,.6,r.y))*1.15;
     vec2 g = vec2(alongZ > .5 ? q.z : q.x, q.y)/vec2(2.3,3.4), id = floor(g), f = abs(fract(g)-.5), aa = vec2(ang*(from+t))/vec2(2.3,3.4)+.02;
@@ -55,7 +55,7 @@ export const LIT = `
     float far = clamp(max(aa.x,aa.y)*2.-.4,0.,1.), lit = step(.76,lh(id+sign(r.x)*17.));
     vec3 warm = mix(vec3(1.,.66,.36),vec3(.6,.85,.95),step(.8,lh(id+3.)))*(.35+.75*lh(id+9.));
     vec3 c = vec3(.012,.022,.027)+vec3(.1,.045,.016)*exp(-q.y/26.)+warm*mix(lit*e.x*e.y,.1,far)*1.5;
-    return haze(c, t, q.y);
+    return thin(c, t, q.y);
   }
   // Neon on the wall behind and around each sign
   vec3 neonOn(vec3 p, vec3 n){
