@@ -268,7 +268,7 @@ async function start() {
     drift(tune.look, time);
     shot.update(t, time, scroll, craft, game.view ?? tune.view ?? (end && { end }));
     if (craft) skills.place(craft.dt, time);
-    if (!inRoom) city.shade(renderer);
+    shot.shade(renderer);
     renderer.shadowMap.autoUpdate = inRoom || !city.bare;
     if (!inRoom && city.cleared) renderer.shadowMap.needsUpdate = true;
     if (black === 1) return; // unseen frames would only pile up and then stall the picture
