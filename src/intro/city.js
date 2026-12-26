@@ -297,7 +297,7 @@ export function createCity(low, env) {
             glass += uSunInk*sun*min(shine(m,V,uSunDir,.2),6.)*.25*traced;
           }
           #endif
-          if(traced < 1.) glass += pow(1.-abs(dot(V,vN)),4.)*vec3(.05,.12,.14)*(1.-traced); // far off, a plain sheen will do
+          if(traced < 1.) glass += pow(1.-min(abs(dot(V,vN)),1.),4.)*vec3(.05,.12,.14)*(1.-traced); // far off, a plain sheen will do
           float mull = 1.-(glassy ? 0. : .75)*close*smoothstep(.03,.015,abs(q.x-.5));
           c = mix(c, (glow+glass)*mull, mask);
         }

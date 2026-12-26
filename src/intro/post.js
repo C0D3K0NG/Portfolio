@@ -6,6 +6,9 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
 const SHUTTER = 0.005; // seconds the virtual shutter stays open
 const GLOW = [0.28, 0.42, 0.6, 0.64, 0.68, 0.4]; // how much each blur size adds, small to large
+// One impossible pixel would be spread by the glow into a black block across the picture
+// (read from the bits themselves: compilers throw isnan() away)
+const SOUND = 'vec3 sound(vec3 c){ return any(equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))) ? vec3(0.) : c; }';
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }';
 // Depth of field and motion blur share these. Anything nearer than uKeep moves with the camera.
 const OPTICS = `
@@ -52,13 +55,13 @@ export function createPost(renderer) {
   const make = (fragmentShader, uniforms) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false }));
 
   const lens = make(`
-    varying vec2 vUv; uniform sampler2D tScene; uniform vec2 uTexel; uniform float uAspect; uniform int uTaps; ${OPTICS}
+    varying vec2 vUv; uniform sampler2D tScene; uniform vec2 uTexel; uniform float uAspect; uniform int uTaps; ${OPTICS} ${SOUND}
     void main(){
       // Stand on the farthest pixel nearby, so nothing sharp leaks into the blur beside it
       vec2 at = vUv; float z = -1.;
       for(int i=0;i<4;i++){ vec2 q = vUv+(vec2(float(i&1),float(i>>1))-.5)*3.*uTexel; float k = texture2D(tDepth,q).r; if(k > z){ z = k; at = q; } }
       float d = dist(z), coc = blurAt(d); vec2 vel = moved(at,z,d);
-      vec3 sum = texture2D(tScene,at).rgb; float total = 1.;
+      vec3 sum = sound(texture2D(tScene,at).rgb); float total = 1.;
       if(uTaps > 0 && (coc > .0006 || length(vel) > .0008)){
         float n = float(uTaps);
         sum *= .4; total = .4;
@@ -69,7 +72,7 @@ export function createPost(renderer) {
           float sd = dist(texture2D(tDepth,uv).r);
           // Keep sharp nearby things from smearing into the blur behind them
           float ok = sd < d*.8 ? smoothstep(r*coc*.5,r*coc,blurAt(sd))*step(uKeep,sd) : 1.;
-          vec3 c = texture2D(tScene,uv).rgb;
+          vec3 c = sound(texture2D(tScene,uv).rgb);
           // Bright points hold together and open up into discs of light
           float g = ok*(1.+min(dot(c,vec3(.33)),3.)*coc*160.);
           sum += c*g; total += g;
@@ -79,7 +82,7 @@ export function createPost(renderer) {
     }`, { ...optics, tScene: { value: scene.texture }, uTexel: { value: new THREE.Vector2() }, uAspect: { value: 1 }, uTaps: { value: 14 } });
 
   // With the lens off, the half-size picture only feeds the glow: one look per pixel is enough
-  const plain = make('varying vec2 vUv; uniform sampler2D tIn; void main(){ gl_FragColor = vec4(texture2D(tIn,vUv).rgb,1.); }', { tIn: { value: scene.texture } });
+  const plain = make(`varying vec2 vUv; uniform sampler2D tIn; ${SOUND} void main(){ gl_FragColor = vec4(sound(texture2D(tIn,vUv).rgb),1.); }`, { tIn: { value: scene.texture } });
 
   // Glow: shrink step by step, then grow back, adding each size on the way
   const shrink = make(`

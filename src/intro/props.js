@@ -168,7 +168,7 @@ export function createProps(scene, { low, box, mat, timber, upright, back }) {
       float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       void main(){
-        float y = vUv.y, x = (vUv.x-.5)*2.+(n(vec2(y*3.-uTime*.5,2.))-.5)*1.3*y;
+        float y = clamp(vUv.y,0.,1.), x = (vUv.x-.5)*2.+(n(vec2(y*3.-uTime*.5,2.))-.5)*1.3*y;
         float a = smoothstep(.62,0.,abs(x)-.16*y)*smoothstep(0.,.12,y)*pow(1.-y,1.4)*(.25+.75*n(vec2(x*2.4,y*5.-uTime*.9)));
         gl_FragColor = vec4(vec3(1.,.72,.46)*a*.17,1.);
         #include <tonemapping_fragment>

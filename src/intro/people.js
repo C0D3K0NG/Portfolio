@@ -88,7 +88,7 @@ export function createPeople(low, u, haze) {
         float zl = (fract(vW.z/28.56)-.5)*28.56; vec3 L = vec3(sign(vW.x)*11.-vW.x,7.9-vW.y,-zl); float reach = 1./(1.+dot(L,L)*.012); L = normalize(L);
         vec3 lamp = vec3(1.,.55,.24)*reach, shops = vec3(1.,.72,.45)*max(N.x*sign(vW.x),0.)*.55;
         vec3 c = vC*(lamp*(.4+1.6*max(dot(N,L),0.))+shops+vec3(.1,.17,.2)*(.5+.5*N.y)+uFlash*.8);
-        c += lamp*pow(max(dot(N,normalize(L+V)),0.),vP == 6. ? 40. : 14.)*(vP == 6. ? .5*uWet : .05)+vec3(.05,.06,.065)*pow(1.-max(dot(N,V),0.),3.);
+        c += lamp*pow(max(dot(N,normalize(L+V)),0.),vP == 6. ? 40. : 14.)*(vP == 6. ? .5*uWet : .05)+vec3(.05,.06,.065)*pow(1.-clamp(dot(N,V),0.,1.),3.);
         gl_FragColor = vec4(haze(c, d, vW.y),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

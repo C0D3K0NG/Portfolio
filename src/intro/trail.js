@@ -17,7 +17,7 @@ export function createTrails() {
     vertexShader: 'attribute vec3 info; varying vec3 vI; varying float vD; void main(){ vI = info; vec4 p = modelViewMatrix*vec4(position,1.); vD = -p.z; gl_Position = projectionMatrix*p; }',
     fragmentShader: `varying vec3 vI; varying float vD; uniform vec3 uA, uB;
       void main(){
-        float x = abs(vI.x), core = smoothstep(.35,0.,x);
+        float x = min(abs(vI.x),1.), core = smoothstep(.35,0.,x);
         vec3 ink = vI.z < .5 ? uA : vI.z < 1.5 ? uB : vec3(1.,.62,.2);
         // Never across the lens
         gl_FragColor = vec4((ink*pow(1.-x,2.)*.8+(ink*.5+.5)*core*.5)*vI.y*smoothstep(1.4,3.6,vD),1.);

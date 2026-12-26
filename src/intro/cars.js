@@ -220,7 +220,7 @@ export function createCars(low, u, haze) {
         // The street lamps on both kerbs, passing overhead one after another
         float zl = (fract(vW.z/28.56)-.5)*28.56; vec3 L = vec3(sign(vW.x)*11.-vW.x,7.,-zl); float reach = 1./(1.+dot(L,L)*.012); L = normalize(L);
         vec3 lamp = vec3(1.,.55,.24)*reach, H = normalize(L+V);
-        float gloss = pow(max(dot(N,H),0.),60.), fres = pow(1.-max(dot(N,V),0.),4.);
+        float gloss = pow(max(dot(N,H),0.),60.), fres = pow(1.-clamp(dot(N,V),0.,1.),4.);
         vec3 sky = vec3(.03,.055,.065)+uFlash*.25, c;
         if(vP<.5) c = vC*(lamp*(.35+1.1*max(dot(N,L),0.))+sky*3.*(.5+.5*N.y))+lamp*gloss*.7+sky*(fres+.12*max(N.y,0.));
         else if(vP<1.5) c = vec3(.006,.009,.012)+sky*(.25+1.4*fres)+lamp*(gloss*1.1+.05*max(N.y,0.));
