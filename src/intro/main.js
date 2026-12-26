@@ -447,7 +447,7 @@ async function start() {
       const now = scroll * city.flight.length;
       if (now > from && scrollY < innerHeight * 4.3) {
         const i = city.flight.lines.findLastIndex((l) => l.fired > from && l.fired <= now);
-        if (i >= 0) audio.web('swing ' + i, -city.flight.lines[i].side); // the camera looks down the avenue, so sides are mirrored
+        if (i >= 0) audio.shot(-city.flight.lines[i].side); // the camera looks down the avenue, so sides are mirrored
       }
       const here = scrollY > craftTop - innerHeight && scrollY < craftEnd;
       if (here) {

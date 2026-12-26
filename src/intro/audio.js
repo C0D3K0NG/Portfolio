@@ -178,14 +178,14 @@ export function createAudio() {
     play(name) {
       if (on) sounds[name]();
     },
-    // Each web is heard once per visit: scrolling back or replaying the film stays quiet.
+    // The webs of the film and the skills are heard once per visit: scrolling back or replaying the film stays quiet.
     // With the sound off it does not count as heard.
     web(id, side = 0) {
       if (!on || ctx.state !== 'running' || fired.has(id)) return;
       fired.add(id);
       thwip(side);
     },
-    // In the game every web is heard
+    // Swinging, every web is heard: down the avenue and in the game
     shot(side) {
       if (on && ctx.state === 'running') thwip(side);
     },

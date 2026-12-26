@@ -1,4 +1,4 @@
-// Things that stand in the street: lamp posts, fire escapes, air conditioners, and steam rising from the gratings.
+// Things that stand in the street: lamp posts, fire escapes, and steam rising from the gratings.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mark } from './roofs.js';
@@ -53,16 +53,15 @@ export function createLamps(low, u, haze) {
 }
 
 // Small things fixed to the walls, set on the same grid as the painted windows. path: points he and the camera pass, to be left clear.
-export function createFittings(low, blocks, path, material) {
+export function createFittings(blocks, path, material) {
   const rnd = seeded(319), out = [], put = (x, y, z, w, h, d) => out.push({ x, y: y - h / 2, z, w, h, d, plain: true });
   const clear = (x, y, z, r) => path.every((p) => Math.abs(p.z - z) > r + 6 || Math.hypot(p.x - x, p.y - y, p.z - z) > r);
   for (const b of blocks) {
-    const kind = (b.seed * 23) % 1, brick = kind > 0.84;
-    if (!(kind <= 0.32 || brick)) continue; // glass, stone and band buildings stay smooth
+    if ((b.seed * 23) % 1 <= 0.84) continue; // only the brick ones have them
     const s = Math.sign(b.x), face = b.x - (s * b.w) / 2, wide = 1.7 + ((b.seed * 7) % 1), across = Math.floor(b.d / wide), z0 = b.z - b.d / 2;
-    const steps = brick && across > 6 ? 2 + Math.floor(rnd() * (across - 5)) : -9;
+    const steps = across > 6 ? 2 + Math.floor(rnd() * (across - 5)) : -9;
     for (let j = 3; j < Math.min(26, b.h / 3.4 - 2); j++) {
-      const sill = (j + (brick ? 0.2 : 0.22)) * 3.4;
+      const sill = (j + 0.2) * 3.4;
       if (steps > 0 && j < 21) {
         // An iron landing two windows wide, its rail, and a ladder down to the next
         const z = z0 + (steps + 1) * wide, l = wide * 2 - 0.2, x = face - s * 0.55, y = sill - 0.28;
@@ -74,11 +73,6 @@ export function createFittings(low, blocks, path, material) {
           const at = z + (j % 2 ? 1 : -1) * l * 0.28;
           for (const e of [-0.24, 0.24]) put(face - s * 0.75, y - 1.7, at + e, 0.06, 3.4, 0.06);
         }
-      }
-      for (let i = 0; i < across; i++) {
-        if (rnd() > (low ? 0.05 : 0.085) || (steps > 0 && i >= steps - 1 && i <= steps + 2)) continue;
-        const z = z0 + (i + 0.5) * wide;
-        if (clear(face, sill, z, 2.4)) put(face - s * 0.24, sill + 0.26, z, 0.5, 0.52, 0.78);
       }
     }
   }

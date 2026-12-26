@@ -16,6 +16,7 @@ import { paced } from './pace.js';
 import { AIR } from './look.js';
 import { easy, twin } from './easy.js';
 import { LIT, lightUniforms, createShade } from './light.js';
+import { createBalconies } from './balcony.js';
 import { createLamps, createFittings, createSteam, createBeams } from './street.js';
 import { createOrbs, createWings, createShield } from './gear.js';
 import { createShatter } from './shatter.js';
@@ -191,6 +192,22 @@ export function createCity(low, env) {
       ${SHOP}
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      #ifndef LIGHT
+      // How far each spot of a wall stands out, in hand widths: the grain, then the joints, bolt holes, bricks or blocks it is made of
+      float relief(vec2 p, float type, float mid, float fine){
+        float g = n(p*8.)*.5*mid; if(fine > 0.) g += n(p*23.)*.3*fine;
+        if(type < .5){
+          vec2 s = vec2(1.7,1.7), k = p/s, e = abs(fract(k)-.5)*s;
+          g -= mid*1.1*max(smoothstep(.825,.843,e.x),smoothstep(.825,.843,e.y));
+          g -= fine*1.6*smoothstep(.045,.03,length(e-vec2(.5,.5)));
+          g -= mid*.9*smoothstep(.70,.735,n(p*.55)*.8+n(p*3.1)*.2); // plaster that has come away
+        } else {
+          vec2 k = type < 1.5 ? vec2(p.x/.62+.5*step(.5,fract(p.y/.62)),p.y/.31) : vec2(p.x/1.5+.5*step(.5,fract(p.y/1.5)),p.y/.75), s = type < 1.5 ? vec2(.62,.31) : vec2(1.5,.75), e = (.5-abs(fract(k)-.5))*s;
+          g += mid*(1.3*smoothstep(.008,.035,min(e.x,e.y))+.5*h(floor(k)+3.));
+        }
+        return g;
+      }
+      #endif
       void main(){
         vec3 V = normalize(cameraPosition-vW);
         float street = exp(-max(vW.y,0.)/26.);
@@ -204,6 +221,11 @@ export function createCity(low, env) {
         vec2 p = abs(vN.y)>.5 ? vL.xz : vec2(abs(vN.x)>.5 ? vL.z : vL.x, vL.y);
         float px = length(fwidth(p));
         float close = 1.-smoothstep(.05,.4,px);
+        #ifdef LIGHT
+        float hand = 1.-smoothstep(.02,.06,px);
+        #else
+        float hand = 1.-smoothstep(.035,.12,px); // near enough for sills, frames and pipes
+        #endif
         #ifdef LIGHT
         float stain = .92;
         #else
@@ -232,6 +254,25 @@ export function createCity(low, env) {
           tint *= .42;
           tint *= 1.+(1.-smoothstep(.1,.6,a))*(.55*smoothstep(.41,.46,seam)-.6*smoothstep(.36,.4,seam)*smoothstep(.42,.4,seam)-.35*smoothstep(.05,.0,lap));
         } else if(vS<-6.5) tint = vec3(1.5,.92,.55)*(.72+.5*h(vec2(floor(p.x*3.2),3.))); // staves of old wood
+        #ifndef LIGHT
+        float mid = vS<-1.5 && vS>-4.5 || vS<-5.5 ? 0. : 1.-smoothstep(.022,.06,px), fine = 1.-smoothstep(.007,.02,px);
+        if(mid > 0. && !glassy){
+          float type = brick ? 1. : deco || vS<-4.5 ? 2. : 0.;
+          // Lit from above and one side: whatever leans that way is brighter, whatever leans away is in shade
+          vec2 up = vec2(.55,.83)*max(px*1.3,.011);
+          float lean = relief(p,type,mid,fine)-relief(p+up,type,mid,fine);
+          stain *= clamp(1.+lean*.95,.35,1.9)*(1.+.4*mid*(type < 1.5 ? 1. : 0.)); // and near enough to read, even in the shade
+          if(type < .5){
+            float bare = smoothstep(.70,.735,n(p*.55)*.8+n(p*3.1)*.2)*mid;
+            vec2 k = vec2(p.x/.5+.5*step(.5,fract(p.y/.5)),p.y/.25), e = abs(fract(k)-.5);
+            tint = mix(tint, vec3(1.05,.66,.52)*(1.+.3*(h(floor(k))-.5))*(1.-.45*max(smoothstep(.44,.48,e.x),smoothstep(.4,.46,e.y))), bare*.85);
+            tint *= .93+.14*h(floor(p/1.7)+vS*7.); // no two panels were cast on the same day
+          }
+          // Hairline cracks, wandering up from the joints
+          float w = abs(n(p*.9+vS*50.+.25*n(p*5.))-.5), on = smoothstep(.55,.7,n(p*.23+vS*11.));
+          tint *= 1.-.55*mid*on*smoothstep(.011+px*.6,.003,w);
+        }
+        #endif
         vec3 c = light*stain*tint;
         // Stone and brick are rough, but rain runs down them in smoother streaks
         float rough = vS<0. ? .62 : brick ? .78 : deco ? .5 : .56;
@@ -287,7 +328,40 @@ export function createCity(low, env) {
           if(glassy) c *= .8+.5*close*pier;
           else if(deco) c *= mix(.62,1.4,smoothstep(.3-aa.x,.22,min(f.x,1.-f.x))*(1.-clamp(aa.x*1.5-.2,0.,1.))); // stone ribs that run the full height
           else if(band) c *= 1.+close*lip*.9;
-          else c *= 1.+close*(pier*.45+lip*.8-smoothstep(.1,.0,abs(f.y-.77))*.7);
+          else {
+            // Flat piers that stand proud of the wall, and a moulding at every floor with its own shadow
+            float ax_ = min(f.x,1.-f.x), rib = smoothstep(.095+aa.x,.095,ax_), run = smoothstep(.028+aa.y,.028,abs(f.y-.9));
+            c *= 1.+close*(rib*.2-.35*smoothstep(.095,.1,ax_)*smoothstep(.125+aa.x,.1,ax_)+run*.55*(.6+.8*smoothstep(.875,.92,f.y))-.5*smoothstep(.835-aa.y,.868,f.y)*smoothstep(.872+aa.y,.87,f.y));
+          }
+          vec2 room_ = (hi-lo)*cell, q = (f-lo)/(hi-lo); vec3 wall = c, V_ = abs(vN.x)>.5 ? vec3(V.z,V.y,abs(V.x)) : vec3(V.x,V.y,abs(V.z));
+          float reveal = 0.;
+          if(hand > 0. && !glassy){
+            // Rain leaves dark streaks under both ends of a sill
+            float under = smoothstep(lo.y+aa.y,lo.y-aa.y,f.y)*e.x;
+            #ifndef LIGHT
+            c *= 1.-hand*.42*under*smoothstep(.35,.8,n(vec2(p.x*7.,p.y*.5+vS*9.))+.35*smoothstep(.25,.0,min(q.x,1.-q.x)));
+            #endif
+            // The sill itself: a stone lip that catches the light and throws a shadow
+            float drop = (lo.y-f.y)*cell.y, wideOf = band ? 1. : smoothstep(-.06,-.02,q.x)*smoothstep(1.06,1.02,q.x);
+            c = mix(c, light*1.5*mix(vec3(1.),tint,.5), hand*wideOf*smoothstep(-.005,.005+aa.y,drop)*smoothstep(.13+aa.y,.13,drop));
+            c *= 1.-.55*hand*wideOf*smoothstep(.12,.14,drop)*smoothstep(.34,.14,drop);
+            // The glass sits a hand's length back in the wall, so its edges show on the side he sees it from
+            vec2 past = q-V_.xy/max(V_.z,.22)*.2/room_, o = max(-past,past-1.); if(band) o.x = -1.;
+            reveal = hand*max(smoothstep(0.,.004+fwidth(q.x)*.7,o.x),smoothstep(0.,.004+fwidth(q.y)*.7,o.y));
+            wall = wall*(o.y > o.x ? (past.y < 0. ? 1.25 : .3) : .55);
+            q = mix(q,clamp(past,0.,1.),hand);
+          }
+          #ifndef LIGHT
+          // A drain pipe down some of the joints, clipped to the wall at every floor
+          if(hand > 0. && (brick || kind <= .32)){
+            float k = floor(g.x+.5), dx = (g.x-k)*cell.x, a = max(aa.x*cell.x,.004);
+            if(mod(k+floor(vS*70.),6.) < .5){
+              float on = smoothstep(.085+a,.085,abs(dx))*hand, clip = smoothstep(.03,.02,abs(f.y-.5)-.0);
+              c *= 1.-.45*hand*smoothstep(.26,.08,abs(dx-.07));
+              c = mix(c, light*vec3(.5,.55,.58)*(.45+1.1*sqrt(max(1.-dx*dx/.0075,0.))*smoothstep(-.09,.05,-dx+.02))*(1.+.5*clip), on);
+            }
+          }
+          #endif
           float r = h(id+vS*91.);
           #ifdef LIGHT
           float lit = step(.88-step(.84,h(vec2(id.y,vS*13.)))*.16, r); // half as many people still up
@@ -296,7 +370,6 @@ export function createCity(low, env) {
           #endif
           if(glassy||band) lit *= step(.45,h(vec2(id.y,vS*37.))+.35*step(.8,h(vec2(floor(id.x/3.),id.y+vS*7.)))); // offices go dark a floor at a time
           // A little room behind the glass: ceiling light, blinds, someone's furniture
-          vec2 q = (f-lo)/(hi-lo);
           vec3 glow = vec3(0.);
           if(lit*mask > 0.){ // only where a lit window can be seen
             vec3 w = mix(vec3(1.,.66,.36), vec3(1.,.86,.66), h(id*1.7+vS));
@@ -340,6 +413,15 @@ export function createCity(low, env) {
             glow = w*(.2+.8*h(id+4.))*.95*inside*(1.+1.6*smoothstep(35.,190.,distance(cameraPosition,vW)));
           }
           vec3 glass = vec3(.008,.02,.026)+street*vec3(.05,.022,.01)+neon*.12;
+          #ifndef LIGHT
+          if(lit < .5 && hand > 0. && !glassy && h(id+77.+vS) > .4){
+            // Nobody up, but the curtains or the blind still show through the glass
+            float k = h(id+13.+vS), x = min(q.x,1.-q.x);
+            float cloth = k < .35 ? smoothstep(.0,.02,q.y-.25-.5*k) : 1.-smoothstep(.1+.5*k-.01,.1+.5*k+.01,x+.012*sin(q.y*5.+k*30.));
+            float fold = k < .35 ? .8+.2*sin(q.y*room_.y*44.) : .68+.32*sin(q.x*room_.x*30.+sin(q.y*3.)*.6);
+            glass += light*mix(vec3(.62,.56,.46),vec3(.42,.5,.56),h(id+41.))*mix(.75,fold,1.-smoothstep(.02,.06,px))*cloth*hand*.55;
+          }
+          #endif
           float far = distance(cameraPosition,vW), traced = 0.;
           #ifndef LIGHT
           traced = smoothstep(150.,105.,far);
@@ -358,7 +440,15 @@ export function createCity(low, env) {
           #endif
           if(traced < 1.) glass += pow(1.-min(abs(dot(V,vN)),1.),4.)*vec3(.05,.12,.14)*(1.-traced); // far off, a plain sheen will do
           float mull = 1.-(glassy ? 0. : .75)*close*smoothstep(.03,.015,abs(q.x-.5));
-          c = mix(c, (glow+glass)*mull, mask);
+          vec3 pane = (glow+glass)*mull;
+          if(hand > 0. && !glassy){
+            // Painted frame round the glass, and a rail across it
+            vec2 rim = min(q,1.-q)*room_; if(band) rim.x = min(abs(q.x*1.4-.2-.5),.5)*room_.x; float a = max(px*.8,.004);
+            float frame = max(smoothstep(.065+a,.065,min(rim.x,rim.y)), band ? 0. : smoothstep(.03+a,.03,abs(q.y-.62)*room_.y));
+            pane = mix(pane, light*mix(vec3(.3,.33,.36),vec3(1.05,1.,.92),step(.5,fract(vS*31.))), frame*hand*.9);
+            pane = mix(pane, wall, reveal);
+          }
+          c = mix(c, pane, mask);
         }
         c = haze(c, distance(cameraPosition,vW), vW.y);
         gl_FragColor = vec4(c,1.);
@@ -635,8 +725,9 @@ export function createCity(low, env) {
   scene.add(signs);
   const clearOf = [];
   for (let i = 0; i <= 500; i++) { const f = flight.at((flight.length * i) / 500); clearOf.push(f.p.clone(), f.eye.clone()); }
-  const fittings = createFittings(low, boxes.slice(0, towers).filter((b) => b.w >= 17 && Math.abs(b.x) > 20 && Math.abs(b.x) < 35), clearOf, cityMat);
-  scene.add(fittings);
+  const lined = boxes.slice(0, towers).filter((b) => b.w >= 17 && Math.abs(b.x) > 20 && Math.abs(b.x) < 35);
+  const fittings = createFittings(lined, clearOf, cityMat), homes = createBalconies(low, u, FOG, lined, clearOf)();
+  scene.add(fittings, homes);
   // Neon that reaches the walls, and him: the nearest signs that are lit
   const inkOf = SIGN_LIGHT.map((c) => new THREE.Vector3(...c)), neonLight = new THREE.Color(), plainWarm = warm.color.clone();
   function neons(on, t) {
@@ -894,7 +985,7 @@ export function createCity(low, env) {
     // The shadows of the towers, drawn before the picture when they are out of date. forget: the graphics chip lost them
     shade(renderer) {
       shade.prepare(renderer, runway.group.visible, u.uFlash.value > 0.01 ? struck || 1 : 0, u.uBolt.value);
-      mirror?.draw(renderer, scene, camera, [ledge, street, cars.mesh, lamps, beams, trails.mesh, steam, people.mesh, fittings, rain.group], !easy.value && onLedge);
+      mirror?.draw(renderer, scene, camera, [ledge, street, cars.mesh, lamps, beams, trails.mesh, steam, people.mesh, fittings, homes, rain.group], !easy.value && onLedge);
     },
     forget: () => shade.forget(),
     update(t, time, scroll, craft, stage) {
@@ -943,6 +1034,7 @@ export function createCity(low, env) {
       holos.visible = signs.visible && !easy.value;
       above.visible = !!game && !easy.value;
       fittings.visible = !game && !easy.value;
+      homes.visible = !game;
       hero.group.visible = game ? !game.flight.blink : !riding || scroll > 0.004;
       hero.group.quaternion.identity();
       thread.visible = loose.visible = splat.visible = burst.visible = false;

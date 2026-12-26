@@ -19,15 +19,15 @@ export function createShots(ctx, out) {
   // The street: a 28-second loop with half a second to spare at each end, so it never clicks where it joins
   let city = null;
   function street() {
-    const src = ctx.createBufferSource(), dull = ctx.createBiquadFilter(), gain = ctx.createGain();
+    const src = ctx.createBufferSource(), dull = ctx.createBiquadFilter(), gain = ctx.createGain(), duck = ctx.createGain();
     src.buffer = clips.city.buffer;
     src.loop = true;
     src.loopStart = 0.5; src.loopEnd = 28.5;
     dull.type = 'lowpass';
     gain.gain.value = 0;
-    src.connect(dull).connect(gain).connect(out);
+    src.connect(dull).connect(gain).connect(duck).connect(out);
     src.start(0, 0.5 + Math.random() * 27);
-    return { src, dull: dull.frequency, gain: gain.gain, loud: 0, quiet: 0 };
+    return { src, dull: dull.frequency, gain: gain.gain, duck: duck.gain, loud: 0, quiet: 0 };
   }
   function start({ buffer, from }, nodes, rate, at = ctx.currentTime) {
     const src = ctx.createBufferSource();
@@ -43,7 +43,7 @@ export function createShots(ctx, out) {
     city(loud, low) {
       if (!clips.city || (!city && !loud)) return;
       city ??= street();
-      const v = loud * (0.4 + 0.6 * low), now = ctx.currentTime;
+      const v = loud * (0.24 + 0.34 * low), now = ctx.currentTime;
       if (Math.abs(v - city.loud) > 0.01 || (!v && city.loud)) { city.gain.setTargetAtTime(v, now, v > city.loud ? 0.35 : 0.5); city.dull.setTargetAtTime(1100 + 9000 * low * low, now, 0.3); city.loud = v; }
       // Silent for a while: let it go
       if (v) city.quiet = 0;
@@ -64,7 +64,13 @@ export function createShots(ctx, out) {
       last = bag.pop();
       const pan = ctx.createStereoPanner(), gain = ctx.createGain();
       pan.pan.value = side * 0.45;
-      gain.gain.value = 0.9;
+      gain.gain.value = 1.45;
+      if (city) { // the street steps back for a moment, so every web is heard over it
+        const now = ctx.currentTime;
+        city.duck.cancelScheduledValues(now);
+        city.duck.setTargetAtTime(0.35, now, 0.015);
+        city.duck.setTargetAtTime(1, now + 0.45, 0.3);
+      }
       start(clips[last], [gain, pan], 0.95 + Math.random() * 0.1);
       return true;
     },

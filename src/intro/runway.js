@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { avenue, parts, ROW, ROWS } from './run.js';
 import { topOff, capMeshes, mark } from './roofs.js';
+import { createBalconies } from './balcony.js';
 import { seeded } from './util.js';
 
 const LENGTH = ROW * ROWS, MAX = 110, MAX_STARS = 48;
@@ -66,6 +67,8 @@ export function createRunway(low, u, cityMat, haze, streetPlan) {
     group.add(m);
     return m;
   });
+  const homes = createBalconies(low, u, haze, boxes.filter((b) => !b.plain && !b.y && b.w >= 17 && Math.abs(b.x) > 20 && Math.abs(b.x) < 35));
+  for (const m of blocks) m.add(homes());
   boxes.forEach((b, i) => blocks[0].setMatrixAt(i, m4.makeScale(b.w, b.h, b.d).setPosition(b.x, (b.y || 0) + b.h / 2, b.z)));
   for (const m of blocks.slice(1)) { m.instanceMatrix = blocks[0].instanceMatrix; m.count = boxes.length; }
 
