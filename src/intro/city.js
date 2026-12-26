@@ -9,6 +9,7 @@ import { createThread, createSplat, createBurst } from './thread.js';
 import { createWeb, createWebShot } from './web.js';
 import { CAR, createCars } from './cars.js';
 import { topOff, capMeshes, mark } from './roofs.js';
+import { createImpact } from './impact.js';
 import { createRunway } from './runway.js';
 import { createSigns, place, SIGN_LIGHT } from './signs.js';
 import { ramp, lerp, clamp, integrate, seeded } from './util.js';
@@ -730,6 +731,8 @@ export function createCity(low, env) {
   const orbs = createOrbs(u), wings = createWings(u, dye), shield = createShield(u), shatter = createShatter(low, u);
   scene.add(orbs.mesh, shield.mesh, shatter.mesh);
   hero.group.add(wings.mesh);
+  const impact = createImpact(low);
+  scene.add(impact.group);
   let spreadOut = 0, aloft = 0, broke = null, gearAt = 0;
   scene.add(signs);
   const clearOf = [];
@@ -818,15 +821,16 @@ export function createCity(low, env) {
     if (since < 0 && !calm) mixPose(POSES.leap, POSES.load, ramp(drop, 0.55, 1), P1);
     else mixPose(POSES.load, POSES.perch, settle, P1);
     const gust = 0.5 + 0.5 * Math.sin(time * 0.7);
-    if (since < 0 && !calm) wind.set(0.5, 10, 0.5); else wind.set(2.6 + gust * 1.6, 0.6 + 3 * Math.exp(-Math.max(since, 0) * 4), -1.4 - gust);
+    if (since < 0 && !calm) wind.set(0.5, 10, 0.5); else wind.set(2.6 + gust * 1.6, 0.6 + 13 * Math.exp(-Math.max(since, 0) * 2.6), -1.4 - gust); // his cape is thrown up, and sinks slowly around him
     hero.update(P1, P1, 0, { wind, gravity: pull.set(0, -9.81, 0), time });
     hero.setGlow(2.6 + (since > 0 ? 3 * Math.exp(-since * 3) : 0));
     // Behind his shoulder with the avenue ahead. He stands to the right, the words to the left
-    const thud = since > 0 && !calm ? Math.exp(-since * 7) * Math.sin(since * 46) * 0.045 : 0, creep = calm ? 0 : Math.sin(time * 0.21) * 0.12;
+    const thud = since > 0 && !calm ? Math.exp(-since * 7) * Math.sin(since * 46) * 0.085 : 0, creep = calm ? 0 : Math.sin(time * 0.21) * 0.12;
     if (tall) { camera.position.set(-0.9 + creep, TOP + 1.75 + thud, -4.3); look.set(0.1, TOP + 1.5, 1); }
     else { camera.position.set(-1.75 + creep, TOP + 1.3 + thud, -3.5); look.set(0.95, TOP + 0.62, 1.2); }
     camera.fov = tall ? 52 : 44;
     key.position.set(4, TOP + 5, -4);
+    impact.update(a.set(x, TOP, 0), since, calm, camera);
     camera.userData.shot = 7;
     camera.userData.speed = 0;
     lightHero();
@@ -1087,6 +1091,7 @@ export function createCity(low, env) {
       thread.material.uniforms.uTaper.value = riding ? 0 : 0.78;
       thread.material.uniforms.uFade.value = 1;
       web.group.visible = false;
+      impact.group.visible = false;
 
       neons(signs.visible, time);
       const fall = integrate(FALL, t);
